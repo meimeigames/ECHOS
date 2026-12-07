@@ -43,7 +43,7 @@
     { id: 'carnival', n: 'Карнавал масок', st: ['west', 'south'], m: 11, d: [26, 30], deco: 'banners', food: 'pretzel', host: 'Принц Карнавала', acts: ['mask', 'dance'], txt: 'Все в масках: король и нищий пляшут рядом, и никто не знает, кто есть кто.' },
   ];
   FS.LIST = FEST;
-  const RACE_ST = { catfolk: 'east', fae: 'east', merfolk: 'east', elf: 'east', lizard: 'south', tiefling: 'south', dwarf: 'north', giant: 'north', wolfkin: 'north', orc: 'north', succubus: 'south', vampire: 'west' };
+  const RACE_ST = { catfolk: 'east', fae: 'east', merfolk: 'east', elf: 'east', lizard: 'south', tiefling: 'south', dwarf: 'north', giant: 'north', wolfkin: 'north', orc: 'north', kitsune: 'east', birdfolk: 'east', dragonborn: 'south', satyr: 'south', dryad: 'west', bunny: 'west', mousefolk: 'north', succubus: 'south', vampire: 'west' };
   FS.style = function (cu) {
     if (!cu) return 'west';
     if (cu.fstyle) return cu.fstyle;

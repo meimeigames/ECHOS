@@ -54,4 +54,47 @@
     if ((src === 'player' || src === 'ally') && race() === 'wolfkin' && e.tags && e.tags.includes('beast') && Math.random() < 0.35 && G.map) G.map.items.push({ x: e.x, y: e.y, it: E.Items.make('hide') });
     return r;
   };
+  // ---------- народы нового мира ----------
+  //   Лисолюды — ночью Удача +1, торгуются мягче.
+  //   Драконорождённые — холод на ступень слабее.
+  //   Зайцелюды — уклонение +4.
+  //   Дриады — днём под открытым небом сыты от солнца (голод вдвое медленнее), лечатся быстрее.
+  //   Сатиры — люди к ним добрее (+3), выпивка их не валит.
+  //   Пернатые — днём Ловкость +1, уклонение +2.
+  //   Мышелюды — едят мало, уклонение +3.
+  //   Инкубы и суккубы — им рады (+5), пока не узнают; Вера даётся тяжело.
+  const c1 = Gm.calc;
+  Gm.calc = function () {
+    const r = c1.apply(this, arguments);
+    const P = G.P;
+    if (!P || !P.st) return r;
+    const rc = race(), night = Gm.night && Gm.night();
+    if (rc === 'kitsune' && night) P.st.luck += 1;
+    if (rc === 'bunny') P.st.dodge += 4;
+    if (rc === 'birdfolk') { P.st.dodge += 2; if (!night) P.st.dex += 1; }
+    if (rc === 'mousefolk') P.st.dodge += 3;
+    return r;
+  };
+  const cl0 = Gm.coldLevel;
+  if (cl0) Gm.coldLevel = function () { const c = cl0.apply(this, arguments); return race() === 'dragonborn' ? Math.max(0, c - 1) : c; };
+  const ph0 = Gm.playerHour;
+  Gm.playerHour = function () {
+    const P = G.P, h0 = P ? P.hunger : 0;
+    const r = ph0.apply(this, arguments);
+    if (!P || P.dead) return r;
+    const rc = race(), lost = h0 - P.hunger;
+    if (lost > 0 && lost < 15) {
+      if (rc === 'mousefolk') P.hunger = Math.min(100, P.hunger + lost * 0.25);
+      if (rc === 'dryad' && !Gm.night() && G.map && G.map.outdoor) P.hunger = Math.min(100, P.hunger + lost * 0.5);
+    }
+    return r;
+  };
+  const hl0 = Gm.healPlayer;
+  Gm.healPlayer = function (n, quiet) { return hl0.call(this, race() === 'dryad' ? n * 1.15 : n, quiet); };
+  const op0 = Gm.opinion;
+  Gm.opinion = function (id) { const o = op0.apply(this, arguments); const rc = race(); return o + (rc === 'satyr' ? 3 : rc === 'succubus' ? 5 : 0); };
+  if (E.Dlg && E.Dlg.priceMul) {
+    const pm0 = E.Dlg.priceMul;
+    E.Dlg.priceMul = function (e, b, buy) { const m = pm0.apply(this, arguments); return G.P && race() === 'kitsune' ? m * (buy ? 0.95 : 1.04) : m; };
+  }
 })(window.EOF);

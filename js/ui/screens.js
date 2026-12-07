@@ -259,6 +259,7 @@
         if (P.cls) { const c = D.classes[P.cls]; const pts = Math.floor(P.prog[P.cls] || 0); const r = D.rankOf(pts); lines.push('«' + c.d + '»  ' + c.res + ': ' + pts + ' / ' + D.rankPts(r + 1)); }
         lines.push('Здоровье ' + Math.ceil(P.hp) + '/' + P.mhp + '   Дух ' + Math.floor(P.mp) + '/' + P.mmp + '   Защита ' + st.def + '   Уклонение ' + st.dodge + '   Крит ' + st.crit + '%');
         if (Gm.tasteLine) lines.push(Gm.handLine(P) + '. ' + Gm.tasteLine(P));
+        if (Gm.markLine) { const ml = Gm.markLine(P); if (ml) lines.push(Gm.fmt ? Gm.fmt(ml) : ml); }
         const fx = P.fx.map((f) => D.effects[f.id]).filter(Boolean);
         if (fx.length) lines.push('На тебе: ' + fx.map((d) => d.n).join(', ') + '  (подробнее — ниже)');
         lines.push('Свободных очков: ' + P.pts + (P.talentPts ? '   Очков древ: ' + P.talentPts : ''));

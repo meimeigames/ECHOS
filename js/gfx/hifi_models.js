@@ -463,6 +463,9 @@
     if (o.ears === 'gob') for (const sd of [-1, 1]) { out.push(el(sd * S(0.12), yh - S(0.01), hz + S(0.02), S(0.05), S(0.012), S(0.03), head), el(sd * S(0.17), yh - S(0.015), hz + S(0.04), S(0.04), S(0.01), S(0.02), head), sph(sd * S(0.205), yh - S(0.02), hz + S(0.05), pmin(P, S(0.01)), head)); }
     else if (o.ears === 'cat') for (const sd of [-1, 1]) { out.push(cone(sd * S(0.06), yh - S(0.01), hz + S(0.09), pmin(P, S(0.034)), S(0.085), o.hair || head), cone(sd * S(0.06), yh + S(0.004), hz + S(0.1), pmin(P, S(0.018)), S(0.055), mat('#e8a8a8', 'skin'))); }
     else if (o.ears === 'none') { /* у ящеролюдов — только дырочки */ }
+    else if (o.ears === 'fox') for (const sd of [-1, 1]) { const em = o.earM || o.hair || head; out.push(cone(sd * S(0.066), yh - S(0.015), hz + S(0.085), pmin(P, S(0.044)), S(0.115), em), cone(sd * S(0.066), yh - S(0.002), hz + S(0.095), pmin(P, S(0.022)), S(0.075), mat('#f8f0e8', 'hair')), cone(sd * S(0.066), yh - S(0.015), hz + S(0.17), pmin(P, S(0.016)), S(0.03), mat('#2a1a14', 'hair'))); }
+    else if (o.ears === 'bunny') for (const sd of [-1, 1]) { const em = o.earM || o.hair || head, tilt = sd > 0 ? S(0.02) : 0; out.push(el(sd * S(0.045) + sd * tilt, yh - S(0.02), hz + S(0.2), S(0.026), S(0.015), S(0.115), em), el(sd * S(0.045) + sd * tilt, yh - S(0.006), hz + S(0.2), S(0.013), S(0.006), S(0.088), mat('#f0b0c0', 'skin'))); }
+    else if (o.ears === 'mouse') for (const sd of [-1, 1]) { const em = o.earM || o.hair || head; out.push(el(sd * S(0.095), yh - S(0.02), hz + S(0.1), S(0.058), S(0.014), S(0.058), em), el(sd * S(0.095), yh - S(0.008), hz + S(0.1), S(0.038), S(0.006), S(0.038), mat('#f0b8c0', 'skin'))); }
     else if (o.ears === 'cow') for (const sd of [-1, 1]) { const em = o.earM || head; out.push(el(sd * S(0.135), yh - S(0.005), hz + S(0.03), S(0.055), S(0.022), S(0.026), em), el(sd * S(0.125), yh + S(0.004), hz + S(0.03), S(0.03), S(0.012), S(0.014), mat('#e8a8a8', 'skin'))); }
     else if (o.ears === 'elf') for (const sd of [-1, 1]) { out.push(el(sd * S(0.108), yh, hz + S(0.01), S(0.03), S(0.014), S(0.026), head), el(sd * S(0.128), yh - S(0.008), hz + S(0.045), S(0.016), S(0.01), S(0.026), head), sph(sd * S(0.142), yh - S(0.012), hz + S(0.075), pmin(P, S(0.008)), head)); }
     else for (const sd of [-1, 1]) out.push(sph(sd * S(0.098), yh, hz - S(0.005), S(0.024), head));
@@ -481,14 +484,22 @@
     // клыки, рожки, хвост, крылышки
     if (o.tusks) for (const sd of [-1, 1]) out.push(cone(sd * S(0.03), yh + S(0.1), hz - S(0.07), pmin(P, S(0.01)), S(0.035), mat('#e8e0c8', 'bone')));
     if (o.horns) for (const sd of [-1, 1]) { const hm = o.horns; out.push(sph(sd * S(0.055), yh + S(0.01), hz + S(0.1), pmin(P, S(0.022)), hm), sph(sd * S(0.075), yh - S(0.02), hz + S(0.14), pmin(P, S(0.018)), hm), sph(sd * S(0.085), yh - S(0.06), hz + S(0.165), pmin(P, S(0.013)), hm), sph(sd * S(0.085), yh - S(0.1), hz + S(0.17), pmin(P, S(0.009)), hm)); }
+    if (o.dhorns) for (const sd of [-1, 1]) { const hm = o.dhorns; out.push(cone(sd * S(0.06), yh - S(0.02), hz + S(0.09), pmin(P, S(0.024)), S(0.05), hm)); for (let q = 1; q <= 4; q++) out.push(sph(sd * S(0.068 + q * 0.004), yh - S(0.03 + q * 0.04), hz + S(0.12 + q * 0.012 - q * q * 0.003), pmin(P, S(0.022 - q * 0.004)), hm)); }
+    if (o.goatHorns) for (const sd of [-1, 1]) { const hm = o.goatHorns; for (let q = 0; q < 7; q++) { const a = q * 0.85; out.push(sph(sd * S(0.075 + q * 0.006), yh - S(0.01) - Math.sin(a) * S(0.04), hz + S(0.08) + Math.cos(a) * S(0.04), pmin(P, S(0.022 - q * 0.0018)), hm)); } }
+    if (o.leaves) { for (let q = 0; q < 9; q++) { const a = q / 9 * Math.PI * 2; out.push(el(Math.cos(a) * S(0.095), yh - S(0.02) + Math.sin(a) * S(0.07), hz + S(0.06) + (q % 3) * S(0.02), S(0.026), S(0.01), S(0.016), o.leaves)); } out.push(sph(S(0.085), yh + S(0.01), hz + S(0.075), pmin(P, S(0.02)), mat('#f0a0c8', 'cloth')), sph(S(0.085), yh + S(0.018), hz + S(0.075), pmin(P, S(0.008)), mat('#f0e060', 'cloth'))); }
+    if (o.crest) for (let q = 0; q < 4; q++) out.push(cone(0, yh - S(0.03 + q * 0.035), hz + S(0.1 - q * 0.015), pmin(P, S(0.02)), S(0.09 - q * 0.012), o.crest));
     if (o.cowHorns) for (const sd of [-1, 1]) { out.push(cone(sd * S(0.07), yh - S(0.005), hz + S(0.085), pmin(P, S(0.017)), S(0.04), o.cowHorns), sph(sd * S(0.09), yh - S(0.005), hz + S(0.125), pmin(P, S(0.011)), o.cowHorns)); }
     if (o.bell) { out.push(sph(0, yh + S(0.065), S(1.12), pmin(P, S(0.024)), mat('#d8b040', 'gold', { sp: 1 })), el(0, yh + S(0.035), S(1.145), S(0.05), S(0.045), S(0.008), mat('#8a2a2a', 'cloth'))); }
     if (o.bow) for (const sd of [-1, 1]) out.push(el(sd * S(0.045), yh - S(0.03), hz + S(0.115), S(0.035), S(0.012), S(0.022), o.bow));
     if (o.tail && o.tailK === 'cow') { const tm = o.tail; for (let q = 0; q < 6; q++) { const a = q / 5; out.push(sph(0, -S(0.1 + a * 0.06), S(0.72 - a * 0.36), pmin(P, S(0.014)), tm)); } out.push(el(0, -S(0.16), S(0.33), S(0.022), S(0.022), S(0.04), o.tuft || tm)); }
     else if (o.tail && o.tailK === 'cat') { const tm = o.tail; for (let q = 0; q < 8; q++) { const a = q / 7; out.push(sph(-S(0.02) + S(Math.sin(a * 2) * 0.06), -S(0.1 + a * 0.18), S(0.7 - a * 0.25 + a * a * 0.5), pmin(P, S(0.026)), tm)); } }
+    else if (o.tail && o.tailK === 'fox') { const tm = o.tail; for (let q = 0; q < 9; q++) { const a = q / 8; out.push(sph(S(Math.sin(a * 2.2) * 0.08), -S(0.11 + a * 0.2), S(0.68 - a * 0.22 + a * a * 0.42), pmin(P, S(0.036 + Math.sin(a * Math.PI) * 0.04)), a > 0.82 ? mat('#f8f4ee', 'hair') : tm)); } }
+    else if (o.tail && o.tailK === 'puff') out.push(sph(0, -S(0.115), S(0.69), pmin(P, S(0.038)), o.tail));
+    else if (o.tail && o.tailK === 'mouse') { const tm = o.tail; for (let q = 0; q < 12; q++) { const a = q / 11; out.push(sph(S(Math.sin(a * 4) * 0.05), -S(0.1 + a * 0.28), S(0.66 - a * 0.6 + Math.sin(a * 3) * 0.06), pmin(P, S(0.012)), tm)); } }
     else if (o.tail && o.tailK === 'liz') { const tm = o.tail; for (let q = 0; q < 8; q++) { const a = q / 7; out.push(sph(0, -S(0.1 + a * 0.32), S(0.66 - a * 0.56), pmin(P, S(0.06 - a * 0.045)), tm)); } }
     else if (o.tail) { const tm = o.tail; for (let q = 0; q < 7; q++) { const a = q / 6; out.push(sph(S(0.05 + a * 0.16), -S(0.1 + Math.sin(a * 2.4) * 0.12), S(0.72 - a * 0.42), pmin(P, S(0.022 - a * 0.008)), tm)); } out.push(cone(S(0.21), -S(0.18), S(0.24), pmin(P, S(0.028)), S(0.05), tm)); }
-    if (o.wings) for (const sd of [-1, 1]) out.push(el(sd * S(0.14), -S(0.13), S(1.02), S(0.12), S(0.018), S(0.17), o.wings), el(sd * S(0.24), -S(0.15), S(1.12), S(0.06), S(0.014), S(0.1), o.wings));
+    if (o.wings && o.bigWings) for (const sd of [-1, 1]) for (let q = 0; q < 4; q++) out.push(el(sd * S(0.13 + q * 0.07), -S(0.13 + q * 0.01), S(0.98 - q * 0.04), S(0.07), S(0.016), S(0.2 - q * 0.02), q % 2 ? o.wings : o.wings2 || o.wings));
+    else if (o.wings) for (const sd of [-1, 1]) out.push(el(sd * S(0.14), -S(0.13), S(1.02), S(0.12), S(0.018), S(0.17), o.wings), el(sd * S(0.24), -S(0.15), S(1.12), S(0.06), S(0.014), S(0.1), o.wings));
     return out;
   }
   // лицо: глаза, брови, рот — по настроению. n — спокойно, h — радость, a — гнев, s — грусть, f — страх,
@@ -586,6 +597,13 @@
     q: { h: 1.02, b: 0.96, ears: 'elf', skin: ['#9ac8c8', '#88b8c0', '#a8d0c8', '#7aa8b8'], hair: ['#2a8a8a', '#4ab0a0', '#1a4a6a', '#c8e8e0', '#6a3a8a'], eyes: '#40e0e0' },
     v: { h: 1.02, b: 0.88, ears: 'elf', skin: ['#e8e4e8', '#dcd4dc', '#f0ecf0', '#d0c8d4'], hair: ['#1a1018', '#e8e8f0', '#4a1018', '#2a2030', '#c0c0c8'], eyes: '#e02030' },
     u: { h: 1.04, b: 1.08, ears: 'cat', tail: 'cat', skin: ['#c8a080', '#a88060', '#d8b898', '#8a6a50'], hair: ['#8a8a8a', '#3a3030', '#c8c0b0', '#6a4a2a', '#e8e0d8'], eyes: '#f0c020' },
+    x: { h: 0.98, b: 0.9, ears: 'fox', tail: 'fox', skin: ['#f0dcc8', '#e8c8a8', '#d8b090', '#c8a080'], hair: ['#e87a30', '#f0a050', '#f0f0e8', '#c84a20', '#2a1a14', '#f0d0a0'], eyes: '#f0b030' },
+    r: { h: 1.1, b: 1.18, ears: 'none', dhorns: 1, tail: 'liz', scaly: 1, skin: ['#a84a3a', '#4a6a8a', '#5a8a4a', '#c8a040', '#6a4a8a'], hair: ['#2a1a14', '#e8e0d0', '#8a2a1a'], eyes: '#f0a020' },
+    n: { h: 0.9, b: 0.86, ears: 'bunny', tail: 'puff', skin: ['#f4e0d0', '#ecd0b8', '#d8b8a0', '#c8a888'], hair: ['#f4f0ec', '#c8a888', '#5a4030', '#e8c8b0', '#8a8a8a'], eyes: '#c04a6a' },
+    i: { h: 1.02, b: 0.9, ears: 'elf', leaves: 1, skin: ['#c8b890', '#b8c090', '#d8c8a0', '#a8a878'], hair: ['#4a8a3a', '#6aa848', '#c87a3a', '#e8a8c8', '#3a6a2a'], eyes: '#80d060' },
+    p: { h: 0.98, b: 1.0, ears: 'elf', goat: 1, tail: 'puff', skin: ['#e0b898', '#d0a080', '#c09070'], hair: ['#4a2a1a', '#8a5a2a', '#2a1a14', '#c8a060'] },
+    j: { h: 0.98, b: 0.86, ears: 'none', crest: 1, skin: ['#f0d8c0', '#e8c8a8', '#d8b898'], hair: ['#2a2a3a', '#e8e8f0', '#c84a2a', '#3a6aa0', '#e0c040'], eyes: '#f0c040' },
+    m: { h: 0.72, b: 0.84, ears: 'mouse', tail: 'mouse', skin: ['#f0d8c8', '#e8c8b8', '#d8b8a8'], hair: ['#8a8a8a', '#6a5a4a', '#c8b8a8', '#e8e0d8', '#3a3030'], eyes: '#1a1010' },
     s: { h: 1.02, b: 0.9, demon: 1, skin: ['#d890b0', '#c87898', '#b05a7a', '#e0a8c0'], hair: ['#2a1028', '#5a1030', '#1a1018', '#8a2040', '#e8d0f0'] },
   };
   HF.RACEV = RACEV;
@@ -662,7 +680,12 @@
       if (rv && rv.horns) look.horns = mat('#2a1a24', 'stone', { sp: 0.6 });
       if (rv && rv.cow) { look.cowHorns = mat('#ece4d0', 'bone', { sp: 0.5 }); look.bell = 1; look.earM = mat(hairC, 'hair', { tex: hairTex }); look.tuft = mat(shadeC(C(hairC), 0.7), 'hair'); }
       if (rv && rv.femb) { look.bow = mat(['#f080b0', '#a090f0', '#80c8f0', '#f0f0f0'][V.k % 4], 'cloth'); look.lash = true; look.long = !covered; look.bun = false; look.beard = false; look.blush = V.k % 2 === 0; }
-      if (rv && rv.tail) { look.tail = mat(rv.tail === 'cat' ? hairC : shadeC(C(skinC), 0.8), rv.tail === 'cat' ? 'hair' : 'skin', rv.tail === 'cat' ? { tex: hairTex } : rv.tail === 'liz' ? { tex: scaleTex } : undefined); look.tailK = rv.tail; }
+      if (rv && rv.tail) { const furry = rv.tail === 'cat' || rv.tail === 'fox' || rv.tail === 'puff'; look.tail = mat(rv.tail === 'puff' && V.r === 'n' ? '#f8f4ee' : furry ? hairC : rv.tail === 'mouse' ? '#e0b8b0' : shadeC(C(skinC), 0.8), furry ? 'hair' : 'skin', furry ? { tex: hairTex } : rv.tail === 'liz' ? { tex: scaleTex } : undefined); look.tailK = rv.tail; }
+      if (rv && (rv.ears === 'fox' || rv.ears === 'bunny' || rv.ears === 'mouse')) look.earM = mat(hairC, 'hair', { tex: hairTex });
+      if (rv && rv.dhorns) { look.dhorns = mat('#3a2a24', 'stone', { sp: 0.6 }); look.head = mat(skinC, 'scale', { tex: scaleTex }); look.beard = false; }
+      if (rv && rv.goat) { look.goatHorns = mat('#d8c8b0', 'bone', { sp: 0.4 }); look.robe = false; look.skirt = look.skirt && look.skirtLen === 'short' ? look.skirt : null; look.legSkin = null; look.legLow = null; look.pants = mat(shadeC(C(hairC), 0.9), 'fur', { tex: furTex2 }); look.boots = mat('#2a2018', 'stone', { sp: 0.3 }); }
+      if (rv && rv.leaves) look.leaves = mat(['#5a9a3a', '#7ab048', '#c8a040', '#4a8a5a'][V.k % 4], 'cloth');
+      if (rv && rv.crest) { look.crest = mat(hairC, 'hair', { tex: hairTex }); look.hair = covered ? null : mat(hairC, 'hair', { tex: hairTex }); look.wings = mat(hairC, 'cloth', { tex: clothTex }); look.wings2 = mat(shadeC(C(hairC), 0.75), 'cloth', { tex: clothTex }); look.bigWings = 1; look.beard = false; }
       if (rv && rv.demon) { look.horns = mat('#2a1a24', 'stone', { sp: 0.6 }); look.tail = mat(shadeC(C(skinC), 0.7), 'skin'); if (fem) look.wings = mat('#4a1a30', 'cloth'); look.eyes = mat('#e0b040', 'eye', { em: 0.5 }); look.lip = mat('#a02040', 'skin'); }
       const prims = human(look, P, s);
       if (j.apron) prims.push(el(0, S1(0.07), 0.66 * s, 0.12 * s, 0.05 * s, 0.24 * s, mat('#6a4a30', 'cloth', { tex: texNoise(0.1, 0.3, 14, 105) })));

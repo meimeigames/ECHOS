@@ -78,6 +78,9 @@
     tiefling: { k: 1.0, skin: ['#b04848', '#9a3a5a', '#c06050'] }, giant: { k: 1.16, skin: ['#c89c80', '#b88a6a', '#a87a5a'] },
     taur: { k: 1.07, skin: ['#f0d4bc', '#e2bc9c', '#c89878', '#a87858'] }, femboy: { k: 0.9, skin: ['#f4dccc', '#ecc8b0', '#d8b090'] },
     fae: { k: 0.78, skin: ['#f4e8f0', '#e0f0e0', '#e8e0f8'] }, merfolk: { k: 1.0, skin: ['#9ac8c8', '#88b8c0', '#a8d0c8'] }, vampire: { k: 0.95, skin: ['#e8e4e8', '#dcd4dc', '#f0ecf0'] }, wolfkin: { k: 1.05, skin: ['#c8a080', '#a88060', '#d8b898'] },
+    kitsune: { k: 0.95, skin: ['#f0dcc8', '#e8c8a8', '#d8b090'] }, dragonborn: { k: 1.1, skin: ['#a84a3a', '#4a6a8a', '#5a8a4a', '#c8a040'] }, bunny: { k: 0.9, skin: ['#f4e0d0', '#ecd0b8', '#d8b8a0'] },
+    dryad: { k: 0.96, skin: ['#c8b890', '#b8c090', '#d8c8a0'] }, satyr: { k: 1.0, skin: ['#e0b898', '#d0a080', '#c09070'] }, birdfolk: { k: 0.94, skin: ['#f0d8c0', '#e8c8a8', '#d8b898'] },
+    mousefolk: { k: 0.82, skin: ['#f0d8c8', '#e8c8b8', '#d8b8a8'] }, succubus: { k: 0.96, skin: ['#d890b0', '#c87898', '#e0a8c0'] },
   };
   UI.HAND_RACE = RACE;
   function lookOf(P) {

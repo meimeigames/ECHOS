@@ -41,6 +41,14 @@
     { id: 'merfolk', n: ['Тритоном', 'Русалкой'], d: 'Морской народ: жабры, перепонки, волосы цвета водорослей. В воде как дома, на суше чуть неуклюжи.', st: { con: 1, fai: 1, dex: 1, str: -1 } },
     { id: 'vampire', n: ['Вампиром', 'Вампиршей'], d: 'Бледные, вечно молодые, с алыми глазами. Ночью сильны и быстры, солнце им не друг.', st: { str: 1, dex: 1, int: 1, fai: -2 } },
     { id: 'wolfkin', n: ['Волколюдом', 'Волчицей'], d: 'Волчьи уши, хвост, жёлтые глаза. Чуют следы и держатся стаей.', st: { dex: 1, con: 1, str: 1, int: -1 } },
+    { id: 'kitsune', n: ['Лисолюдом', 'Кицунэ'], d: 'Рыжие ушки, пушистый хвост с белым кончиком, хитрый прищур. Удачливы, торгуются с улыбкой и ночью видят чуть больше.', st: { luck: 2, int: 1, con: -1 } },
+    { id: 'dragonborn', n: ['Драконорождённым', 'Драконорождённой'], d: 'Чешуя, рога, хвост, тёплое дыхание. Сильны и горды; холод им почти не страшен.', st: { str: 2, con: 1, dex: -1 } },
+    { id: 'bunny', n: ['Зайцелюдом', 'Зайкой'], d: 'Длинные ушки, пушистый хвостик-помпон, быстрые ноги. Увёртливы и пугливы; их трудно не любить.', st: { dex: 2, luck: 1, str: -1 } },
+    { id: 'dryad', n: ['Древичем', 'Дриадой'], d: 'Листья в волосах, кожа с зеленцой. Днём под небом сыты от солнца, лечатся быстрее. Огня побаиваются.', st: { fai: 1, con: 1 } },
+    { id: 'satyr', n: ['Сатиром', 'Фавной'], d: 'Козьи рожки, копытца, хвостик. Музыка, вино и смех: люди с ними веселее, но всерьёз не берут.', st: { con: 1, luck: 1, int: -1 } },
+    { id: 'birdfolk', n: ['Пернатым', 'Пернатой'], d: 'Хохолок, крылья за спиной, птичьи глаза. Лёгкие и зоркие, днём ловчее, но кости тонкие.', st: { dex: 2, int: 1, con: -1 } },
+    { id: 'mousefolk', n: ['Мышелюдом', 'Мышкой'], d: 'Круглые ушки, тонкий хвост, носик-кнопка. Маленькие, едят мало, проскальзывают где угодно.', st: { dex: 2, luck: 1, str: -2 } },
+    { id: 'succubus', n: ['Инкубом', 'Суккубой'], d: 'Рожки, крылья, хвост-сердечком и взгляд, от которого краснеют. Им рады — до тех пор, пока не узнают, кто они. Вера даётся тяжело.', st: { int: 1, luck: 2, fai: -2 } },
   ];
   const GIFTS = [
     { id: 'body', n: 'Крепкое тело', d: 'Стойкость +2.', f: (P) => { P.base.con += 2; } },
@@ -51,7 +59,12 @@
     { id: 'grace', n: 'Её взгляд', d: 'Благословение на первые три дня и Вера +1.', f: (P) => { P.base.fai += 1; Gm.fx('blessed', 1440 * 3); } },
   ];
 
+  const RND = '✦ ';
+  const rndOpt = (f, d) => ({ t: RND + 'Наугад', d: d || 'Пусть решит Богиня.', f, rnd: 1 });
+
   UI.goddess = function (seed) {
+    const MK = E.Marks || { MARKS: [{ id: 'none', n: 'Без метки', d: '' }], ASPECTS: [], AS: {}, aspName: (a) => a.n[0] };
+    const raceList = () => RACES.filter((rc) => !rc.only || rc.only === (s.sex || 'm'));
     const [gn, ge] = UI.goddessName(seed);
     const r = new E.RNG((seed * 7 + 13) >>> 0);
     // имя по роду: у эльфов, гномов, орков и полуросликов свои
@@ -61,14 +74,14 @@
       tiefling: [['Мал', 'Аст', 'Зер', 'Нем', 'Мор'], ['ак', 'ор', 'ет', 'аэль'], ['ия', 'ета', 'ис', 'ора']], giant: [['Гру', 'Бор', 'Хал', 'Тур', 'Сва'], ['мбо', 'данн', 'ваг', 'гул'], ['да', 'на', 'вейг', 'ра']],
       taur: [['Бур', 'Мил', 'Зор', 'Бел', 'Луг', 'Мур', 'Рос'], ['ан', 'ой', 'ислав', 'он'], ['ёнка', 'ушка', 'ава', 'ина', 'еня']], fae: [['Ли', 'Фи', 'Ил', 'Пи', 'Ми'], ['ниэль', 'рис', 'вин', 'лиан'], ['ла', 'лия', 'вена', 'ри']], merfolk: [['Ма', 'Ни', 'Ор', 'Ве', 'Ун'], ['рин', 'мар', 'дон', 'лас'], ['рина', 'ида', 'ея', 'мара']],
       vampire: [['Вла', 'Кар', 'Дра', 'Ле', 'Мор'], ['дислав', 'миль', 'ден', 'рон'], ['мила', 'ния', 'дана', 'лиса']], wolfkin: [['Вол', 'Сер', 'Гар', 'Лун', 'Ска'], ['ко', 'ен', 'вид', 'ран'], ['ка', 'на', 'ша', 'ра']], femboy: [['Ли', 'Ми', 'Эль', 'Сол', 'Кай', 'Нико', 'Ру', 'Юки'], ['ан', 'ио', 'эль', 'ри', 'нель', 'сей'], ['ан', 'ио', 'эль']] };
-    const nameFor = () => { const q = SY[s.race]; if (!q) return r.pick(s.sex === 'f' ? E.N.female : E.N.male); return r.pick(q[0]) + (s.sex === 'f' ? r.pick(q[2]) : r.pick(q[1])); };
+    const nameFor = () => { const q = SY[s.race]; if (!q) { const g = E.Realms && E.Realms.genName ? E.Realms.genName(s.race, s.sex, r) : null; return g ? g.first : r.pick(s.sex === 'f' ? E.N.female : E.N.male); } return r.pick(q[0]) + (s.sex === 'f' ? r.pick(q[2]) : r.pick(q[1])); };
     const inp = () => document.getElementById('nameInput');
     const s = {
-      name: 'create', full: true, anim: true, step: 0, sel: 0, cls: null, sex: null, race: 'human', name0: '', gift: null,
+      name: 'create', full: true, anim: true, step: 0, sel: 0, top: 0, cls: null, sex: null, race: 'human', name0: '', gift: null, mark: 'none', asp: [],
       open() { s.setStep(0); },
       close() { const i = inp(); if (i) { i.style.display = 'none'; i.blur(); i.onkeydown = null; } },
       setStep(n) {
-        s.step = n; s.sel = 0;
+        s.step = n; s.sel = 0; s.top = 0;
         const i = inp();
         if (!i) return;
         if (n === 3) {
@@ -84,17 +97,31 @@
       page() {
         const he = s.sex === 'f' ? 'дочь' : 'сын';
         switch (s.step) {
-          case 0: return { say: ['Тьма. Потом — тёплый свет, как от костра, у которого никто не сидит.', '«Ещё одна душа. Здравствуй. Я — ' + gn + ', ' + ge.toLowerCase() + '. Этот мир — мой. Он стар, он жив, и он ничего тебе не объяснит.', 'Но прежде чем ты войдёшь в него, я спрошу. Немногое. Ответь честно.»'], opts: [{ t: 'Слушаю.', f: () => s.setStep(1) }] };
-          case 1: return { say: ['«Кем ты войдёшь в мой мир?»'], opts: D.baseClasses.map((cid) => { const c = D.classes[cid]; return { t: c.n, d: c.d + ' ' + Object.keys(c.grow).map((k) => E.STATN[k] + ' +' + c.grow[k]).join(', ') + '. ' + CLASS_SAY[cid], f: () => { s.cls = cid; s.setStep(2); } }; }).concat([{ t: 'Никем', d: 'Без пути. ' + CLASS_SAY.none + ' (Скрытые пути откроются сами — когда-нибудь.)', f: () => { s.cls = null; s.setStep(2); } }]) };
-          case 2: return { say: ['«' + (s.cls ? CLASS_SAY[s.cls] : CLASS_SAY.none) + '', 'А каким тебя сделать?»'], opts: [{ t: 'Мужчиной', f: () => { s.sex = 'm'; s.name0 = ''; s.setStep(2.2); } }, { t: 'Женщиной', f: () => { s.sex = 'f'; s.name0 = ''; s.setStep(2.2); } }] };
-          case 2.2: return { say: ['«Из какого рода ты придёшь?»'], opts: RACES.filter((rc) => !rc.only || rc.only === (s.sex || 'm')).map((rc) => ({ t: rc.n[s.sex === 'f' ? 1 : 0], d: rc.d + ' ' + Object.keys(rc.st).map((k) => E.STATN[k] + ' ' + (rc.st[k] > 0 ? '+' : '') + rc.st[k]).join(', ') + '.', f: () => { s.race = rc.id; s.name0 = ''; s.setStep(2.5); } })) };
-          case 2.5: return { say: ['«Протяни руку. Какой ты будешь держать меч?»'], opts: [{ t: 'Правой', d: 'Оружие — в правой руке, факел — в левой.', f: () => { s.hand = 'R'; s.setStep(3); } }, { t: 'Левой', d: 'Ты — левша. Оружие — в левой руке, факел — в правой.', f: () => { s.hand = 'L'; s.setStep(3); } }] };
+          case 0: return { say: ['Тьма. Потом — тёплый свет, как от костра, у которого никто не сидит.', '«Ещё одна душа. Здравствуй. Я — ' + gn + ', ' + ge.toLowerCase() + '. Этот мир — мой. Он стар, он жив, и он ничего тебе не объяснит.', 'Но прежде чем ты войдёшь в него, я спрошу. Немногое. Ответь честно.»'], opts: [{ t: 'Слушаю.', f: () => s.setStep(1) }, { t: RND + 'Решай за меня', d: 'Богиня сама выберет путь, пол, род, метку, черты, имя и дар — и ты сразу проснёшься в мире. Всё узнаешь по дороге.', f: () => s.allRandom() }] };
+          case 1: return { say: ['«Кем ты войдёшь в мой мир?»'], opts: D.baseClasses.map((cid) => { const c = D.classes[cid]; return { t: c.n, d: c.d + ' ' + Object.keys(c.grow).map((k) => E.STATN[k] + ' +' + c.grow[k]).join(', ') + '. ' + CLASS_SAY[cid], f: () => { s.cls = cid; s.setStep(2); } }; }).concat([{ t: 'Никем', d: 'Без пути. ' + CLASS_SAY.none + ' (Скрытые пути откроются сами — когда-нибудь.)', f: () => { s.cls = null; s.setStep(2); } }]).concat([rndOpt(() => { s.cls = r.chance(0.12) ? null : r.pick(D.baseClasses); s.setStep(2); }, 'Богиня выберет путь за тебя.')]) };
+          case 2: return { say: ['«' + (s.cls ? CLASS_SAY[s.cls] : CLASS_SAY.none) + '', 'А каким тебя сделать?»'], opts: [{ t: 'Мужчиной', f: () => { s.sex = 'm'; s.name0 = ''; s.setStep(2.2); } }, { t: 'Женщиной', f: () => { s.sex = 'f'; s.name0 = ''; s.setStep(2.2); } }, rndOpt(() => { s.sex = r.chance(0.5) ? 'f' : 'm'; s.name0 = ''; s.setStep(2.2); })] };
+          case 2.2: return { say: ['«Из какого рода ты придёшь?»'], opts: raceList().map((rc) => ({ t: rc.n[s.sex === 'f' ? 1 : 0], d: rc.d + ' ' + Object.keys(rc.st).map((k) => E.STATN[k] + ' ' + (rc.st[k] > 0 ? '+' : '') + rc.st[k]).join(', ') + '.', f: () => { s.race = rc.id; s.name0 = ''; s.setStep(2.3); } })).concat([rndOpt(() => { s.race = r.pick(raceList()).id; s.name0 = ''; s.setStep(2.3); }, 'Богиня выберет род сам[|а].')]) };
+          case 2.3: return { say: ['«Каждую душу я чем-нибудь отмечаю. Где-нибудь на коже — чтобы узнать тебя потом.', 'Какой будет твоя метка?»'], opts: MK.MARKS.map((m) => ({ t: m.n + (m.at ? ' — ' + m.at : ''), d: m.d, f: () => { s.mark = m.id; s.asp = []; s.setStep(2.4); } })).concat([rndOpt(() => { s.mark = r.pick(MK.MARKS.slice(1)).id; s.asp = []; s.setStep(2.4); })]) };
+          case 2.4: return { say: ['«А теперь — характер. Выбери две черты. Не больше: третью наживёшь сам' + (s.sex === 'f' ? 'а' : '') + '.»', 'Выбрано: ' + (s.asp.length ? s.asp.map((a) => MK.aspName(MK.AS[a], { sex: s.sex })).join(', ') : '—') + ' (' + s.asp.length + ' из 2)'], opts: MK.ASPECTS.map((a) => ({ t: (s.asp.includes(a.id) ? '✓ ' : '') + MK.aspName(a, { sex: s.sex }), d: a.d, f: () => { const i = s.asp.indexOf(a.id); if (i >= 0) s.asp.splice(i, 1); else s.asp.push(a.id); if (s.asp.length >= 2) s.setStep(2.5); } })).concat([rndOpt(() => { while (s.asp.length < 2) { const a = r.pick(MK.ASPECTS).id; if (!s.asp.includes(a)) s.asp.push(a); } s.setStep(2.5); }, 'Богиня допишет черты сама.')]) };
+          case 2.5: return { say: ['«Протяни руку. Какой ты будешь держать меч?»'], opts: [{ t: 'Правой', d: 'Оружие — в правой руке, факел — в левой.', f: () => { s.hand = 'R'; s.setStep(3); } }, { t: 'Левой', d: 'Ты — левша. Оружие — в левой руке, факел — в правой.', f: () => { s.hand = 'L'; s.setStep(3); } }, rndOpt(() => { s.hand = r.chance(0.12) ? 'L' : 'R'; s.setStep(3); })] };
           case 3: return { say: ['«Как тебя будут звать? Я шепну имя — можешь взять его или назвать своё.»', 'Имя: ' + (s.name0 || '…') + '▌', '(Просто печатай — имя твоё. Enter — принять.)'], opts: [{ t: 'Это имя — моё', f: () => { if (!s.name0.trim()) s.name0 = nameFor(); s.setStep(4); } }, { t: 'Шепни другое', f: () => { s.name0 = nameFor(); const i = inp(); if (i) i.value = s.name0; } }] };
-          case 4: return { say: ['«' + s.name0 + '. Хорошее имя. Иди с ним, ' + he + ' мой.', 'И возьми мой дар — один. Больше я ничего не дам.»'], opts: GIFTS.map((g) => ({ t: g.n, d: g.d, f: () => { s.gift = g; s.setStep(5); } })) };
+          case 4: return { say: ['«' + s.name0 + '. Хорошее имя. Иди с ним, ' + he + ' мой.', 'И возьми мой дар — один. Больше я ничего не дам.»'], opts: GIFTS.map((g) => ({ t: g.n, d: g.d, f: () => { s.gift = g; s.setStep(5); } })).concat([rndOpt(() => { s.gift = r.pick(GIFTS); s.setStep(5); })]) };
           default: return { say: ['«' + s.gift.n + '. Пусть так.', 'Теперь иди. Ты проснёшься у дороги. Я буду смотреть — но вмешиваться не стану. Мир не будет ждать тебя, ' + s.name0 + '.»'], opts: [{ t: 'Открыть глаза', f: () => s.finish() }, { t: 'Подожди, я передумал' + (s.sex === 'f' ? 'а' : ''), f: () => s.setStep(1) }] };
         }
       },
       choose(i) { const o = s.page().opts[i]; if (o) o.f(); },
+      allRandom() {
+        s.cls = r.chance(0.1) ? null : r.pick(D.baseClasses);
+        s.sex = r.chance(0.5) ? 'f' : 'm';
+        s.race = r.chance(0.3) ? 'human' : r.pick(raceList()).id;
+        s.mark = r.pick(MK.MARKS.slice(1)).id;
+        s.asp = [];
+        while (s.asp.length < 2) { const a = r.pick(MK.ASPECTS).id; if (!s.asp.includes(a)) s.asp.push(a); }
+        s.hand = r.chance(0.12) ? 'L' : 'R';
+        s.name0 = nameFor();
+        s.gift = r.pick(GIFTS);
+        s.finish();
+      },
       finish() {
         const name = (s.name0 || '').trim() || r.pick(s.sex === 'f' ? E.N.female : E.N.male);
         s.close();
@@ -109,6 +136,9 @@
           for (const k in rc.st) G.P.base[k] = Math.max(1, (G.P.base[k] || 5) + rc.st[k]);
           const P = G.P;
           P.goddess = { n: gn, e: ge, cls: s.cls || null, gift: s.gift ? s.gift.id : null };
+          P.mark = s.mark || 'none';
+          P.aspects = s.asp.slice(0, 2);
+          if (E.Marks) E.Marks.apply(P);
           if (s.cls) {
             Gm.setClass(s.cls);
             for (const b of CLASS_GEAR[s.cls] || []) { const it = Gm.give(b, 1, true); if (it && Gm.learnItem) Gm.learnItem(it, true); const sl = it && (it.s || (D.items[b] || {}).s); if (sl) P.eq[sl] = it; }
@@ -120,7 +150,7 @@
           UI.push(UI.gameScreen);
           // изредка богиня предлагает больше (окно — под вступлением, откроется, когда его закроешь)
           if (E.World2 && E.World2.offer) E.World2.offer(P, gn);
-          UI.popup('', 'Год ' + Time.year(G.S.time) + ' после Падения.\n\n' + (G.startNote || 'Ты просыпаешься у дороги, рядом с потухшим костром.') + ' В памяти — тёплый свет и голос: «' + gn + '». ' + (s.cls ? 'Ты — ' + D.classes[s.cls].n + '. ' : '') + 'Дар: ' + (s.gift ? s.gift.n.toLowerCase() : 'нет') + '.\n\nНикто не знает твоего имени. Никто тебя не ждёт.\n\nМир большой. Он жил до тебя и будет жить после.');
+          UI.popup('', 'Год ' + Time.year(G.S.time) + ' после Падения.\n\n' + (G.startNote || 'Ты просыпаешься у дороги, рядом с потухшим костром.') + ' В памяти — тёплый свет и голос: «' + gn + '». ' + (s.cls ? 'Ты — ' + D.classes[s.cls].n + '. ' : '') + 'Дар: ' + (s.gift ? s.gift.n.toLowerCase() : 'нет') + '.' + (Gm.markLine && Gm.markLine(P) ? ' ' + Gm.fmt(Gm.markLine(P)) : '') + '\n\nНикто не знает твоего имени. Никто тебя не ждёт.\n\nМир большой. Он жил до тебя и будет жить после.');
           E.Save.save();
         }));
       },
@@ -132,23 +162,42 @@
         const px = wide ? t.cols - pw - 2 : 1;
         const sayL = [];
         for (const l of pg.say) { for (const w of U.wrap(fmt(l), pw - 4)) sayL.push(w); sayL.push(''); }
+        s.sel = U.clamp(s.sel, 0, pg.opts.length - 1);
         const sel = pg.opts[s.sel] || {};
         const dl = sel.d ? U.wrap(fmt(sel.d), pw - 4) : [];
-        const ph = Math.min(t.rows - 2, sayL.length + pg.opts.length + dl.length + 4);
+        // длинные списки (роды, черты) — с прокруткой: видно столько, сколько влезает
+        const nOpt = pg.opts.length, fixed = 3 + (dl.length ? dl.length + 1 : 0);
+        let say = sayL.slice();
+        while (say.length && say[say.length - 1] === '') say.pop();
+        say.push('');
+        const vis = Math.min(nOpt, Math.max(4, t.rows - 2 - fixed - say.length));
+        const ph = Math.min(t.rows - 2, say.length + vis + fixed);
+        const sayRoom = Math.max(1, ph - fixed - vis);
+        if (say.length > sayRoom) { say = say.filter((l) => l !== ''); if (say.length > sayRoom) say = say.slice(-sayRoom); }
+        if (vis < nOpt) s.top = U.clamp(s.top || 0, Math.max(0, s.sel - vis + 2), Math.min(nOpt - vis, Math.max(0, s.sel - 1)));
+        else s.top = 0;
+        s.top = U.clamp(s.top, 0, Math.max(0, nOpt - vis));
         const py = wide ? Math.max(1, Math.floor((t.rows - ph) / 2)) : t.rows - ph - 1;
         t.box(px, py, pw, ph, '#b8a070', '#120e1c', gn + ' — ' + ge);
         let y = py + 1;
-        for (const l of sayL) { if (y >= py + ph - 1) break; t.text(px + 2, y++, l, l.startsWith('«') || l.includes('»') ? '#f4e2b0' : '#c8bce0', '#120e1c', pw - 4); }
-        s.sel = U.clamp(s.sel, 0, pg.opts.length - 1);
-        pg.opts.forEach((o, i) => {
-          if (y >= py + ph - 1) return;
+        for (const l of say) { if (y >= py + ph - 1) break; t.text(px + 2, y++, l, l.startsWith('«') || l.includes('»') ? '#f4e2b0' : '#c8bce0', '#120e1c', pw - 4); }
+        for (let k = 0; k < vis; k++) {
+          const i = s.top + k, o = pg.opts[i];
+          if (!o || y >= py + ph - 1) break;
           const on = i === s.sel;
-          t.fill(px + 1, y, pw - 2, 1, ' ', COL.text, on ? '#3a2c50' : '#120e1c');
-          t.text(px + 2, y, (on ? '› ' : '  ') + o.t, on ? '#ffe8a0' : '#d8d0e8', on ? '#3a2c50' : '#120e1c', pw - 4);
+          const bg = on ? '#3a2c50' : '#120e1c';
+          t.fill(px + 1, y, pw - 2, 1, ' ', COL.text, bg);
+          t.text(px + 2, y, (on ? '› ' : '  ') + o.t, on ? '#ffe8a0' : o.rnd ? '#c0a8f0' : '#d8d0e8', bg, pw - 7);
           const ii = i;
           t.hot(px + 1, y, pw - 2, 1, () => { if (s.sel === ii) s.choose(ii); else s.sel = ii; UI.render(); });
+          // стрелки: ещё выше / ещё ниже — нажми, чтобы листнуть
+          const up = k === 0 && s.top > 0, dn = k === vis - 1 && s.top + vis < nOpt;
+          if (up || dn) {
+            t.text(px + pw - 4, y, up ? '▲' : '▼', '#f0d890', bg);
+            t.hot(px + pw - 6, y, 5, 1, () => { s.sel = U.clamp(s.sel + (up ? -(vis - 1) : vis - 1), 0, nOpt - 1); s.top = U.clamp(s.top + (up ? -(vis - 1) : vis - 1), 0, nOpt - vis); UI.render(); });
+          }
           y++;
-        });
+        }
         if (dl.length) { y++; for (const l of dl) { if (y >= py + ph - 1) break; t.text(px + 2, y++, l, '#a898c0', '#120e1c', pw - 4); } }
       },
       key(c) {
@@ -157,7 +206,7 @@
         else if (c.k === 'down' || c.k === 'tab') s.sel = (s.sel + 1) % n;
         else if (c.k === 'enter' || c.k === 'act') s.choose(s.sel);
         else if (c.n >= 1 && c.n <= n) { s.sel = c.n - 1; s.choose(s.sel); }
-        else if (c.k === 'esc') { if (s.step > 0) s.setStep(s.step === 3 ? 2.5 : s.step === 2.5 ? 2 : s.step - 1); else { s.close(); UI.stack = []; UI.push(UI.titleScreen()); } }
+        else if (c.k === 'esc') { if (s.step > 0) s.setStep({ 3: 2.5, 2.5: 2.4, 2.4: 2.3, 2.3: 2.2, 2.2: 2 }[s.step] || s.step - 1); else { s.close(); UI.stack = []; UI.push(UI.titleScreen()); } }
       },
     };
     return s;

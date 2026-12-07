@@ -145,8 +145,8 @@
   // рукоять с дальней стороны, большой палец ложится сверху поперёк указательного.
   const WRIST = [0.5, -0.32, 1.55];
   // ---------- облик руки: народ, пол, сложение, кожа, ногти, рукав ----------
-  const RACE_HAND = { human: { sc: 1, th: 1, len: 1, arm: 1 }, elf: { sc: 0.97, th: 0.82, len: 1.12, arm: 0.88 }, dwarf: { sc: 0.98, th: 1.22, len: 0.84, arm: 1.2 }, orc: { sc: 1.08, th: 1.24, len: 1.0, arm: 1.24 }, halfling: { sc: 0.9, th: 1.08, len: 0.86, arm: 0.95 } };
-  const RACE_SKIN = { elf: ['#f0d8c4', '#e8ccb4', '#dcc0ac'], dwarf: ['#e2a282', '#d09070', '#be8068'], orc: ['#7e9c5c', '#6a8a52', '#8c9c6c'], halfling: ['#eac2a2', '#d8a880', '#c89878'] };
+  const RACE_HAND = { human: { sc: 1, th: 1, len: 1, arm: 1 }, elf: { sc: 0.97, th: 0.82, len: 1.12, arm: 0.88 }, dwarf: { sc: 0.98, th: 1.22, len: 0.84, arm: 1.2 }, orc: { sc: 1.08, th: 1.24, len: 1.0, arm: 1.24 }, halfling: { sc: 0.9, th: 1.08, len: 0.86, arm: 0.95 }, dragonborn: { sc: 1.06, th: 1.18, len: 1.0, arm: 1.18 }, mousefolk: { sc: 0.86, th: 0.9, len: 0.9, arm: 0.86 }, bunny: { sc: 0.92, th: 0.9, len: 1.02, arm: 0.9 }, kitsune: { sc: 0.96, th: 0.88, len: 1.08, arm: 0.9 }, birdfolk: { sc: 0.95, th: 0.84, len: 1.12, arm: 0.88 } };
+  const RACE_SKIN = { elf: ['#f0d8c4', '#e8ccb4', '#dcc0ac'], dwarf: ['#e2a282', '#d09070', '#be8068'], orc: ['#7e9c5c', '#6a8a52', '#8c9c6c'], halfling: ['#eac2a2', '#d8a880', '#c89878'], dragonborn: ['#a84a3a', '#4a6a8a', '#5a8a4a'], dryad: ['#c8c090', '#b8c890', '#d0c8a0'], succubus: ['#d890b0', '#c87898', '#e0a8c0'], kitsune: ['#f0dcc8', '#e8c8a8', '#d8b090'], mousefolk: ['#f0d8c8', '#e8c8b8', '#d8b8a8'] };
   // что на предплечье: верхняя одежда, под ней — рубаха (манжета)
   const SLEEVE = {
     leather: { col: '#5e3c22', bracer: 1 }, gambeson: { col: '#8a7a5a', quilt: 1 }, chain: { col: '#7a7e86', mail: 1 }, scale: { col: '#6a6e76', plate: 1 }, plate: { col: '#8a92a0', plate: 1 },

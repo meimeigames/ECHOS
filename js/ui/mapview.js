@@ -91,7 +91,7 @@
   }
   UI.entArt = entArt;
   // облик жителя: народ, пол, «изящный юноша», настроение на лице, приметы
-  const RCODE = { human: 'h', elf: 'e', dwarf: 'd', orc: 'o', halfling: 'l', succubus: 's', darkelf: 'k', goblin: 'g', lizard: 'z', catfolk: 'c', tiefling: 't', giant: 'b', taur: 'w', femboy: 'y', fae: 'a', merfolk: 'q', vampire: 'v', wolfkin: 'u' };
+  const RCODE = { human: 'h', elf: 'e', dwarf: 'd', orc: 'o', halfling: 'l', succubus: 's', darkelf: 'k', goblin: 'g', lizard: 'z', catfolk: 'c', tiefling: 't', giant: 'b', taur: 'w', femboy: 'y', fae: 'a', merfolk: 'q', vampire: 'v', wolfkin: 'u', kitsune: 'x', dragonborn: 'r', bunny: 'n', dryad: 'i', satyr: 'p', birdfolk: 'j', mousefolk: 'm' };
   UI.RCODE = RCODE;
   UI.moodOf = function (e) {
     if (e.asleep) return 'z';
