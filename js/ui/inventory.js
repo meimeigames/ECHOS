@@ -301,33 +301,33 @@
     const P = G.P, b = D.items[it.b] || {}, opts = [];
     const t = it.t || b.t;
     const wornNow = Object.values(P.eq).includes(it);
-    if (t === 'food') opts.push({ t: (b.drink ? 'Выпить' : 'Съесть'), ic: '🍞', f: () => Gm.use(it) });
-    else if (t === 'potion') opts.push({ t: 'Выпить', ic: '⚗', f: () => Gm.use(it) });
-    else if (t === 'book' || it.b === 'book') opts.push({ t: 'Прочитать', ic: '📖', f: () => Gm.use(it) });
-    else if (t === 'ammo') opts.push({ t: 'Зарядить', ic: '➶', f: () => Gm.use(it) });
-    else if (it.cont) { opts.push({ t: it.water ? 'Выпить воду' : 'Набрать воды', ic: '💧', f: () => Gm.use(it) }); }
-    else if (!it.s && !b.s) opts.push({ t: 'Использовать', ic: '✋', f: () => Gm.use(it) });
+    if (t === 'food') opts.push({ t: (b.drink ? 'Выпить' : 'Съесть'), ic: b.drink ? 'drink' : 'eat', f: () => Gm.use(it) });
+    else if (t === 'potion') opts.push({ t: 'Выпить', ic: 'drink', f: () => Gm.use(it) });
+    else if (t === 'book' || it.b === 'book') opts.push({ t: 'Прочитать', ic: 'read', f: () => Gm.use(it) });
+    else if (t === 'ammo') opts.push({ t: 'Зарядить', ic: 'load', f: () => Gm.use(it) });
+    else if (it.cont) { opts.push({ t: it.water ? 'Выпить воду' : 'Набрать воды', ic: 'water', f: () => Gm.use(it) }); }
+    else if (!it.s && !b.s) opts.push({ t: 'Использовать', ic: 'use', f: () => Gm.use(it) });
     if ((it.s || b.s) === 'hand') {
       Gm.ensureSlots(P);
-      if (Gm.holds(P, it)) opts.push({ t: 'Убрать из руки', ic: '↓', f: () => Gm.equip(it, P.eq.hand === it ? 'hand' : 'off') });
-      if (P.eq.hand !== it) opts.push({ t: Gm.twoHanded(it) ? 'В обе руки' : 'В главную руку', ic: '⚔', f: () => Gm.equip(it, 'hand') });
-      if (P.eq.off !== it && !Gm.twoHanded(it)) opts.push({ t: 'Во вторую руку', ic: '🛡', f: () => Gm.equip(it, 'off') });
+      if (Gm.holds(P, it)) opts.push({ t: 'Убрать из руки', ic: 'down', f: () => Gm.equip(it, P.eq.hand === it ? 'hand' : 'off') });
+      if (P.eq.hand !== it) opts.push({ t: Gm.twoHanded(it) ? 'В обе руки' : 'В главную руку', ic: 'weapon', f: () => Gm.equip(it, 'hand') });
+      if (P.eq.off !== it && !Gm.twoHanded(it)) opts.push({ t: 'Во вторую руку', ic: 'shield', f: () => Gm.equip(it, 'off') });
     } else if (Gm.holdable && Gm.holdable(it)) {
       Gm.ensureSlots(P);
-      if (Gm.holds(P, it)) opts.push({ t: 'Убрать из руки', ic: '↓', f: () => Gm.hold(it, P.eq.hand === it ? 'hand' : 'off') });
-      else opts.push({ t: 'Держать в руке', ic: '✋', f: () => Gm.hold(it, 'off') });
+      if (Gm.holds(P, it)) opts.push({ t: 'Убрать из руки', ic: 'down', f: () => Gm.hold(it, P.eq.hand === it ? 'hand' : 'off') });
+      else opts.push({ t: 'Держать в руке', ic: 'hold', f: () => Gm.hold(it, 'off') });
     } else if (it.s || b.s) {
-      opts.push({ t: wornNow ? 'Снять' : 'Надеть', ic: wornNow ? '↓' : '👕', f: () => Gm.equip(it) });
-      if (b.music || it.music || it.b === 'mask' || it.art || it.b === 'signet') opts.push({ t: 'Использовать', ic: '✋', f: () => Gm.use(it) });
+      opts.push({ t: wornNow ? 'Снять' : 'Надеть', ic: wornNow ? 'down' : 'wear', f: () => Gm.equip(it) });
+      if (b.music || it.music || it.b === 'mask' || it.art || it.b === 'signet') opts.push({ t: 'Использовать', ic: 'use', f: () => Gm.use(it) });
     }
     // переложить в другую сумку
     if (!wornNow && BG()) {
-      for (const c of BG().layout(P)) if (c.k !== it.in && c.k !== 'hands' && c.items.length < c.cap) opts.push({ t: 'Переложить: ' + c.n.toLowerCase(), ic: '⇄', f: () => { BG().move(it, c.k); } });
+      for (const c of BG().layout(P)) if (c.k !== it.in && c.k !== 'hands' && c.items.length < c.cap) opts.push({ t: 'Переложить: ' + c.n.toLowerCase(), ic: 'move', f: () => { BG().move(it, c.k); } });
     }
     let lava = false; for (const [dx, dy] of U.DIR8) { const x = P.x + dx, y = P.y + dy; if (G.map && x >= 0 && y >= 0 && x < G.map.w && y < G.map.h && TL[G.map.tiles[y * G.map.w + x]].lava) lava = true; }
-    if (lava) opts.push({ t: 'Бросить в лаву', ic: '🔥', f: () => Gm.throwInto(it) });
-    opts.push({ t: 'Осмотреть', ic: '👁', f: () => UI.popup(Items.name(it), UI.itemTip(it).slice(1).join('\n\n')) });
-    if (!wornNow) opts.push({ t: 'Выбросить', ic: '✕', f: () => Gm.drop(it) });
+    if (lava) opts.push({ t: 'Бросить в лаву', ic: 'lava', f: () => Gm.throwInto(it) });
+    opts.push({ t: 'Осмотреть', ic: 'look', f: () => UI.popup(Items.name(it), UI.itemTip(it).slice(1).join('\n\n')) });
+    if (!wornNow) opts.push({ t: 'Выбросить', ic: 'drop', f: () => Gm.drop(it) });
     return opts;
   };
 
@@ -506,6 +506,40 @@
       o.f();
       UI.render();
     }
+    // значки действий — нарисованные, без эмодзи
+    function actIcon(ctx, id, x, y, z, col) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(z / 16, z / 16);
+      ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col; ctx.fillStyle = col;
+      const P = (pts, close, fill) => { ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); if (close) ctx.closePath(); if (fill) ctx.fill(); else ctx.stroke(); };
+      const dark = 'rgba(20,14,8,0.85)';
+      switch (id) {
+        case 'eat': ctx.beginPath(); ctx.ellipse(8, 9.5, 7, 4.6, 0, Math.PI, 0); ctx.lineTo(15, 12); ctx.lineTo(1, 12); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = dark; ctx.lineWidth = 1.1; for (const a of [4.5, 8, 11.5]) P([[a - 1, 6.5], [a + 1, 9]]); break;
+        case 'drink': P([[6, 1.5], [10, 1.5]]); P([[7, 2], [7, 6], [9, 6], [9, 2]]); ctx.beginPath(); ctx.arc(8, 10.5, 4.6, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(8, 10.5, 3.2, 0.1, Math.PI - 0.1); ctx.fill(); break;
+        case 'read': P([[8, 4], [1.5, 2.5], [1.5, 13], [8, 14.5], [14.5, 13], [14.5, 2.5], [8, 4]], true); P([[8, 4], [8, 14.5]]);
+          ctx.lineWidth = 0.9; for (const yy of [6.5, 9, 11.5]) { P([[3.5, yy - 0.6], [6.5, yy]]); P([[9.5, yy], [12.5, yy - 0.6]]); } break;
+        case 'load': P([[2, 14], [13, 3]]); P([[8.5, 3], [13, 3], [13, 7.5]]); P([[2, 11], [5, 14]]); break;
+        case 'water': ctx.beginPath(); ctx.moveTo(8, 1.5); ctx.bezierCurveTo(9, 5, 13.5, 8, 13.5, 10.5); ctx.arc(8, 10.5, 5.5, 0, Math.PI); ctx.bezierCurveTo(2.5, 8, 7, 5, 8, 1.5); ctx.fill();
+          ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(6, 11, 1.4, 0, Math.PI * 2); ctx.fill(); break;
+        case 'use': P([[8, 1], [9.6, 6.4], [15, 8], [9.6, 9.6], [8, 15], [6.4, 9.6], [1, 8], [6.4, 6.4]], true, true); break;
+        case 'down': P([[8, 2], [8, 13]]); P([[3.5, 8.5], [8, 13], [12.5, 8.5]]); P([[2, 15], [14, 15]]); break;
+        case 'weapon': P([[3, 13], [12.5, 3.5]]); P([[12.5, 3.5], [14, 2], [13.6, 4.4]]); P([[2.5, 9], [7, 13.5]]); P([[1.5, 14.5], [3.2, 12.8]]); break;
+        case 'shield': P([[8, 1.5], [14, 3.5], [13.2, 9], [8, 14.8], [2.8, 9], [2, 3.5]], true); P([[8, 3], [8, 13]]); P([[3.5, 6.5], [12.5, 6.5]]); break;
+        case 'hold': P([[3.5, 9], [3.5, 5.5]]); P([[6, 8], [6, 2.5]]); P([[8.6, 8], [8.6, 2]]); P([[11.2, 8.5], [11.2, 3.5]]);
+          ctx.beginPath(); ctx.moveTo(3.5, 8); ctx.lineTo(3.5, 11); ctx.quadraticCurveTo(4, 15, 8.5, 15); ctx.quadraticCurveTo(12.5, 15, 13.5, 10.5); ctx.lineTo(14.5, 7.5); ctx.stroke(); break;
+        case 'wear': P([[5, 1.5], [1, 4.5], [3, 8], [4.5, 7], [4.5, 15], [11.5, 15], [11.5, 7], [13, 8], [15, 4.5], [11, 1.5], [8, 3.5]], true); break;
+        case 'move': P([[2, 5.5], [13, 5.5]]); P([[10, 2.5], [13, 5.5], [10, 8.5]]); P([[14, 11], [3, 11]]); P([[6, 8], [3, 11], [6, 14]]); break;
+        case 'lava': ctx.beginPath(); ctx.moveTo(8, 1); ctx.bezierCurveTo(9, 5, 14, 7, 13, 11); ctx.quadraticCurveTo(12, 15, 8, 15); ctx.quadraticCurveTo(3.5, 15, 3, 11); ctx.quadraticCurveTo(2.8, 8, 5.5, 6); ctx.quadraticCurveTo(6, 8.5, 7.5, 9); ctx.quadraticCurveTo(6.5, 5, 8, 1); ctx.fill();
+          ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(8.3, 12, 2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); break;
+        case 'look': ctx.beginPath(); ctx.moveTo(1, 8); ctx.quadraticCurveTo(8, 1, 15, 8); ctx.quadraticCurveTo(8, 15, 1, 8); ctx.closePath(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(8, 8, 2.8, 0, Math.PI * 2); ctx.fill(); break;
+        case 'drop': P([[3, 3], [13, 13]]); P([[13, 3], [3, 13]]); break;
+        default: ctx.beginPath(); ctx.arc(8, 8, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    UI.actIcon = actIcon;
     function drawWheel(t, W) {
       W.anim = Math.min(1, (performance.now() - W.t0) / 160);
       const k = 1 - Math.pow(1 - W.anim, 3);
@@ -526,12 +560,13 @@
         W.opts.forEach((o, i) => {
           const a = -Math.PI / 2 + i * (Math.PI * 2 / n), ox = W.cx + Math.cos(a) * R, oy = W.cy + Math.sin(a) * R;
           const on = i === W.sel;
-          const lab = (i < 9 ? (i + 1) + ' ' : '') + o.t, tw = ctx.measureText(lab).width + 18;
+          const lab = (i < 9 ? (i + 1) + ' ' : '') + o.t, iz = o.ic ? 16 : 0, tw = ctx.measureText(lab).width + 18 + (iz ? iz + 5 : 0);
           const bx = Math.cos(a) > 0.3 ? ox - 10 : Math.cos(a) < -0.3 ? ox - tw + 10 : ox - tw / 2;
           ctx.fillStyle = on ? 'rgba(120,84,30,0.97)' : 'rgba(30,22,14,0.92)';
           ctx.beginPath(); const r = 9, x = bx, y = oy - 12, w = tw, h = 24; ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
           ctx.strokeStyle = on ? '#f0d890' : 'rgba(230,200,140,0.45)'; ctx.lineWidth = on ? 2 : 1; ctx.stroke();
-          ctx.fillStyle = on ? '#fff4d0' : '#e0d0b0'; ctx.textAlign = 'left'; ctx.fillText(lab, bx + 9, oy + 1);
+          if (iz) actIcon(ctx, o.ic, bx + 8, oy - iz / 2, iz, on ? '#ffe8a8' : '#d8bc84');
+          ctx.fillStyle = on ? '#fff4d0' : '#e0d0b0'; ctx.textAlign = 'left'; ctx.fillText(lab, bx + 9 + (iz ? iz + 5 : 0), oy + 1);
           ctx.beginPath(); ctx.arc(ox, oy, on ? 5 : 3.5, 0, Math.PI * 2); ctx.fillStyle = on ? '#f0d890' : 'rgba(230,200,140,0.6)'; ctx.fill();
         });
         ctx.restore();
