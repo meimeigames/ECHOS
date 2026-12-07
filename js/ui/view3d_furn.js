@@ -405,7 +405,15 @@
     ring(M, F, 0.12, 0.22, 0.92, 1.0, 'gravestone', c.sky);                                     // верхняя чаша
     P3.quad(M, F.P(-0.14, 0.97, 0.14), F.P(0.14, 0.97, 0.14), F.P(0.14, 0.97, -0.14), F.P(-0.14, 0.97, -0.14), [0, 1], [1, 0], 'water', F.N(0, 1, 0), c.sky, 1);
     B(-0.05, 1.0, -0.05, 0.05, 1.32, 0.05, 'gravestone'); B(-0.08, 1.32, -0.08, 0.08, 1.4, 0.08, 'gold');   // фигурка
-    for (const [x, z] of [[0, 0.2], [0.2, 0], [0, -0.2], [-0.2, 0]]) B(x - 0.015, 0.25, z - 0.015, x + 0.015, 0.9, z + 0.015, 'glass:b');   // струи
+    // струи: из верхней чаши дугой вниз, в большую — капля за каплей; и тонкий фонтанчик над фигуркой
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2 + 0.2, ca = Math.cos(a), sa = Math.sin(a);
+      for (let q = 0; q <= 7; q++) { const t = q / 7, rr = 0.2 + 0.17 * t, y = 0.98 + 0.07 * t - 0.8 * t * t, d = 0.016 - t * 0.004; B(ca * rr - d, y - d, sa * rr - d, ca * rr + d, y + d * 1.6, sa * rr + d, 'glass:b'); }
+    }
+    for (let q = 0; q < 4; q++) B(-0.012, 1.4 + q * 0.06, -0.012, 0.012, 1.44 + q * 0.06, 0.012, 'glass:b');
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, t = 0.5; B(Math.cos(a) * 0.05 * t - 0.01, 1.6 - 0.05, Math.sin(a) * 0.05 * t - 0.01, Math.cos(a) * 0.05 * t + 0.01, 1.6 - 0.03, Math.sin(a) * 0.05 * t + 0.01, 'glass:b'); }
+    // круги на воде от падающих капель
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; B(Math.cos(a) * 0.37 - 0.03, 0.245, Math.sin(a) * 0.37 - 0.03, Math.cos(a) * 0.37 + 0.03, 0.255, Math.sin(a) * 0.37 + 0.03, 'linen'); }
   };
   MODELS.BATH = (M, F, c) => {
     const B = c.box, P3 = Gfx.P3;
@@ -792,6 +800,16 @@
       };
       const fn = MODELS[key];
       if (fn) fn(M, F, c, m, x, y);
+    }
+    // ремесленный двор под открытым небом: навес на столбах над станками (станок — середина — коптильня)
+    for (let y = 0; y < H; y++) for (let x = 1; x < W - 3; x++) {
+      const i = y * W + x;
+      if (m.tiles[i] !== T.LOOM || m.tiles[i + 2] !== T.SMOKER || TL[m.tiles[i]].indoor || ctx.insideRoof[i] || ctx.dungeon) continue;
+      const hb = cd.h[i + 1], F = PR.frame(x + 1, y, hb, [0, 1]), Bx = (a, b, c2, d, e, f, t) => PR.box(M, F, a, b, c2, d, e, f, t, 1);
+      for (const px of [-2.42, -0.5, 0.5, 2.42]) for (const pz of [-0.62, 0.62]) Bx(px - 0.05, 0, pz - 0.05, px + 0.05, 1.86, pz + 0.05, 'beam');
+      Bx(-2.55, 1.84, -0.78, 2.55, 1.9, 0.78, 'roof_shingle');
+      Bx(-2.5, 1.9, -0.06, 2.5, 1.98, 0.06, 'beam');
+      for (const sz of [-1, 1]) Bx(-2.55, 1.66, sz * 0.78 - 0.015, 2.55, 1.84, sz * 0.78 + 0.015, (x + y) % 2 ? 'canvas' : 'quilt:r');
     }
     // мосты: перила по краям, столбики
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
