@@ -403,6 +403,7 @@
   };
   function buildChunk(cd) {
     const P3 = Gfx.P3, M = P3.mesh(), X = UI.mvTiles;
+    cd.doors = [];
     const { GK, BK, OK, FIX } = X;
     const m = cd.m, W = m.w, H = m.h, ox = cd.ox, oz = cd.oz;
     const roofs = X.roofsOf(m);
@@ -542,8 +543,12 @@
         if (ew) { P3.quad(M, [x, lo, y + 1], [x + 1, lo, y + 1], [x + 1, top, y + 1], [x, top, y + 1], [0, 0], [1, top - lo], tex, [0, 0, 1], sky); P3.quad(M, [x + 1, lo, y], [x, lo, y], [x, top, y], [x + 1, top, y], [0, 0], [1, top - lo], tex, [0, 0, -1], sky); }
         else { P3.quad(M, [x, lo, y], [x, lo, y + 1], [x, top, y + 1], [x, top, y], [0, 0], [1, top - lo], tex, [-1, 0, 0], sky); P3.quad(M, [x + 1, lo, y + 1], [x + 1, lo, y], [x + 1, top, y], [x + 1, top, y + 1], [0, 0], [1, top - lo], tex, [1, 0, 0], sky); }
         P3.quad(M, [x, lo, y], [x + 1, lo, y], [x + 1, lo, y + 1], [x, lo, y + 1], [0, 0], [1, 1], 'ceiling_wood', [0, -1, 0], sky);
-        // створка распахнута к косяку
-        if (!dungeon) { if (ew) cube(M, x + 0.08, hb, y + 0.12, x + 0.13, lo - 0.03, y + 0.88, 'planks', sky); else cube(M, x + 0.12, hb, y + 0.08, x + 0.88, lo - 0.03, y + 0.13, 'planks', sky); }
+        // створка — живая: закрыта, пока рядом никого; распахивается внутрь дома (doorsMesh)
+        if (!dungeon) {
+          const inAt = (ax, ay) => (ax < 0 || ay < 0 || ax >= W || ay >= H ? 0 : (TL[m.tiles[ay * W + ax]].indoor ? 2 : 0) + (insideRoof[ay * W + ax] ? 1 : 0) - (TL[m.tiles[ay * W + ax]].walk ? 0 : 3));
+          const inS = ew ? (inAt(x, y + 1) >= inAt(x, y - 1) ? 1 : -1) : (inAt(x + 1, y) >= inAt(x - 1, y) ? 1 : -1);
+          (cd.doors || (cd.doors = [])).push({ x, y, ew, hb, lo, sky, inS });
+        }
       }
       // ---- потолки: в подземельях всегда, в доме — только когда ты внутри ----
       if (dungeon) P3.quad(M, [x, CAVE, y], [x + 1, CAVE, y], [x + 1, CAVE, y + 1], [x, CAVE, y + 1], [0, 0], [1, 1], 'ceiling_rock', [0, -1, 0], 0, K.DCEIL);
@@ -1356,6 +1361,13 @@
     const fm = [];
     for (const ms of meshes) fm.push({ h: ms.h, off: [ms.cd.ox - RO[0], 0, ms.cd.oz - RO[1]] });
     if (BL && BL.h) fm.push({ h: BL.h, off: [BL.cx - RO[0], 0, BL.cz - RO[1]], noShadow: true });
+    // двери: открывают ты и жители рядом
+    if (!m.dimName || m.outdoor) {
+      const who = [[eye.x, eye.z]];
+      for (const e of m.ents) { if (e.dead || e.hidden) continue; const ex2 = gox + e.x + 0.5 - RO[0], ez2 = goz + e.y + 0.5 - RO[1]; if ((ex2 - eye.x) ** 2 + (ez2 - eye.z) ** 2 < 1700) who.push([ex2, ez2]); }
+      const dm = doorsMesh(now, meshes, RO, eye, who);
+      if (dm) fm.push({ h: dm, off: [0, 0, 0] });
+    }
     // стрелы, болты, камни и чары в полёте
     const sh = shotsMesh(now, lights, gox - RO[0], goz - RO[1]);
     if (sh) fm.push({ h: sh, off: [gox - RO[0], 0, goz - RO[1]], noShadow: true });
@@ -1436,6 +1448,68 @@
   };
   // ---------- снаряды: тонкие брусочки по ходу полёта ----------
   let SHOT_H = null;
+  // ---------- двери: закрыты, пока никого рядом; когда подходишь (ты или житель) — распахиваются внутрь ----------
+  const DOORS = new Map();
+  let DOOR_M = null, DOOR_KEY = '', DOOR_T = 0;
+  function obox(M, c, hx, hy, hz, yaw, tex, sky, tint) {
+    const P3 = Gfx.P3, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const R = (x, y, z) => [c[0] + x * cs - z * sn, c[1] + y, c[2] + x * sn + z * cs], N = (x, z) => [x * cs - z * sn, 0, x * sn + z * cs];
+    P3.quad(M, R(-hx, -hy, hz), R(hx, -hy, hz), R(hx, hy, hz), R(-hx, hy, hz), [0, 0], [hx * 2, hy * 2], tex, N(0, 1), sky, 0, tint);
+    P3.quad(M, R(hx, -hy, -hz), R(-hx, -hy, -hz), R(-hx, hy, -hz), R(hx, hy, -hz), [0, 0], [hx * 2, hy * 2], tex, N(0, -1), sky, 0, tint);
+    P3.quad(M, R(hx, -hy, hz), R(hx, -hy, -hz), R(hx, hy, -hz), R(hx, hy, hz), [0, 0], [hz * 2, hy * 2], tex, N(1, 0), sky, 0, tint);
+    P3.quad(M, R(-hx, -hy, -hz), R(-hx, -hy, hz), R(-hx, hy, hz), R(-hx, hy, -hz), [0, 0], [hz * 2, hy * 2], tex, N(-1, 0), sky, 0, tint);
+    P3.quad(M, R(-hx, hy, hz), R(hx, hy, hz), R(hx, hy, -hz), R(-hx, hy, -hz), [0, 0], [hx * 2, hz * 2], tex, [0, 1, 0], sky, 0, tint);
+  }
+  // who — где стоят те, кто открывает двери (в координатах кадра)
+  function doorsMesh(now, meshes, RO, eye, who) {
+    const P3 = Gfx.P3;
+    const dt = DOOR_T ? Math.min(0.1, (now - DOOR_T) / 1000) : 0;
+    DOOR_T = now;
+    const list = [];
+    let key = RO[0] + ',' + RO[1] + '|', moving = false;
+    for (const ms of meshes) {
+      const ds = ms.cd.doors;
+      if (!ds || !ds.length) continue;
+      const bx = ms.cd.ox - RO[0], bz = ms.cd.oz - RO[1];
+      for (const d of ds) {
+        const cx = bx + d.x + 0.5, cz = bz + d.y + 0.5;
+        if ((cx - eye.x) ** 2 + (cz - eye.z) ** 2 > 1600) continue;
+        const id = ms.cd.ck + ':' + d.x + ',' + d.y;
+        let st = DOORS.get(id);
+        if (!st) { st = { a: 0 }; DOORS.set(id, st); if (DOORS.size > 3000) DOORS.clear(); }
+        let near = false;
+        for (const w of who) if ((w[0] - cx) ** 2 + (w[1] - cz) ** 2 < 1.75) { near = true; break; }
+        const tg = near ? 1 : 0;
+        if (st.a !== tg) { st.a = tg > st.a ? Math.min(1, st.a + dt * 3.4) : Math.max(0, st.a - dt * 1.5); moving = true; }
+        list.push([d, bx, bz, st.a]);
+        key += id + ':' + Math.round(st.a * 40) + ';';
+      }
+    }
+    if (moving) UI.animUntil = Math.max(UI.animUntil || 0, now + 60);
+    if (key === DOOR_KEY && DOOR_M) return DOOR_M;
+    if (DOOR_M) P3.free(DOOR_M);
+    DOOR_KEY = key; DOOR_M = null;
+    if (!list.length) return null;
+    const M = P3.mesh();
+    const IRON = [0.55, 0.55, 0.6];
+    for (const [d, bx, bz, a] of list) {
+      // петли — у левого косяка; закрытая створка — посреди толщи стены
+      const e = a * a * (3 - 2 * a), th = 0.055, w = 0.86, h = d.lo - 0.03 - d.hb;
+      const ang = e * 1.5 * d.inS;
+      let hx, hz, yaw;
+      if (d.ew) { hx = bx + d.x + 0.07; hz = bz + d.y + 0.5; yaw = ang; }
+      else { hx = bx + d.x + 0.5; hz = bz + d.y + 0.07; yaw = Math.PI / 2 - ang; }
+      // центр створки — в половине ширины от петель
+      const cs = Math.cos(yaw), sn = Math.sin(yaw), at = (u, v) => [hx + u * cs - v * sn, 0, hz + u * sn + v * cs];
+      const c = at(w / 2, 0);
+      obox(M, [c[0], d.hb + h / 2, c[2]], w / 2, h / 2, th, yaw, 'planks', d.sky);
+      // две железные полосы с петлями и кольцо-ручка с обеих сторон
+      for (const yy of [0.2, 0.78]) { const q = at(w * 0.42, 0); obox(M, [q[0], d.hb + h * yy, q[2]], w * 0.42, 0.028, th + 0.012, yaw, 'iron', d.sky, IRON); }
+      for (const sd of [-1, 1]) { const q = at(w * 0.86, sd * (th + 0.02)); obox(M, [q[0], d.hb + h * 0.48, q[2]], 0.025, 0.045, 0.012, yaw, 'iron', d.sky, [0.75, 0.62, 0.4]); }
+    }
+    DOOR_M = P3.upload(M);
+    return DOOR_M;
+  }
   function shotsMesh(now, lights, ox, oz) {
     const P3 = Gfx.P3, RT = E.RT;
     if (SHOT_H) { P3.free(SHOT_H); SHOT_H = null; }
