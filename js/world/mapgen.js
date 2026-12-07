@@ -263,6 +263,8 @@
       bg[(y + PAD) * GW + x + PAD] = b;
     }
     const BA = (x, y) => bg[(U.clamp(y, -PAD, MH + PAD - 1) + PAD) * GW + U.clamp(x, -PAD, MW + PAD - 1) + PAD];
+    // где течёт река: такую воду посёлок не засыпает (озёра и болотные лужи — засыпает)
+    const RIV = m._riv = new Uint8Array(MW * MH);
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const wx = rx * MW + x, wy = ry * MH + y;
       const b = BA(x, y);
@@ -280,13 +282,17 @@
       }
       if (variant !== 'c' && variant !== 'i' && variant !== 'n' && g.exist !== 'cyclic') {
         const r = riverAt(W, wx, wy, b);
-        if (r) { t = r === 2 ? (b === 'tundra' && g.t < 0.3 ? T.ICE : T.WATER) : T.SHALLOW; m.river = 1; }
+        if (r) { t = r === 2 ? (b === 'tundra' && g.t < 0.3 ? T.ICE : T.WATER) : T.SHALLOW; m.river = 1; RIV[I(x, y)] = 1; }
       }
       m.tiles[I(x, y)] = t;
     }
     // ручьи и озёра
-    if (g.features.includes('stream') && m.biome !== 'ocean') drawStream(m, rng, g);
+    const V5 = W.ver >= 5;
+    m._w5 = V5;
+    if (g.features.includes('stream') && m.biome !== 'ocean') drawStream(m, rng, g, V5);
     if (g.features.includes('lake') && m.biome !== 'ocean') drawLake(m, rng, rng.int(14, MW - 14), rng.int(8, MH - 8), rng.int(3, 6), m.biome === 'ice' ? T.ICE : T.WATER);
+    // вода не должна касаться себя только углом: иначе река рвётся на квадратные лужи
+    if (V5) seamWater(m, rx, ry, W, BA);
     // дороги
     const mask = W.roads[g.id] || 0;
     const cx = Math.floor(MW / 2), cy = Math.floor(MH / 2);
@@ -295,7 +301,8 @@
     if (mask & 2) edges.push([MW - 1, cy]);
     if (mask & 4) edges.push([cx, MH - 1]);
     if (mask & 8) edges.push([0, cy]);
-    for (const [ex, ey] of edges) drawRoad(m, rng, cx, cy, ex, ey);
+    // дорога выбирает, где перейти реку поперёк, а не идёт вдоль неё по мосту
+    for (const [ex, ey] of edges) (V5 ? routeRoad : drawRoad)(m, rng, cx, cy, ex, ey);
     // поселение
     const sid = variant === 'c' ? W.regions[g.id].settlement : (g.exist === 'cyclic' ? -1 : g.settlement);
     if (sid >= 0 && !(variant === 'n')) {
@@ -377,8 +384,38 @@
     for (const l of m.lairs) pts.push([l.x, l.y]);
     if (m.biome !== 'ocean' && m.biome !== 'sky') ensureConn(m, rng, m.settCenter || findWalkNear(m, cx, cy), pts);
     if (m.biome === 'sky') skyBridges(m, rng, cx, cy);
+    // мост без воды по бокам — просто дорога
+    if (V5) for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      if (get(m, x, y) !== T.BRIDGE || m.biome === 'sky') continue;
+      if (!U.DIR4.some(([dx, dy]) => inb(x + dx, y + dy) && TL[get(m, x + dx, y + dy)].water)) set(m, x, y, T.ROAD);
+    }
     m.spawn = { biome: m.biome, danger: g.danger };
+    delete m._riv; delete m._w5; delete m._wasW;
     return m;
+  }
+  // сшить воду: где две клетки воды касаются только углом, одна из двух соседних тоже становится водой (мелью);
+  // на краю карты смотрим в соседнюю карту через саму реку — так шов одинаков с обеих сторон
+  // вода, которую посёлок оставляет: река и ручей
+  const riverKeep = (m, x, y) => { const t = get(m, x, y); return TL[t].water && (t === T.STREAM || !!(m._riv && m._riv[I(x, y)])); };
+  function seamWater(m, rx, ry, W, BA) {
+    const wetAt = (x, y) => {
+      if (inb(x, y)) return TL[get(m, x, y)].water ? 1 : 0;
+      const b = BA(x, y);
+      return riverAt(W, rx * MW + x, ry * MH + y, b) ? 1 : 0;
+    };
+    for (let pass = 0; pass < 2; pass++) for (let y = -1; y < MH; y++) for (let x = -1; x < MW; x++) {
+      const a = wetAt(x, y), b = wetAt(x + 1, y), c = wetAt(x, y + 1), d = wetAt(x + 1, y + 1);
+      let fill = null;
+      if (a && d && !b && !c) fill = (U.hash(rx * MW + x, ry * MH + y, 77) & 1) ? [x + 1, y] : [x, y + 1];
+      else if (b && c && !a && !d) fill = (U.hash(rx * MW + x, ry * MH + y, 78) & 1) ? [x, y] : [x + 1, y + 1];
+      if (!fill || !inb(fill[0], fill[1])) continue;
+      const t = get(m, fill[0], fill[1]);
+      if (TL[t].link || t === T.DOWN) continue;
+      // ручей сшивается ручьём, лёд — льдом, остальное — мелью
+      const nb = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(([px, py]) => (inb(px, py) ? get(m, px, py) : -1));
+      set(m, fill[0], fill[1], nb.includes(T.STREAM) ? T.STREAM : nb.includes(T.ICE) ? T.ICE : T.SHALLOW);
+      if (m._riv && [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].some(([px, py]) => inb(px, py) && m._riv[I(px, py)])) m._riv[I(fill[0], fill[1])] = 1;
+    }
   }
 
   function floorOf(m) { return FLOOR_FOR[m.biome] || T.GRASS; }
@@ -428,7 +465,8 @@
     return { x, y };
   }
   MG.findWalkNear = findWalkNear;
-  function drawStream(m, rng, g) {
+  function drawStream(m, rng, g, seam) {
+    if (seam) return drawStream5(m, rng);
     const vertical = rng.chance(0.5);
     let x = vertical ? rng.int(10, MW - 10) : 0, y = vertical ? 0 : rng.int(6, MH - 6);
     for (let k = 0; k < 400; k++) {
@@ -436,9 +474,34 @@
       const t = get(m, x, y);
       if (t !== T.WATER && t !== T.LAVA) set(m, x, y, T.STREAM);
       if (rng.chance(0.3)) set(m, x + (vertical ? 1 : 0), y + (vertical ? 0 : 1), T.STREAM);
+      const px = x, py = y;
       if (vertical) { y++; x += rng.int(-1, 1); } else { x++; y += rng.int(-1, 1); }
       x = U.clamp(x, 1, MW - 2); y = U.clamp(y, 0, MH);
+      // шаг вкось — с перемычкой, чтобы ручей не рвался
+      if (seam && x !== px && y !== py && inb(x, py) && get(m, x, py) !== T.WATER && get(m, x, py) !== T.LAVA) set(m, x, py, T.STREAM);
       if (vertical && y >= MH) break; if (!vertical && x >= MW - 1) { set(m, MW - 1, y, T.STREAM); break; }
+    }
+    m.stream = 1;
+  }
+  // ручей нового мира: плавные излучины, ровная ширина, без разрывов и лесенок
+  function drawStream5(m, rng) {
+    const vertical = rng.chance(0.5), L = vertical ? MH : MW, S = vertical ? MW : MH;
+    const wide = rng.chance(0.4);
+    let p = vertical ? rng.int(12, MW - 12) : rng.int(7, MH - 7), slope = rng.range(-0.3, 0.3);
+    const p0 = p;
+    const put = (a, b) => { const x = vertical ? b : a, y = vertical ? a : b; if (!inb(x, y)) return; const t = get(m, x, y); if (t === T.WATER || t === T.LAVA || TL[t].link || t === T.DOWN) return; set(m, x, y, T.STREAM); };
+    let prev = Math.round(p);
+    for (let a = 0; a < L; a++) {
+      // излучины: уклон меняется плавно и тянется обратно к своей долине
+      slope = U.clamp(slope + rng.range(-0.14, 0.14) + (p0 - p) * 0.012, -0.5, 0.5);
+      // не уходить к краю вдоль
+      if (p < 4) slope = Math.abs(slope); if (p > S - 5) slope = -Math.abs(slope);
+      p += slope;
+      const q = Math.round(p);
+      // перемычка поперёк, если сдвинулись больше чем на клетку
+      for (let b = Math.min(prev, q); b <= Math.max(prev, q); b++) put(a, b);
+      if (wide) put(a, q + (slope > 0 ? 1 : -1));
+      prev = q;
     }
     m.stream = 1;
   }
@@ -483,6 +546,8 @@
     if (t === T.DOOR || t === T.GATE || tl.link) return 1;
     if (bld && !tl.walk) return 500;
     if (t === T.TOWNWALL) return 300;
+    // вброд по ручью дорога не идёт: вода всегда дорога, переходят её поперёк
+    if (m._w5 && tl.water) return 14;
     if (tl.walk && !tl.fall && !tl.lava) return t === T.ROAD || t === T.COBBLE || t === T.BRIDGE ? 0.7 : 1;
     if (tl.water) return 5;
     if (tl.lava || tl.fall) return 80;
@@ -523,6 +588,7 @@
       const t = m.tiles[i];
       if (m.reserve && m.reserve[i] === 2) continue;
       if ([T.DOOR, T.BRIDGE, T.DOWN, T.DOCK, T.GATE, T.COBBLE, T.MINE, T.WELL].includes(t) || m.chests[i] || m.feat[i]) continue;
+      if (TL[t].water && m._riv) (m._wasW || (m._wasW = {}))[i] = t;
       m.tiles[i] = TL[t].water ? T.BRIDGE : T.ROAD;
     }
   }
@@ -661,7 +727,8 @@
   // ---------- поселения ----------
   function buildSettlement(m, W, s, rng) {
     const T0 = s.type;
-    const size = { capital: [62, 30], town: [56, 28], village: [48, 24], tree: [46, 24], hamlet: [32, 16], farm: [16, 10], vanish: [36, 20] }[T0] || [30, 16];
+    // в новом мире село — овал вдоль улиц, ему нужно чуть больше простора
+    const size = (W.ver >= 5 && { village: [54, 28], hamlet: [36, 18] }[T0]) || { capital: [62, 30], town: [56, 28], village: [48, 24], tree: [46, 24], hamlet: [32, 16], farm: [16, 10], vanish: [36, 20] }[T0] || [30, 16];
     const [aw, ah] = size;
     const x0 = Math.floor((MW - aw) / 2), y0 = Math.floor((MH - ah) / 2);
     m.sett = s.id;
@@ -676,11 +743,33 @@
     const ground = urban ? T.COBBLE : (m.biome === 'desert' ? T.SAND : m.biome === 'tundra' || m.biome === 'ice' ? T.SNOW : T.GRASS);
     const street = urban ? T.COBBLE : T.ROAD;
     const wallT = T0 === 'tree' ? T.TREEWALL : T.WALL;
-    clearArea(m, x0, y0, aw, ah, ground);
-    if (!urban) for (let y = y0; y < y0 + ah; y++) for (let x = x0; x < x0 + aw; x++) if (rng.chance(0.08)) set(m, x, y, T.TALLGRASS);
+    // новый мир (5): сёла растут вдоль кривых улиц, а не квадратами; река через посёлок не засыпается — через неё мосты;
+    // у городов стены со срезанными углами
+    const V5 = W.ver >= 5, ORG = V5 && (T0 === 'village' || T0 === 'hamlet' || T0 === 'farm');
     const cx = Math.floor(MW / 2), cy = Math.floor(MH / 2);
+    let vx = [], hy = [], blocks = [], dz = false;
+    if (ORG) organicVillage(m, W, s, rng, { x0, y0, aw, ah, cx, cy, T0, wallT, street, ground });
+    else {
+    // город ручьи убирает в трубы; остаётся только река
+    if (V5) { for (let y = y0; y < y0 + ah; y++) for (let x = x0; x < x0 + aw; x++) if (!riverKeep(m, x, y) || get(m, x, y) === T.STREAM) set(m, x, y, ground); }
+    else clearArea(m, x0, y0, aw, ah, ground);
+    if (!urban) for (let y = y0; y < y0 + ah; y++) for (let x = x0; x < x0 + aw; x++) if (rng.chance(0.08) && !TL[get(m, x, y)].water) set(m, x, y, T.TALLGRASS);
+    // восьмиугольная стена: углы срезаны, за ними — своя земля
+    const cut = V5 && s.b.walls ? (T0 === 'capital' ? 6 : 5) : 0;
+    const inOct = (x, y) => !cut || ((x - x0) + (y - y0) >= cut && (x0 + aw - 1 - x) + (y - y0) >= cut && (x - x0) + (y0 + ah - 1 - y) >= cut && (x0 + aw - 1 - x) + (y0 + ah - 1 - y) >= cut);
+    const wetAt = (x, y) => V5 && TL[get(m, x, y)].water;
+    const pave = (x, y, t) => { if (!inOct(x, y)) return; set(m, x, y, wetAt(x, y) ? T.BRIDGE : t); };
     // стены
-    if (s.b.walls) {
+    if (s.b.walls && cut) {
+      const nat = floorOf(m);
+      for (let y = y0; y < y0 + ah; y++) for (let x = x0; x < x0 + aw; x++) {
+        if (!inOct(x, y)) { if (!TL[get(m, x, y)].water) set(m, x, y, nat); continue; }
+        let edge = x === x0 || y === y0 || x === x0 + aw - 1 || y === y0 + ah - 1;
+        for (let dy = -1; dy <= 1 && !edge; dy++) for (let dx = -1; dx <= 1; dx++) if (!inOct(x + dx, y + dy)) { edge = true; break; }
+        if (edge && !TL[get(m, x, y)].water) set(m, x, y, T.TOWNWALL);
+      }
+      for (const [gx, gy] of [[cx, y0], [cx, y0 + ah - 1], [x0, cy], [x0 + aw - 1, cy]]) { set(m, gx, gy, T.GATE); (m.spots.gate = m.spots.gate || []).push({ x: gx, y: gy }); }
+    } else if (s.b.walls) {
       for (let x = x0; x < x0 + aw; x++) { set(m, x, y0, T.TOWNWALL); set(m, x, y0 + ah - 1, T.TOWNWALL); }
       for (let y = y0; y < y0 + ah; y++) { set(m, x0, y, T.TOWNWALL); set(m, x0 + aw - 1, y, T.TOWNWALL); }
       for (const [gx, gy] of [[cx, y0], [cx, y0 + ah - 1], [x0, cy], [x0 + aw - 1, cy]]) { set(m, gx, gy, T.GATE); (m.spots.gate = m.spots.gate || []).push({ x: gx, y: gy }); }
@@ -688,13 +777,19 @@
       m.spots.gate = [{ x: cx, y: y0 }, { x: cx, y: y0 + ah - 1 }, { x: x0, y: cy }, { x: x0 + aw - 1, y: cy }];
     }
     // улицы: линии разреза кварталов
-    const vx = [cx], hy = [cy];
-    if (T0 === 'capital' || T0 === 'town') vx.push(x0 + Math.floor(aw / 4), x0 + Math.floor(aw * 3 / 4));
-    for (const x of vx) for (let y = y0 + 1; y < y0 + ah - 1; y++) { set(m, x, y, street); m.reserve[I(x, y)] = 1; }
-    for (const y of hy) for (let x = x0 + 1; x < x0 + aw - 1; x++) { set(m, x, y, street); m.reserve[I(x, y)] = 1; }
+    vx = [cx]; hy = [cy];
+    // боковые улицы — там, где их меньше заливает река (иначе мост тянется вдоль воды)
+    const wetLineV = (x) => { let n = 0; for (let y = y0 + 1; y < y0 + ah - 1; y++) if (inOct(x, y) && wetAt(x, y)) n++; return n; };
+    if (T0 === 'capital' || T0 === 'town') for (const base of [x0 + Math.floor(aw / 4), x0 + Math.floor(aw * 3 / 4)]) {
+      let bx = base, bn = V5 ? wetLineV(base) : 0;
+      if (bn) for (const d of [1, -1, 2, -2, 3, -3]) { const n = wetLineV(base + d); if (n < bn) { bn = n; bx = base + d; } }
+      vx.push(bx);
+    }
+    for (const x of vx) for (let y = y0 + 1; y < y0 + ah - 1; y++) { if (!inOct(x, y) || get(m, x, y) === T.TOWNWALL) continue; pave(x, y, street); m.reserve[I(x, y)] = 1; }
+    for (const y of hy) for (let x = x0 + 1; x < x0 + aw - 1; x++) { if (!inOct(x, y) || get(m, x, y) === T.TOWNWALL) continue; pave(x, y, street); m.reserve[I(x, y)] = 1; }
     // площадь
     const pw = urban ? 8 : T0 === 'farm' ? 2 : 6, ph = urban ? 4 : T0 === 'farm' ? 1 : 3;
-    for (let y = cy - (ph >> 1); y <= cy + (ph >> 1); y++) for (let x = cx - (pw >> 1); x <= cx + (pw >> 1); x++) { set(m, x, y, street); m.reserve[I(x, y)] = 1; }
+    for (let y = cy - (ph >> 1); y <= cy + (ph >> 1); y++) for (let x = cx - (pw >> 1); x <= cx + (pw >> 1); x++) { pave(x, y, street); m.reserve[I(x, y)] = 1; }
     if (T0 !== 'farm') set(m, cx + 2, cy - 1, T.WELL);
     m.spots.square = [];
     for (let y = cy - (ph >> 1); y <= cy + (ph >> 1); y++) for (let x = cx - (pw >> 1); x <= cx + (pw >> 1); x++) if (TL[get(m, x, y)].walk) m.spots.square.push({ x, y });
@@ -702,14 +797,14 @@
     // кварталы
     const xs = [x0].concat(vx.slice().sort((a, b) => a - b), [x0 + aw - 1]);
     const ys = [y0].concat(hy.slice().sort((a, b) => a - b), [y0 + ah - 1]);
-    const blocks = [];
+    blocks = [];
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
       const b = { x: xs[i] + 1, y: ys[j] + 1, x2: xs[i + 1] - 1, y2: ys[j + 1] - 1 };
       if (b.x2 - b.x >= 4 && b.y2 - b.y >= 3) { b.d = Math.abs((b.x + b.x2) / 2 - cx) + Math.abs((b.y + b.y2) / 2 - cy); blocks.push(b); }
     }
     blocks.sort((a, b) => a.d - b.d);
     // большой мир: город делится на кварталы знати, середины и бедноты (старые миры строятся как прежде)
-    const dz = W.ver >= 3 && urban;
+    dz = W.ver >= 3 && urban;
     if (dz) {
       const richUp = (U.hash(W.seed, s.id, 'rich') & 1) === 0;
       for (const b of blocks) {
@@ -749,9 +844,16 @@
     m.spots.home = [];
     const isFree = (bx, by, bw, bh) => {
       if (bx < x0 + 1 || by < y0 + 1 || bx + bw > x0 + aw - 1 || by + bh > y0 + ah - 1) return false;
-      for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (m.reserve[I(x, y)] || get(m, x, y) === T.WELL) return false;
+      for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (m.reserve[I(x, y)] || get(m, x, y) === T.WELL || wetAt(x, y) || !inOct(x, y) || get(m, x, y) === T.TOWNWALL) return false;
       for (let y = by - 1; y <= by + bh; y++) for (let x = bx - 1; x <= bx + bw; x++) if (m.reserve[I(x, y)] === 2) return false;
       return true;
+    };
+    // у стены дома снаружи — улица (а не глухой пустырь)
+    const byStreet = (bx, by, bw, bh) => {
+      const st = (x, y) => inb(x, y) && m.reserve[I(x, y)] === 1 && TL[get(m, x, y)].walk;
+      for (let x = bx; x < bx + bw; x++) if (st(x, by - 1) || st(x, by + bh)) return true;
+      for (let y = by; y < by + bh; y++) if (st(bx - 1, y) || st(bx + bw, y)) return true;
+      return false;
     };
     const side = (bx, by, bw, bh) => {
       // дверь — туда, где снаружи проходимо и не стена города
@@ -801,6 +903,18 @@
         }
         curDist = null;
       }
+      // в новом мире — добрать дома в любые щели квартала, лишь бы дверью к улице (стены со срезанными углами и река съедают ряды)
+      if (V5 && left > 0) for (const b of blocks) {
+        if (only && b.dist !== only) continue;
+        curDist = b.dist || null;
+        for (let ry = b.y; ry + 3 <= b.y2 && left > 0; ry++) for (let bx = b.x; bx + 3 <= b.x2 && left > 0; bx++) {
+          for (const [bw, bh] of [[6, 4], [5, 4], [4, 4]]) {
+            if (bx + bw - 1 > b.x2 || ry + bh - 1 > b.y2 || !isFree(bx, ry, bw, bh) || !byStreet(bx, ry, bw, bh)) continue;
+            put('home', bx, ry, bw, bh); left--; break;
+          }
+        }
+        curDist = null;
+      }
     };
     // в городе в высоком доме живут по две семьи, в селе тоже бывает тесно
     // большая семья живёт под одной крышей: в городе дом высокий, в селе — просторный
@@ -809,6 +923,7 @@
     homes(Math.max(0, Math.round(s.houses * 0.3) + 1));
     // у знати дома всегда есть; беднота живёт теснее — лачуги до краёв квартала
     if (dz) { homes(2, 'rich'); homes(T0 === 'capital' ? 14 : 9, 'poor'); }
+    }
     // в мрачном мире не все дома живы: одни сгорели, другие брошены и заколочены
     const danger = (W.regions[s.region] && W.regions[s.region].danger) || 0;
     const need = Math.max(1, Math.ceil(s.houses * (urban ? 0.4 : 0.5))) + 1;
@@ -821,7 +936,7 @@
     }
     s.housesBuilt = m.spots.home.length;
     // частокол вокруг села, если неспокойно (или просто так — от зверя)
-    if (!s.b.walls && (T0 === 'village' || T0 === 'hamlet') && (danger >= 2 || rng.chance(0.35))) palisade(m, rng, x0, y0, aw, ah, cx, cy);
+    if (!s.b.walls && (T0 === 'village' || T0 === 'hamlet') && (danger >= 2 || rng.chance(0.35))) { if (ORG) palisadeRing(m); else palisade(m, rng, x0, y0, aw, ah, cx, cy); }
     // поля
     if (s.b.fields) {
       m.spots.field = [];
@@ -888,6 +1003,8 @@
     decorate(m, rng, s, { x0, y0, aw, ah, cx, cy, urban, rural, vx, hy, street });
     if (dz) districtDecor(m, rng, s, blocks, { cx, cy });
     medieval(m, rng, s, { x0, y0, aw, ah, cx, cy, urban, rural, danger, wallT });
+    // до каждой двери — тропа от площади (за рекой — мостки)
+    if (V5) linkDoors(m, street);
     // бродячие торговцы: стоянка с шатрами и телегой за околицей; в городе — ещё и на площади
     m.spots.merchants = [];
     if (T0 !== 'farm' && T0 !== 'vanish') merchantCamp(m, rng, s, x0, y0, aw, ah);
@@ -895,6 +1012,279 @@
     // улицы — чтобы люди не толпились на одной площади
     m.spots.street = [];
     for (let y = y0 + 1; y < y0 + ah - 1; y++) for (let x = x0 + 1; x < x0 + aw - 1; x++) { const tt = get(m, x, y); if ((tt === T.COBBLE || tt === T.ROAD) && !m.spots.square.some((p) => p.x === x && p.y === y)) m.spots.street.push({ x, y }); }
+  }
+
+  // дверь, до которой с площади не дойти, получает свою тропу: самым дешёвым путём, воду — мостками
+  function linkDoors(m, street) {
+    const c = m.settCenter; if (!c || !m.blds) return;
+    const reach = new Uint8Array(MW * MH);
+    const ok = (t) => (TL[t].walk && !TL[t].fall && !TL[t].lava) || TL[t].link;
+    const bfs = () => {
+      reach.fill(0); const s0 = I(c.x, c.y), q = [s0]; reach[s0] = 1;
+      for (let h = 0; h < q.length; h++) { const i = q[h], x = i % MW, y = (i / MW) | 0; for (const [dx, dy] of U.DIR4) { const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue; const j = I(xx, yy); if (reach[j] || !ok(m.tiles[j])) continue; reach[j] = 1; q.push(j); } }
+    };
+    bfs();
+    for (const b of m.blds) {
+      if (!b.door || !b.rect) continue;
+      const r = b.rect, d = b.door, o = d.y === r.y ? [0, -1] : d.y === r.y + r.h - 1 ? [0, 1] : d.x === r.x ? [-1, 0] : [1, 0];
+      const ox = d.x + o[0], oy = d.y + o[1];
+      if (!inb(ox, oy) || reach[I(ox, oy)]) continue;
+      const path = cheapPath(m, ox, oy, (j) => reach[j] === 1);
+      if (!path) continue;
+      for (const i of path) {
+        if (reach[i]) break;
+        const t = m.tiles[i];
+        if (m.reserve && m.reserve[i] === 2) continue;
+        if (TL[t].link || m.chests[i] || m.feat[i] || t === T.WELL || t === T.DOOR || t === T.GATE || t === T.BRIDGE) continue;
+        m.tiles[i] = TL[t].water ? T.BRIDGE : street;
+        if (m.reserve && !m.reserve[i]) m.reserve[i] = 1;
+      }
+      bfs();
+    }
+  }
+
+  // ============================================================
+  // Село по-живому: кривые улицы от околицы к площади, дома вдоль улиц дверью к дороге,
+  // разные отступы и просветы, деревья во дворах, огороды за домами; река остаётся рекой — через неё мостки
+  // ============================================================
+  function organicVillage(m, W, s, rng, o) {
+    const { x0, y0, aw, ah, cx, cy, T0, wallT, street, ground } = o;
+    const ex = aw / 2, ey = ah / 2;
+    const nd = (x, y) => Math.hypot((x - cx) / ex, (y - cy) / ey);
+    m._org = { cx, cy, ex, ey };
+    // где дороги края выходят из села
+    const exits = [];
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const t = get(m, x, y);
+      if (t !== T.ROAD && t !== T.BRIDGE) continue;
+      const d = nd(x, y);
+      if (d > 1.0 && d < 1.4) exits.push({ x, y, a: Math.atan2((y - cy) / ey, (x - cx) / ex), d });
+    }
+    exits.sort((a, b) => a.d - b.d);
+    const ends = [];
+    for (const e of exits) if (!ends.some((q) => Math.abs(Math.atan2(Math.sin(q.a - e.a), Math.cos(q.a - e.a))) < 0.9)) ends.push(e);
+    // без дорог — своя улица насквозь
+    while (ends.length < 2) {
+      const a = ends.length ? ends[0].a + Math.PI + rng.range(-0.4, 0.4) : rng.range(0, Math.PI * 2);
+      const x = Math.round(cx + Math.cos(a) * ex * 1.08), y = Math.round(cy + Math.sin(a) * ey * 1.08);
+      ends.push({ x: U.clamp(x, 1, MW - 2), y: U.clamp(y, 1, MH - 2), a, d: 1.08 });
+    }
+    // расчистка: камни и чащу — прочь, часть деревьев остаётся во дворах; вода — как была
+    for (let y = y0; y < y0 + ah; y++) for (let x = x0; x < x0 + aw; x++) {
+      const d = nd(x, y); if (d > 1.0) continue;
+      const t = get(m, x, y), tl = TL[t];
+      if (tl.water) { if (!riverKeep(m, x, y)) set(m, x, y, ground); continue; }
+      // мост дороги через реку: вода под ним остаётся рекой, улица потом сама перекинет мостки где нужно
+      if (t === T.BRIDGE && m._wasW && m._wasW[I(x, y)] != null) { const w = m._wasW[I(x, y)]; if (w === T.STREAM || (m._riv && m._riv[I(x, y)])) { set(m, x, y, w); continue; } }
+      if (t === T.ROAD || t === T.BRIDGE) { set(m, x, y, ground); continue; }
+      if (!tl.walk || tl.link || tl.fall || tl.lava) { if ((t === T.TREE || t === T.PINE) && d > 0.32 && rng.chance(0.4)) continue; set(m, x, y, rng.chance(0.12) ? T.TALLGRASS : ground); }
+      else if (t !== T.TALLGRASS && t !== T.FLOWERS && t !== T.BUSH && rng.chance(0.06)) set(m, x, y, T.TALLGRASS);
+    }
+    const cells = [];
+    const paint = (x, y, main) => {
+      if (!inb(x, y) || x < 1 || y < 1 || x > MW - 2 || y > MH - 2) return;
+      const t = get(m, x, y);
+      if (t === T.WELL) return;
+      set(m, x, y, TL[t].water ? T.BRIDGE : street);
+      if (!m.reserve[I(x, y)]) cells.push({ x, y, main });
+      m.reserve[I(x, y)] = 1;
+    };
+    // кривая улица: квадратичная кривая с выгибом, проложенная по клеткам без диагональных шагов
+    // путь улицы по клеткам (без рисования)
+    const track = (ax, ay, bx, by, bend, r2) => {
+      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, px = -dy / L, py = dx / L;
+      const kx = (ax + bx) / 2 + px * bend * L, ky = (ay + by) / 2 + py * bend * L;
+      let lx = Math.round(ax), ly = Math.round(ay);
+      const out = [[lx, ly]];
+      const n = Math.ceil(L * 3);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, u = 1 - t, x = Math.round(u * u * ax + 2 * u * t * kx + t * t * bx), y = Math.round(u * u * ay + 2 * u * t * ky + t * t * by);
+        while (lx !== x || ly !== y) {
+          // над водой шагаем прямо, чтобы мостки шли поперёк, а не лесенкой
+          const wet = inb(lx, ly) && TL[get(m, lx, ly)].water, last = out.length > 1 ? [lx - out[out.length - 2][0], ly - out[out.length - 2][1]] : null;
+          let sx = lx !== x && (ly === y || r2() < 0.5);
+          if (wet && last && lx !== x && ly !== y) sx = last[0] !== 0;
+          if (sx) lx += Math.sign(x - lx); else ly += Math.sign(y - ly);
+          out.push([lx, ly]);
+        }
+      }
+      return out;
+    };
+    const wetN = (cs) => { let n = 0; for (const [x, y] of cs) if (inb(x, y) && TL[get(m, x, y)].water) n++; return n; };
+    // кривая улица: из нескольких изгибов берём тот, что реже лезет в воду; проулок, которому без воды никак, — не строим
+    const lane = (ax, ay, bx, by, bend, main) => {
+      let best = null, bw = 1e9;
+      for (const b of [bend, 0, -bend, 0.3, -0.3]) {
+        const sd = U.hash(ax, ay, bx * 97 + by, Math.round(b * 100) + 500);
+        let k = sd; const r2 = () => { k = (k * 1103515245 + 12345) >>> 0; return (k >>> 8) / 16777216; };
+        const cs = track(ax, ay, bx, by, b, r2), w = wetN(cs);
+        if (w < bw) { bw = w; best = cs; }
+        if (!w) break;
+      }
+      if (!main && bw > 3) return;
+      for (const [x, y] of best) paint(x, y, main);
+    };
+    // площадь — лужайка с колодцем, вокруг утоптано
+    const pr = T0 === 'farm' ? 1.2 : T0 === 'hamlet' ? 2.2 : 3.2;
+    m.spots.square = [];
+    for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+      const d = Math.hypot((x - cx) / (pr * 1.7), (y - cy) / pr);
+      if (d > 1) continue;
+      if (TL[get(m, x, y)].water) set(m, x, y, T.BRIDGE);
+      else set(m, x, y, d < 0.55 && T0 !== 'farm' ? (m.biome === 'desert' ? T.SAND : T.GRASS) : street);
+      m.reserve[I(x, y)] = 1;
+    }
+    if (T0 !== 'farm') { set(m, cx, cy, T.WELL); m.reserve[I(cx, cy)] = 1; }
+    for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 6; x <= cx + 6; x++) if (m.reserve[I(x, y)] === 1 && TL[get(m, x, y)].walk) m.spots.square.push({ x, y });
+    m.settCenter = { x: cx, y: cy };
+    // главные улицы: от площади к околице
+    for (const e of ends) {
+      const sx = cx + Math.round(Math.cos(e.a) * pr * 1.6), sy = cy + Math.round(Math.sin(e.a) * pr);
+      lane(sx, sy, e.x, e.y, rng.range(-0.22, 0.22), 1);
+    }
+    // проулки: от главной улицы вбок, к краю села
+    const nLanes = T0 === 'village' ? rng.int(3, 4) + (s.houses > 14 ? 1 : 0) : T0 === 'hamlet' ? rng.int(1, 2) : 0;
+    for (let k = 0; k < nLanes; k++) {
+      const mains = cells.filter((c) => c.main && nd(c.x, c.y) > 0.3 && nd(c.x, c.y) < 0.7);
+      if (!mains.length) break;
+      const c = mains[rng.int(0, mains.length - 1)];
+      const a0 = Math.atan2((c.y - cy) / ey, (c.x - cx) / ex) + (rng.chance(0.5) ? 1 : -1) * rng.range(1.0, 1.6);
+      const tx = Math.round(cx + Math.cos(a0) * ex * 0.92), ty = Math.round(cy + Math.sin(a0) * ey * 0.92);
+      lane(c.x, c.y, tx, ty, rng.range(-0.25, 0.25), 0);
+    }
+    // околица: где улица пересекает край — там въезд
+    m.spots.gate = [];
+    for (const e of ends) {
+      // последняя клетка улицы внутри края
+      let best = null, bd = 1e9;
+      for (const c of cells) { const d = Math.abs(nd(c.x, c.y) - 0.98) + Math.hypot(c.x - e.x, c.y - e.y) * 0.05; if (d < bd && nd(c.x, c.y) <= 1.02) { bd = d; best = c; } }
+      if (best) m.spots.gate.push({ x: best.x, y: best.y, out: Math.abs(Math.cos(e.a)) * ex > Math.abs(Math.sin(e.a)) * ey ? [Math.sign(Math.cos(e.a)), 0] : [0, Math.sign(Math.sin(e.a))] });
+    }
+    // что строить
+    const specials = [];
+    if (s.b.temple) specials.push(['temple', 11, 6]);
+    if (s.b.tavern) specials.push(['tavern', 10, 6]);
+    if (s.b.library) specials.push(['library', 8, 5]);
+    if (s.b.smith) specials.push(['smithy', 7, 5]);
+    if (s.b.alch) specials.push(['alch', 6, 5]);
+    if (s.b.guard) specials.push(['guard', 7, 5]);
+    if (!s.b.temple && T0 !== 'farm') specials.push(['chapel', 8, 6]);
+    if (T0 === 'village' || T0 === 'hamlet' || s.b.market) specials.push(['market', 8, 4]);
+    const extras = [];
+    if (T0 === 'village') extras.push(['bakery', 7, 5], ['workshop', 6, 5]);
+    if (T0 === 'village' && s.houses >= 6) extras.push(['pub', 7, 5]);
+    extras.push(['barn', 8, 5]);
+    if (T0 === 'village' && rng.chance(0.45)) extras.push(['brewery', 7, 5]);
+    if (rng.chance(0.6)) extras.push(['herbal', 6, 4]);
+    if (T0 === 'village' && rng.chance(0.6)) extras.push(['flea', 7, 4]);
+    if (W.ver >= 3 && T0 === 'village' && rng.chance(0.5)) extras.push(['bath', 7, 5]);
+    m.spots.home = [];
+    // свободно ли место: внутри села, на суше, не на улице, от других домов — хотя бы клетка просвета
+    const free = (bx, by, bw, bh) => {
+      if (bx < Math.max(1, x0 - 1) || by < Math.max(1, y0 - 1) || bx + bw > Math.min(MW - 1, x0 + aw + 1) || by + bh > Math.min(MH - 1, y0 + ah + 1)) return false;
+      for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { const t = get(m, x, y), r = m.reserve[I(x, y)]; if (r === 1 || r === 2 || TL[t].water || TL[t].link || t === T.WELL || nd(x + 0.5, y + 0.5) > 1.12) return false; }
+      for (let y = by - 1; y <= by + bh; y++) for (let x = bx - 1; x <= bx + bw; x++) { if (!inb(x, y)) return false; if (m.reserve[I(x, y)] === 2) return false; }
+      return true;
+    };
+    // место у улицы: дом встаёт сбоку от клетки улицы, дверью к ней, иногда с палисадником в клетку
+    const spotsFor = (bw, bh, nearFirst) => {
+      const out = [];
+      for (const c of cells) {
+        for (const [dx, dy, ds] of [[0, -1, 'b'], [0, 1, 't'], [-1, 0, 'r'], [1, 0, 'l']]) {
+          const nx = c.x + dx, ny = c.y + dy;
+          if (!inb(nx, ny) || m.reserve[I(nx, ny)] === 1) continue;
+          for (const gap of [0, 1]) {
+            let bx, by;
+            if (ds === 'b') { bx = c.x - (bw >> 1); by = c.y - gap - bh; }
+            else if (ds === 't') { bx = c.x - (bw >> 1); by = c.y + 1 + gap; }
+            else if (ds === 'r') { bx = c.x - gap - bw; by = c.y - (bh >> 1); }
+            else { bx = c.x + 1 + gap; by = c.y - (bh >> 1); }
+            out.push({ bx, by, ds, gap, d: Math.hypot(c.x - cx, (c.y - cy) * 2) + (nearFirst ? 0 : rng.next() * 6) + gap * 0.6 + rng.next() * 1.5 });
+          }
+        }
+      }
+      out.sort((a, b) => a.d - b.d);
+      return out;
+    };
+    const put = (type, bx, by, bw, bh, ds) => {
+      for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) m.reserve[I(x, y)] = 2;
+      const b = buildBuilding(m, rng, type, bx, by, bw, bh, wallT, cx, cy, s, ds, null);
+      if (type === 'home') m.spots.home.push(b);
+      else if (!m.spots[type]) m.spots[type] = b;
+      b._ds = ds;
+      // перед дверью — утоптанная тропка до улицы
+      const d = b.door, ox = d.x + (ds === 'l' ? -1 : ds === 'r' ? 1 : 0), oy = d.y + (ds === 't' ? -1 : ds === 'b' ? 1 : 0);
+      if (inb(ox, oy) && !m.reserve[I(ox, oy)] && TL[get(m, ox, oy)].walk && !TL[get(m, ox, oy)].water) { set(m, ox, oy, street); m.reserve[I(ox, oy)] = 1; }
+      return b;
+    };
+    const place = (type, bw, bh, nearFirst) => {
+      for (const p of spotsFor(bw, bh, nearFirst)) if (free(p.bx, p.by, bw, bh)) return put(type, p.bx, p.by, bw, bh, p.ds);
+      // запасное: где угодно в селе, дверью к середине
+      for (let k = 0; k < 300; k++) {
+        const bx = rng.int(x0, x0 + aw - bw), by = rng.int(y0, y0 + ah - bh);
+        if (!free(bx, by, bw, bh)) continue;
+        const ds = Math.abs(bx + bw / 2 - cx) / ex > Math.abs(by + bh / 2 - cy) / ey ? (bx + bw / 2 < cx ? 'r' : 'l') : (by + bh / 2 < cy ? 'b' : 't');
+        return put(type, bx, by, bw, bh, ds);
+      }
+      return null;
+    };
+    // двор: за домом — огород в грядках, у стены — дерево; сбоку — изгородь
+    const yard = (b, ds) => {
+      if (!b || b.type === 'market' || b.type === 'flea' || !rng.chance(b.type === 'home' ? 0.75 : 0.35)) return;
+      const r = b.rect, back = ds === 'b' ? [0, -1] : ds === 't' ? [0, 1] : ds === 'r' ? [-1, 0] : [1, 0];
+      const gw = back[1] ? Math.min(r.w, rng.int(3, 5)) : 2, gh = back[1] ? 2 : Math.min(r.h, rng.int(3, 4));
+      const gx = back[1] ? r.x + rng.int(0, Math.max(0, r.w - gw)) : back[0] < 0 ? r.x - 3 : r.x + r.w + 1;
+      const gy = back[1] ? (back[1] < 0 ? r.y - 3 : r.y + r.h + 1) : r.y + rng.int(0, Math.max(0, r.h - gh));
+      let ok = true;
+      for (let y = gy; y < gy + gh && ok; y++) for (let x = gx; x < gx + gw; x++) { const t = get(m, x, y); if (!inb(x, y) || m.reserve[I(x, y)] || TL[t].water || !TL[t].walk || nd(x, y) > 1.1) { ok = false; break; } }
+      if (ok) {
+        const veg = rng.chance(0.55);
+        for (let y = gy; y < gy + gh; y++) for (let x = gx; x < gx + gw; x++) { set(m, x, y, veg ? T.SOIL : (rng.chance(0.7) ? T.FLOWERS : T.TALLGRASS)); m.reserve[I(x, y)] = 3; }
+      }
+      // дерево у угла дома
+      if (rng.chance(0.4)) for (const [tx, ty] of [[r.x - 2, r.y - 1], [r.x + r.w + 1, r.y + r.h], [r.x + r.w + 1, r.y - 1], [r.x - 2, r.y + r.h]]) {
+        if (!inb(tx, ty) || m.reserve[I(tx, ty)] || !TL[get(m, tx, ty)].walk || TL[get(m, tx, ty)].water) continue;
+        if (U.DIR4.some(([dx, dy]) => m.reserve[I(tx + dx, ty + dy)] === 1)) continue;
+        set(m, tx, ty, ['forest', 'tundra', 'mountain', 'ancient'].includes(m.biome) ? T.PINE : T.TREE); m.reserve[I(tx, ty)] = 3; break;
+      }
+    };
+    specials.sort((a, b) => b[1] * b[2] - a[1] * a[2]);
+    for (const [type, bw, bh] of specials) place(type, bw, bh, true);
+    const homesN = (n, near) => { for (let k = 0; k < n; k++) { const bw = rng.int(5, 6), bh = rng.chance(0.3) ? 5 : 4; if (!place('home', bw, bh, near) && !place('home', 5, 4, near) && !place('home', 4, 4, near)) break; } };
+    homesN(Math.max(1, Math.ceil(s.houses * 0.5)) + (T0 === 'farm' ? 0 : 1), true);
+    for (const [type, bw, bh] of extras) place(type, bw, bh, false);
+    homesN(Math.max(0, Math.round(s.houses * 0.3) + 1), false);
+    // дворы — когда все дома уже стоят
+    for (const b of (m.blds || []).slice()) yard(b, b._ds);
+  }
+  // частокол по кругу села; ворота — где выходят улицы
+  function palisadeRing(m) {
+    const o = m._org; if (!o) return;
+    const nd = (x, y) => Math.hypot((x - o.cx) / (o.ex + 1.5), (y - o.cy) / (o.ey + 1.2));
+    const ring = [];
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+      if (nd(x, y) < 1) continue;
+      let inside = false;
+      for (let dy = -1; dy <= 1 && !inside; dy++) for (let dx = -1; dx <= 1; dx++) if (nd(x + dx, y + dy) < 1) { inside = true; break; }
+      if (inside) ring.push([x, y]);
+    }
+    const gates = [];
+    for (const [x, y] of ring) {
+      const t = get(m, x, y);
+      if (m.reserve[I(x, y)] === 2 || TL[t].water || TL[t].link) continue;
+      if (t === T.ROAD || t === T.COBBLE || t === T.BRIDGE || m.reserve[I(x, y)] === 1) {
+        // ворота — одни на улицу: соседняя по кругу клетка дороги уже ворота — эта просто остаётся проходом
+        if (gates.some((g) => Math.abs(g.x - x) + Math.abs(g.y - y) <= 2)) continue;
+        if (t !== T.BRIDGE) set(m, x, y, T.GATE);
+        const a = Math.atan2((y - o.cy) / o.ey, (x - o.cx) / o.ex);
+        gates.push({ x, y, out: Math.abs(Math.cos(a)) * o.ex > Math.abs(Math.sin(a)) * o.ey ? [Math.sign(Math.cos(a)), 0] : [0, Math.sign(Math.sin(a))] });
+        m.reserve[I(x, y)] = 1;
+        continue;
+      }
+      if (!TL[t].walk && t !== T.TREE && t !== T.PINE && t !== T.BUSH) continue;
+      set(m, x, y, T.PALISADE); m.reserve[I(x, y)] = 3;
+    }
+    if (gates.length) m.spots.gate = gates;
   }
 
   // причал: от берега в воду, буквой «Т»; вдоль — лодки; на берегу — бочки и ящики
@@ -1342,7 +1732,7 @@
     // у ворот снаружи: в городе — знамёна и клетка на столбе у дороги, в опасных краях — черепа на кольях
     let pikes = 0;
     for (const g of m.spots.gate || []) {
-      const out = [g.x === o.x0 ? -1 : g.x === o.x0 + o.aw - 1 ? 1 : 0, g.y === o.y0 ? -1 : g.y === o.y0 + o.ah - 1 ? 1 : 0];
+      const out = g.out || [g.x === o.x0 ? -1 : g.x === o.x0 + o.aw - 1 ? 1 : 0, g.y === o.y0 ? -1 : g.y === o.y0 + o.ah - 1 ? 1 : 0];
       if (!out[0] && !out[1]) continue;
       const side = [out[1], out[0]];
       if (s.b.walls) for (const sd of [-1, 1]) place(g.x + out[0] + side[0] * sd, g.y + out[1] + side[1] * sd, T.BANNER);
