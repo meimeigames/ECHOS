@@ -287,7 +287,7 @@
     UI.list({ title: oven ? 'Печь' : 'Огонь', header: 'Любую еду можно смешать: от двух до четырёх продуктов, трав и воды.', items });
   };
   function roastAll() {
-    play({ type: 'hold', title: 'Жарка', hint: 'Держи жар ровным: зажми — раздуть угли, отпусти — притушить. Мясо — в окошке.', glyph: '🍖', col: '#ffb060', zone: 0.32, speed: 0.75, rate: 1.25 }, 'cooked', (r) => {
+    play({ type: 'hold', title: 'Жарка', hint: 'Держи жар ровным: зажми — раздуть угли, отпусти — притушить. Мясо — в окошке.', scene: 'roast', col: '#ffb060', zone: 0.32, speed: 0.75, rate: 1.25 }, 'cooked', (r) => {
       const P = G.P;
       if (r.ok) {
         cook0.call(Gm);
@@ -342,9 +342,9 @@
     const nw = list.filter((b) => b === 'water').length;
     if (nw > waterLeft()) { Gm.msg('Не хватает воды.'); return; }
     const pre = CK.preview(list, oven), soup = list.includes('water');
-    const o = oven ? { type: 'hold', title: 'Печь — ' + (pre.generic ? 'что-то выйдет' : '…'), hint: 'Держи жар в печи: зажми — подкинуть дров, отпусти — пусть остывает. Хлеб — в окошке.', glyph: '🍞', col: '#e8c080', zone: 0.3, speed: 0.75, rate: 1.2 }
-      : soup ? { type: 'rhythm', title: 'Котелок', hint: 'Помешивай в такт: жми, когда ложка над чертой.', need: 5, tries: 3, speed: 0.95, col: '#e0c890', glyph: '🥄' }
-        : { type: 'hold', title: 'Сковорода', hint: 'Держи огонь: зажми — сильнее, отпусти — слабее. Еда — в окошке.', glyph: '🍳', col: '#ffc070', zone: 0.3, speed: 0.8, rate: 1.2 };
+    const o = oven ? { type: 'hold', title: 'Печь — ' + (pre.generic ? 'что-то выйдет' : '…'), hint: 'Держи жар в печи: зажми — подкинуть дров, отпусти — пусть остывает. Хлеб — в окошке.', scene: 'oven', col: '#e8c080', zone: 0.3, speed: 0.75, rate: 1.2 }
+      : soup ? { type: 'rhythm', title: 'Котелок', hint: 'Помешивай в такт: жми, когда ложка над чертой.', need: 5, tries: 3, speed: 0.95, col: '#e0c890', scene: 'soup' }
+        : { type: 'hold', title: 'Сковорода', hint: 'Держи огонь: зажми — сильнее, отпусти — слабее. Еда — в окошке.', scene: 'fry', col: '#ffc070', zone: 0.3, speed: 0.8, rate: 1.2 };
     play(o, 'cooked', (r) => {
       for (const b in need) if (Gm.count(b) < need[b]) return;
       for (const b in need) Gm.take(b, need[b]);

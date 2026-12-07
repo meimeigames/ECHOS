@@ -97,7 +97,7 @@
   };
   BU.work = function () {
     const B = G.S.build, st = STAGES[B.stage], m = G.map;
-    const q = { type: 'timing', title: 'Стройка — ' + st.n.toLowerCase(), hint: 'Бей молотом точно по гвоздю: жми, когда метка над шляпкой.', need: 3, tries: 4, speed: 0.9, zone: 0.2 + Math.min(0.15, (BU.skill() - st.skill) * 0.02), col: '#e0c080', glyph: '🔨' };
+    const q = { type: 'timing', title: 'Стройка — ' + st.n.toLowerCase(), hint: 'Бей молотом точно по гвоздю: жми, когда метка над шляпкой.', need: 3, tries: 4, speed: 0.9, zone: 0.2 + Math.min(0.15, (BU.skill() - st.skill) * 0.02), col: '#e0c080', scene: 'build' };
     const go = (r) => {
       if (G.map !== m) return;
       if (!r || !r.ok) {

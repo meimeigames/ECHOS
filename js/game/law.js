@@ -142,7 +142,7 @@
   }
   function picklock(sp, x, y, real) {
     const P = G.P, m = G.map, lvl = 3 + (LAW.isTown(m.sett) ? 1 : 0) + (sp && sp.rich ? 1 : 0);
-    UI.mgPlay({ type: 'timing', title: 'Взлом', hint: 'Ставь штифты: жми, когда отмычка в светлой полосе', need: lvl, tries: real ? 3 : 2, speed: real ? 1 : 1.35, zone: real ? 0.16 + (P.st.dex || 5) * 0.004 : 0.11, col: '#c8d0e0', glyph: '⟊', pins: 1,
+    UI.mgPlay({ type: 'timing', title: 'Взлом', hint: 'Ставь штифты: жми, когда отмычка в светлой полосе', need: lvl, tries: real ? 3 : 2, speed: real ? 1 : 1.35, zone: real ? 0.16 + (P.st.dex || 5) * 0.004 : 0.11, col: '#c8d0e0', scene: 'lock', pins: 1,
       onMiss: () => { if (Math.random() < (real ? 0.25 : 0.4)) noise('Отмычка звякает.'); } },
     (r) => {
       if (r.ok) {

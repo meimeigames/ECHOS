@@ -67,7 +67,7 @@
     else if (Math.random() < 0.01) catchB = 'unique';
     else if (Math.random() < 0.18) { catchB = 'fish_big'; title = 'Тяжело тянет — крупная!'; speed = 1.35; zone = 0.25; }
     else if ((m.biome === 'swamp' || t.bog || m.biome === 'coast') && Math.random() < 0.3) { catchB = Math.random() < 0.5 ? 'eel' : 'crayfish'; speed = 1.15; }
-    play({ type: 'hold', title, hint: 'Держи — леска натягивается, отпусти — даёт слабину. Веди рыбу в окошке, пока не вытащишь.', glyph: '🐟', col: '#9cc8e8', zone, speed, rate: 1.1 }, 'fish', (r) => {
+    play({ type: 'hold', title, hint: 'Держи — леска натягивается, отпусти — даёт слабину. Веди рыбу в окошке, пока не вытащишь.', scene: 'fish', col: '#9cc8e8', zone, speed, rate: 1.1 }, 'fish', (r) => {
       if (!r.ok) { Gm.msg(catchB === 'fish_gold' ? 'Золотой блеск уходит в глубину. Может, ещё вернётся.' : 'Сорвалась! Только круги по воде.', '#a0b0c0'); Gm.endTurn(1); return; }
       if (catchB === 'fish_gold') { G.S.flags.goldCaught = 1; Gm.give('fish_gold'); Gm.msg('На крючке бьётся что-то золотое!', '#ffe060'); }
       else if (catchB === 'unique') Gm.give(Gm.randomUnique(3));
@@ -82,7 +82,7 @@
   const chop0 = Gm.chop;
   Gm.chop = function (x, y) {
     const self = this;
-    play({ type: 'timing', title: 'Рубка', hint: 'Бей, когда топор над зарубкой. Три точных удара — и дерево твоё.', need: 3, tries: 3, speed: 1.05, zone: 0.2, col: '#d8b070', glyph: '🪓' }, 'chop', (r) => {
+    play({ type: 'timing', title: 'Рубка', hint: 'Бей, когда топор над зарубкой. Три точных удара — и дерево твоё.', need: 3, tries: 3, speed: 1.05, zone: 0.2, col: '#d8b070', scene: 'chop' }, 'chop', (r) => {
       if (!r.ok) { Gm.msg('Топор вязнет в коре и соскальзывает. Дерево стоит.', '#c0a080'); Gm.endTurn(4); return; }
       chop0.call(self, x, y);
       Gm.cnt('chop');
@@ -95,7 +95,7 @@
   const mine0 = Gm.mine;
   Gm.mine = function (x, y) {
     const self = this;
-    play({ type: 'timing', title: 'Кирка', hint: 'Бей по трещине в породе — когда кирка над светлой жилой.', need: 3, tries: 3, speed: 1.15, zone: 0.17, col: '#c0c8d0', glyph: '⛏' }, 'mined', (r) => {
+    play({ type: 'timing', title: 'Кирка', hint: 'Бей по трещине в породе — когда кирка над светлой жилой.', need: 3, tries: 3, speed: 1.15, zone: 0.17, col: '#c0c8d0', scene: 'mine' }, 'mined', (r) => {
       if (!r.ok) {
         Gm.msg('Кирка звенит о камень и отскакивает. Жила цела.', '#c0a080');
         // звон слышно далеко
@@ -114,7 +114,7 @@
   const ga0 = Gm.gather;
   Gm.gather = function (x, y) {
     const self = this, P = G.P;
-    play({ type: 'timing', title: 'Сбор трав', hint: 'Тяни, когда стебель поддаётся — бережно, с корнем.', need: 2, tries: 2, speed: 0.9, zone: 0.24, col: '#90d080', glyph: '🌿' }, 'herbs', (r) => {
+    play({ type: 'timing', title: 'Сбор трав', hint: 'Тяни, когда стебель поддаётся — бережно, с корнем.', need: 2, tries: 2, speed: 0.9, zone: 0.24, col: '#90d080', scene: 'herb' }, 'herbs', (r) => {
       if (!r.ok) { Gm.msg('Стебель рвётся, корень остаётся в земле.', '#a0a080'); Gm.setTile(x, y, G.map.biome === 'swamp' ? T.SWAMP : T.GRASS); Gm.endTurn(2); return; }
       const before = counts(), l0 = P.st.luck;
       P.st.luck = Math.max(l0, 20); // бережно сорванное не пропадает
@@ -130,7 +130,7 @@
   Gm.brew = function (a, b) {
     const self = this, P = G.P;
     if (!a || !b || (a === b && (a.q || 1) < 2)) return brew0.apply(this, arguments);
-    play({ type: 'hold', title: 'Зельеварение', hint: 'Держи жар: зажми — огонь сильнее, отпусти — слабее. Пузырь должен быть в окошке.', glyph: '◉', col: '#a0e8a0', zone: 0.28, speed: 0.85, rate: 1.15 }, 'brews', (r) => {
+    play({ type: 'hold', title: 'Зельеварение', hint: 'Держи жар: зажми — огонь сильнее, отпусти — слабее. Пузырь должен быть в окошке.', scene: 'brew', col: '#a0e8a0', zone: 0.28, speed: 0.85, rate: 1.15 }, 'brews', (r) => {
       if (!P.inv.includes(a) || !P.inv.includes(b)) return;
       if (!r.ok) {
         Gm.take(a.b, 1); Gm.take(b.b, 1);
@@ -147,12 +147,12 @@
 
   // ---------- станции ремесла (crafts.js) ----------
   const ST = {
-    ANVIL: (r) => ({ type: 'timing', title: 'Кузня' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Бей молотом, когда он над раскалённой меткой.', need: r && r[3] >= 6 ? 4 : 3, tries: 3, speed: 1.1, zone: 0.18, col: '#ff9040', glyph: '🔨' }),
-    WORKBENCH: (r) => ({ type: 'timing', title: 'Верстак' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Веди пилу по разметке: жми, когда зубья над линией.', need: 3, tries: 3, speed: 0.95, zone: 0.22, col: '#d8b070', glyph: '🪚' }),
-    JEWELER: (r) => ({ type: 'arc', title: 'Ювелирный стол' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Останови резец на светлой грани камня.', need: 3, tries: 3, speed: 1, zone: 0.12, col: '#a0e0ff', glyph: '💎' }),
-    LOOM: (r) => ({ type: 'rhythm', title: 'Ткацкий станок' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Бросай челнок в такт: жми, когда нить на черте.', need: 5, tries: 3, speed: 1, col: '#e0d0b0', glyph: '🧶' }),
-    SMOKER: (r) => ({ type: 'hold', title: 'Коптильня', hint: 'Держи дым ровным: зажми — подбросить щепы, отпусти — притушить.', glyph: '🔥', col: '#ffb060', zone: 0.3, speed: 0.7, rate: 1.2 }),
-    RUNESTONE: () => ({ type: 'seq', title: 'Рунный камень', hint: 'Запомни, какие руны вспыхнули, и повтори их по порядку.', need: 5, tries: 2, col: '#c0b0ff', glyphs: ['🔥', '💧', '⚡', '🌙'] }),
+    ANVIL: (r) => ({ type: 'timing', title: 'Кузня' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Бей молотом, когда он над раскалённой меткой.', need: r && r[3] >= 6 ? 4 : 3, tries: 3, speed: 1.1, zone: 0.18, col: '#ff9040', scene: 'forge' }),
+    WORKBENCH: (r) => ({ type: 'timing', title: 'Верстак' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Веди пилу по разметке: жми, когда зубья над линией.', need: 3, tries: 3, speed: 0.95, zone: 0.22, col: '#d8b070', scene: 'saw' }),
+    JEWELER: (r) => ({ type: 'arc', title: 'Ювелирный стол' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Останови резец на светлой грани камня.', need: 3, tries: 3, speed: 1, zone: 0.12, col: '#a0e0ff', scene: 'gem' }),
+    LOOM: (r) => ({ type: 'rhythm', title: 'Ткацкий станок' + (r ? ' — ' + nm(r[0]) : ''), hint: 'Бросай челнок в такт: жми, когда нить на черте.', need: 5, tries: 3, speed: 1, col: '#e0d0b0', scene: 'loom' }),
+    SMOKER: (r) => ({ type: 'hold', title: 'Коптильня', hint: 'Держи дым ровным: зажми — подбросить щепы, отпусти — притушить.', scene: 'smoke', col: '#ffb060', zone: 0.3, speed: 0.7, rate: 1.2 }),
+    RUNESTONE: () => ({ type: 'seq', title: 'Рунный камень', hint: 'Запомни, какие руны вспыхнули, и повтори их по порядку.', need: 5, tries: 2, col: '#c0b0ff', scene: 'runes', runes: ['fire', 'water', 'bolt', 'moon'] }),
   };
   const ck = { ANVIL: 'forged', WORKBENCH: 'crafts', JEWELER: 'crafts', LOOM: 'crafts', SMOKER: 'crafts', RUNESTONE: 'enchants' };
   if (E.Crafts) {
@@ -182,7 +182,7 @@
     const list = seedsHave();
     if (Gm.season() === 3) { Gm.msg('Зима. Земля мёрзлая — сеять до весны нечего.', '#a0b0c0'); return true; }
     const go = (b) => {
-      play({ type: 'rhythm', title: 'Посев — ' + nm(b).toLowerCase(), hint: 'Бросай горсть в борозду в такт шагам: жми, когда зерно над чертой.', need: 4, tries: 3, speed: 0.9, col: '#d8c070', glyph: '🌱' }, 'sown', (r) => {
+      play({ type: 'rhythm', title: 'Посев — ' + nm(b).toLowerCase(), hint: 'Бросай горсть в борозду в такт шагам: жми, когда зерно над чертой.', need: 4, tries: 3, speed: 0.9, col: '#d8c070', scene: 'sow' }, 'sown', (r) => {
         if (!Gm.has(b)) return;
         Gm.take(b, 1);
         if (!r.ok) { Gm.msg('Семена разлетелись мимо борозды. Птицам на радость.', '#a0a080'); Gm.endTurn(6); return; }
@@ -200,7 +200,7 @@
   }
   function harvest(x, y, c) {
     const S = SEEDS[c.s];
-    play({ type: 'rhythm', title: 'Жатва', hint: 'Срезай в такт: жми, когда колос на черте.', need: 4, tries: 3, speed: 1, col: '#e8d070', glyph: '🌾' }, 'harvest', (r) => {
+    play({ type: 'rhythm', title: 'Жатва', hint: 'Срезай в такт: жми, когда колос на черте.', need: 4, tries: 3, speed: 1, col: '#e8d070', scene: 'reap' }, 'harvest', (r) => {
       const m = G.map, i = y * m.w + x;
       delete crops()[i];
       Gm.setTile(x, y, T.SOIL);
@@ -216,7 +216,7 @@
     return true;
   }
   function till(x, y) {
-    play({ type: 'timing', title: 'Вскопать грядку', hint: 'Втыкай лопату, когда она над рыхлым местом.', need: 3, tries: 3, speed: 0.9, zone: 0.24, col: '#b09060', glyph: '⛏' }, 'tilled', (r) => {
+    play({ type: 'timing', title: 'Вскопать грядку', hint: 'Втыкай лопату, когда она над рыхлым местом.', need: 3, tries: 3, speed: 0.9, zone: 0.24, col: '#b09060', scene: 'till' }, 'tilled', (r) => {
       if (!r.ok) { Gm.msg('Корни дёрна держат лопату. Земля не поддалась.', '#a09070'); Gm.endTurn(5); return; }
       Gm.setTile(x, y, T.SOIL); Gm.cnt('tilled');
       Gm.msg('Грядка вскопана. Теперь — посеять.', '#c0b090');

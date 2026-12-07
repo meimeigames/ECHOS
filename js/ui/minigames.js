@@ -95,7 +95,8 @@
     const s = {
       name: 'minigame', full: false,
       draw(t) {
-        const W = Math.min(t.cols - 4, 56), H = Math.min(t.rows - 2, 15);
+        const sceneOn = UI.MGS && UI.MGS.has(o);
+        const W = Math.min(t.cols - 4, sceneOn ? 66 : 56), H = Math.min(t.rows - 2, sceneOn ? 22 : 15);
         const x0 = Math.floor((t.cols - W) / 2), y0 = Math.max(1, Math.floor((t.rows - H) / 2));
         t.box(x0, y0, W, H, COL.accent, COL.panel, o.title);
         const hint = o.hint || ({ timing: 'Жми, когда бегунок в светлой полосе', hold: 'Держи — окошко поднимается, отпусти — опускается. Держи цель в окошке', rhythm: 'Жми, когда метка на черте', seq: st && st.show ? 'Запомни знаки…' : 'Повтори стрелками', arc: 'Останови стрелку в светлом секторе' })[o.type];
@@ -114,8 +115,13 @@
             const lab = (o.glyphs ? o.glyphs[i] + ' ' : '') + ARR[k];
             const bx = bx0 + i * bw;
             t.text(bx, by, ' '.repeat(bw - 1), COL.text, st.show ? COL.bg : '#2a2432');
-            // знаки (и эмодзи) — поверх, холстом: в сетку они не ложатся
-            t.post.push((ctx) => { ctx.font = Math.round(t.fpx * 0.95) + 'px ' + t.family; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = st.show ? COL.faint : COL.accent; ctx.fillText(lab, (bx + (bw - 1) / 2) * t.cw, (by + 0.5) * t.ch); });
+            // знаки — поверх, холстом; у рунного камня на кнопке нарисована сама руна
+            t.post.push((ctx) => {
+              ctx.font = Math.round(t.fpx * 0.95) + 'px ' + t.family; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = st.show ? COL.faint : COL.accent;
+              const cx = (bx + (bw - 1) / 2) * t.cw, cy = (by + 0.5) * t.ch;
+              if (o.runes && UI.MGS) { UI.MGS.rune(ctx, o.runes[i], cx - t.ch * 0.7, cy, t.ch * 0.95, !st.show); ctx.fillText(ARR[k], cx + t.ch * 0.6, cy); }
+              else ctx.fillText(lab, cx, cy);
+            });
             t.hot(bx, by, bw - 1, 1, () => arrow(k));
           });
         }
@@ -132,7 +138,9 @@
       const now = performance.now(), fl = st.flash && now - st.flash.t < 350 ? st.flash : null;
       ctx.fillStyle = fl ? (fl.good ? (fl.perfect ? 'rgba(255,230,140,0.18)' : 'rgba(140,220,120,0.14)') : 'rgba(255,90,70,0.18)') : 'rgba(0,0,0,0)';
       ctx.fillRect(x, y, w, h);
-      if (o.type === 'timing') {
+      if (UI.MGS && UI.MGS.draw(ctx, x, y, w, h, o, st, now, holding)) {
+        // нарисованная сцена — сама показывает и инструмент, и цель
+      } else if (o.type === 'timing') {
         const by = y + h * 0.35, bh = h * 0.3;
         ctx.fillStyle = '#1a1620'; ctx.fillRect(x, by, w, bh);
         ctx.fillStyle = 'rgba(232,200,96,0.28)'; ctx.fillRect(x + w * (st.zc - o.zone / 2), by, w * o.zone, bh);
@@ -173,7 +181,8 @@
         ctx.lineWidth = 3; ctx.strokeStyle = o.col; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(st.ang) * r, cy + Math.sin(st.ang) * r); ctx.stroke();
         if (o.glyph) { ctx.font = Math.round(r * 0.6) + 'px ' + t.family; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ece0c0'; ctx.fillText(o.glyph, cx, cy); }
       }
-      if (fl) { ctx.font = '700 ' + Math.round(t.fpx * 1.1) + 'px ' + t.family; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = fl.good ? (fl.perfect ? '#ffe68a' : '#a8f0a0') : '#ff8a7a'; ctx.fillText(fl.good ? (fl.perfect ? 'Точно!' : 'Да!') : 'Мимо', x + w / 2, y + 12); }
+      if (fl && UI.MGS && UI.MGS.has(o)) { ctx.fillStyle = fl.good ? (fl.perfect ? 'rgba(255,230,140,0.16)' : 'rgba(140,220,120,0.12)') : 'rgba(255,90,70,0.16)'; ctx.fillRect(x, y, w, h); }
+      if (fl) { ctx.font = '700 ' + Math.round(t.fpx * 1.1) + 'px ' + t.family; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = fl.good ? (fl.perfect ? '#ffe68a' : '#a8f0a0') : '#ff8a7a'; ctx.save(); ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText(fl.good ? (fl.perfect ? 'Точно!' : 'Да!') : 'Мимо', x + w / 2, y + 16); ctx.restore(); }
     }
     attach();
     UI.push(s);
