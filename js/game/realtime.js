@@ -138,6 +138,7 @@
   function collide(x, z, ox, oz) {
     const r = RT.R, P = G.P, air = RT.jy || 0;
     const x0 = Math.floor(x - r), x1 = Math.floor(x + r), z0 = Math.floor(z - r), z1 = Math.floor(z + r);
+    const sol = E.UI.V3 && E.UI.V3.solidOf ? E.UI.V3.solidOf(G.map) : null;
     for (let ty = z0; ty <= z1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const c = RT.colliderAt(tx, ty);
       if (c) {
@@ -149,14 +150,36 @@
         x = cx + dx / d * min; z = cz + dz / d * min;
         continue;
       }
-      if (tx === P.x && ty === P.y) continue;
-      if (!RT.blocked(tx, ty)) continue;
+      if (tx === P.x && ty === P.y) { if (sol) [x, z] = pushMask(sol, tx, ty, x, z, r, ox, oz); continue; }
+      if (!RT.blocked(tx, ty)) { if (sol) [x, z] = pushMask(sol, tx, ty, x, z, r, ox, oz); continue; }
       // ближайшая точка клетки к центру тела
       const cx = U.clamp(x, tx, tx + 1), cz = U.clamp(z, ty, ty + 1);
       const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
       if (d >= r) continue;
       if (d < 1e-6) { x = ox; z = oz; continue; }
       x = cx + dx / d * r; z = cz + dz / d * r;
+    }
+    return [x, z];
+  }
+  // то, что нарисовано на проходимой клетке (холм у входа, створка ворот, башня), — маска по 1/16 клетки
+  function pushMask(sol, tx, ty, x, z, r, ox, oz) {
+    const m = G.map;
+    if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return [x, z];
+    const base = (ty * m.w + tx) * 16;
+    const s0 = Math.max(0, Math.floor((z - r - ty) * 16)), s1 = Math.min(15, Math.floor((z + r - ty) * 16));
+    for (let sz = s0; sz <= s1; sz++) {
+      const row = sol[base + sz];
+      if (!row) continue;
+      const c0 = Math.max(0, Math.floor((x - r - tx) * 16)), c1 = Math.min(15, Math.floor((x + r - tx) * 16));
+      for (let sx = c0; sx <= c1; sx++) {
+        if (!(row & (1 << sx))) continue;
+        const rx0 = tx + sx / 16, rz0 = ty + sz / 16;
+        const cx = U.clamp(x, rx0, rx0 + 1 / 16), cz = U.clamp(z, rz0, rz0 + 1 / 16);
+        const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+        if (d >= r) continue;
+        if (d < 1e-6) return [ox, oz];
+        x = cx + dx / d * r; z = cz + dz / d * r;
+      }
     }
     return [x, z];
   }

@@ -51,9 +51,11 @@
     if (liveGame()) {
       const RT = E.RT, hk = HOLD[ev.code];
       // держишь клавишу — идёшь (и после закрытого окна, без повторного нажатия)
-      if (hk) { ev.preventDefault(); if (!RT.held.has(hk)) { RT.held.add(hk); RT.path = null; UI.auto = null; } relockNow(); return; }
+      if (ev.code !== 'Escape') { UI.escFree = false; relockNow(true); }
+      if (hk) { ev.preventDefault(); if (!RT.held.has(hk)) { RT.held.add(hk); RT.path = null; UI.auto = null; } return; }
       if (ev.key === 'Shift') { RT.run = true; return; }
-      if (ev.code === 'KeyF' && UI.is3D && UI.is3D()) { ev.preventDefault(); RT.attack(); return; }
+      // F — убрать вещь из руки на пояс (или за пазуху); с пустой рукой — достать обратно
+      if (ev.code === 'KeyF' && UI.is3D && UI.is3D()) { ev.preventDefault(); if (!ev.repeat && E.Belt && E.Belt.stow) { E.Belt.stow(); UI.render(); } return; }
       if (ev.code === 'Space') { ev.preventDefault(); if (!ev.repeat) RT.jump(); return; }
       if (ev.repeat && ['KeyE', 'KeyG'].includes(ev.code)) { ev.preventDefault(); return; }
     }
@@ -63,13 +65,14 @@
     const fromUI = top && top.name !== 'game';
     UI.key(c);
     // окно закрылось — сразу назад в игру: мышь снова смотрит, ничего лишнего нажимать не надо
-    if (fromUI && ev.code !== 'Escape') relockNow();
+    if (ev.code !== 'Escape') relockNow(true);
   }
   // мышь отпускается, когда открывается окно (разговор, сумка, сундук), и берётся обратно, как только окно закрыто
   let relock = false;
-  function relockNow() {
+  function relockNow(force) {
     const cv = term && term.cv;
     const inG = !!(G.P && !G.P.dead && !G.P.ended && UI.stack.some((s) => s.name === 'game'));
+    if (force && !UI.escFree) relock = true;
     if (!relock || !cv || !inG || !(UI.is3D && UI.is3D()) || document.pointerLockElement === cv || !cv.requestPointerLock) return;
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { relock = false; return; }
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { relock = true; }); } catch (e) { /* без захвата — до щелчка */ }
@@ -129,13 +132,13 @@
       }
       const V3 = UI.V3;
       V3.yaw += ev.movementX * SENS; V3.yawT = V3.yaw;
-      V3.pitch = U.clamp((V3.pitch || 0) - ev.movementY * SENS, -0.62, 0.5);
+      V3.pitch = U.clamp((V3.pitch || 0) - ev.movementY * SENS, -1.4, 1.4);
     });
     document.addEventListener('pointerlockchange', () => {
       const was = UI.locked;
       UI.locked = document.pointerLockElement === cv;
       if (UI.locked) relock = false;
-      else if (was) relock = true; // мышь отпустили (окно или Esc) — вернём, как только снова в игре
+      else if (was) relock = !UI.escFree; // мышь отпустили (окно или Esc) — вернём, как только снова в игре
       UI.render();
     });
     // мышь и касания

@@ -555,7 +555,7 @@
         out.push(el(ex, fy - S(0.003), ez - S(0.005), S(0.019), S(0.008), S(0.007), head));
         if (fem) out.push(el(ex + sd * S(0.018), fy - S(0.004), ez + S(0.004), S(0.006), S(0.005), pmin(P, S(0.004)), BROW));
       } else if (md === 'a') { out.push(el(ex, fy - S(0.004), ez - S(0.002), S(0.016), S(0.01), S(0.009), cute ? iris : eye)); out.push(sph(ex - S(0.004), fy + S(0.003), ez, pmin(P, S(0.004)), SHINE)); }
-      else if (md === 'u' || md === 'f') { out.push(sph(ex, fy - S(0.006), ez, S(0.018), WHITE)); out.push(sph(ex, fy - S(0.002), ez, S(0.01), eye)); }
+      else if (md === 'u' || md === 'f') { const kf = md === 'f' ? 0.92 : 1; out.push(sph(ex, fy - S(0.006), ez, S(0.018), WHITE)); out.push(el(ex, fy + S(0.007), ez - S(0.001), S(0.0105 * kf), S(0.008), S(0.0115 * kf), eye)); out.push(el(ex, fy + S(0.01), ez - S(0.001), S(0.0055 * kf), S(0.006), S(0.006 * kf), PUPIL)); out.push(sph(ex - S(0.005), fy + S(0.014), ez + S(0.005), pmin(P, S(0.0035)), SHINE)); }
       else if (md === 'c') out.push(el(ex, fy - S(0.004), ez + (sd < 0 ? S(0.002) : -S(0.002)), S(0.015), S(0.01), sd < 0 ? S(0.012) : S(0.008), eye));
       else { out.push(sph(ex, fy - S(0.004), ez, S(0.015), eye)); out.push(sph(ex - S(0.005), fy + S(0.006), ez + S(0.006), pmin(P, S(0.0045)), SHINE)); }
       if (o.lash && !cute && md !== 'h' && md !== 'l') out.push(el(ex + sd * S(0.006), fy - S(0.002), ez + S(0.014), S(0.017), S(0.006), pmin(P, S(0.003)), BROW));

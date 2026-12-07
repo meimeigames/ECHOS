@@ -58,6 +58,33 @@
     Gm.msg = function (s) { if (/двумя руками|занята|гасишь|бросаешь/.test(s)) return msg0.apply(this, arguments); };
     try { Gm.equip(it, 'hand'); } finally { Gm.msg = msg0; }
   };
+  // F: убрать вещь из главной руки — на пояс (или за спину), а что не вешается — за пазуху, в сумку.
+  // С пустой рукой F достаёт то, что убрал последним.
+  BL.stow = function () {
+    const P = G.P;
+    if (!P || P.dead) return;
+    Gm.ensureSlots(P);
+    const it = P.eq.hand;
+    UI.swapT = performance.now();
+    if (it) {
+      let where = null;
+      if (BL.canHang(it)) {
+        if (it.hang) where = it.hang;
+        else { const w = BL.placeFor(it); if (BL.free(w) > 0 && BL.hang(it, w, true)) where = w; }
+      }
+      P.eq.hand = null;
+      P.stowed = it.id != null ? it.id : null; BL.lastStow = it;
+      Gm.calc();
+      Gm.msg(U.cap(Items.name(it).toLowerCase()) + (where === 'belt' ? ' — на пояс.' : where === 'back' ? ' — за спину.' : ' — за пазуху.'), '#a8a090');
+      BL.show();
+      return;
+    }
+    const last = BL.lastStow && P.inv.includes(BL.lastStow) ? BL.lastStow : null;
+    if (!last) { Gm.msg('Руки пусты.', '#a8a090'); BL.show(); return; }
+    BL.wield(last);
+    if (P.eq.hand === last) Gm.msg('Достаёшь: ' + Items.name(last).toLowerCase() + '.', '#a8a090');
+    BL.show();
+  };
   BL.showT = 0;
   BL.show = () => { BL.showT = performance.now(); UI.animUntil = Math.max(UI.animUntil || 0, BL.showT + 2600); };
 

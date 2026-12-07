@@ -397,23 +397,50 @@
     for (let k = 0; k < 4; k++) B(-0.3 + k * 0.16, 0.2, 0.3, -0.27 + k * 0.16, 0.24, 0.5, 'straw');
   };
   // ---------- город, праздники, бани, стройка ----------
+  // струя воды: лента вдоль точек, видна с любой стороны (две ленты накрест, обе стороны)
+  // круглая гладь воды (веером), чтобы углы не торчали из чаши
+  function pool(M, F, r, y, sky) {
+    const P3 = Gfx.P3, k = 12;
+    for (let i = 0; i < k; i++) { const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2; P3.tri(M, F.P(0, y, 0), F.P(Math.cos(a1) * r, y, Math.sin(a1) * r), F.P(Math.cos(a0) * r, y, Math.sin(a0) * r), [0.5, 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5], 'water', F.N(0, 1, 0), sky, 1); }
+  }
+  const WTINT = [0.95, 1.05, 1.2];
+  function stream(M, F, pts, w, sky) {
+    const P3 = Gfx.P3;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0, z0] = pts[i], [x1, y1, z1] = pts[i + 1];
+      let dx = x1 - x0, dz = z1 - z0; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+      const px = -dz * w, pz = dx * w, ww = w * (1 - i / pts.length * 0.4);
+      const q = (a, b2, c2, d, n) => { P3.quad(M, a, b2, c2, d, [0, 0], [1, 1], 'ice', n, sky, 0, WTINT); P3.quad(M, d, c2, b2, a, [0, 0], [1, 1], 'ice', [-n[0], -n[1], -n[2]], sky, 0, WTINT); };
+      q(F.P(x0 - px, y0, z0 - pz), F.P(x0 + px, y0, z0 + pz), F.P(x1 + px * (ww / w), y1, z1 + pz * (ww / w)), F.P(x1 - px * (ww / w), y1, z1 - pz * (ww / w)), F.N(0, 1, 0));
+      q(F.P(x0, y0 - ww, z0), F.P(x0, y0 + ww, z0), F.P(x1, y1 + ww, z1), F.P(x1, y1 - ww, z1), F.N(-dz, 0, dx));
+    }
+  }
   MODELS.FOUNTAIN = (M, F, c) => {
     const B = c.box, P3 = Gfx.P3;
-    ring(M, F, 0.38, 0.48, 0, 0.32, 'fieldstone', c.sky);                                       // чаша
-    P3.quad(M, F.P(-0.4, 0.24, 0.4), F.P(0.4, 0.24, 0.4), F.P(0.4, 0.24, -0.4), F.P(-0.4, 0.24, -0.4), [0, 1], [1, 0], 'water', F.N(0, 1, 0), c.sky, 1);
-    prism(M, F, 0.08, 0.24, 0.95, 'gravestone', c.sky, 'gravestone', 8);                         // столп
-    ring(M, F, 0.12, 0.22, 0.92, 1.0, 'gravestone', c.sky);                                     // верхняя чаша
-    P3.quad(M, F.P(-0.14, 0.97, 0.14), F.P(0.14, 0.97, 0.14), F.P(0.14, 0.97, -0.14), F.P(-0.14, 0.97, -0.14), [0, 1], [1, 0], 'water', F.N(0, 1, 0), c.sky, 1);
-    B(-0.05, 1.0, -0.05, 0.05, 1.32, 0.05, 'gravestone'); B(-0.08, 1.32, -0.08, 0.08, 1.4, 0.08, 'gold');   // фигурка
-    // струи: из верхней чаши дугой вниз, в большую — капля за каплей; и тонкий фонтанчик над фигуркой
-    for (let k = 0; k < 8; k++) {
-      const a = k / 8 * Math.PI * 2 + 0.2, ca = Math.cos(a), sa = Math.sin(a);
-      for (let q = 0; q <= 7; q++) { const t = q / 7, rr = 0.2 + 0.17 * t, y = 0.98 + 0.07 * t - 0.8 * t * t, d = 0.016 - t * 0.004; B(ca * rr - d, y - d, sa * rr - d, ca * rr + d, y + d * 1.6, sa * rr + d, 'glass:b'); }
+    // большая чаша: стенка, широкий бортик, вода
+    ring(M, F, 0.37, 0.47, 0, 0.3, 'stonewall', c.sky);
+    ring(M, F, 0.35, 0.5, 0.3, 0.35, 'flags', c.sky);
+    pool(M, F, 0.38, 0.26, c.sky);
+    // ножка: цоколь, ствол, капитель
+    B(-0.13, 0.2, -0.13, 0.13, 0.32, 0.13, 'flags');
+    B(-0.075, 0.32, -0.075, 0.075, 0.6, 0.075, 'fieldstone');
+    B(-0.1, 0.58, -0.1, 0.1, 0.64, 0.1, 'flags');
+    // верхняя чаша с водой
+    ring(M, F, 0.18, 0.25, 0.62, 0.72, 'stonewall', c.sky);
+    ring(M, F, 0.17, 0.27, 0.72, 0.75, 'flags', c.sky);
+    pool(M, F, 0.19, 0.7, c.sky);
+    // навершие: шар на столбике — из него бьёт струйка
+    B(-0.035, 0.7, -0.035, 0.035, 0.86, 0.035, 'flags');
+    B(-0.06, 0.86, -0.06, 0.06, 0.96, 0.06, 'gold');
+    stream(M, F, [[0, 0.96, 0], [0, 1.06, 0], [0, 1.1, 0]], 0.014, c.sky);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); const pts = []; for (let q = 0; q <= 4; q++) { const t = q / 4; pts.push([ca * (0.02 + 0.16 * t), 1.1 + 0.03 * t - 0.4 * t * t, sa * (0.02 + 0.16 * t)]); } stream(M, F, pts, 0.01, c.sky); }
+    // четыре струи из верхней чаши — дугой в большую
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2 + Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pts = [];
+      for (let q = 0; q <= 6; q++) { const t = q / 6; pts.push([ca * (0.27 + 0.1 * t), 0.73 + 0.02 * t - 0.49 * t * t, sa * (0.27 + 0.1 * t)]); }
+      stream(M, F, pts, 0.018, c.sky);
+      B(ca * 0.255 - 0.02, 0.71, sa * 0.255 - 0.02, ca * 0.255 + 0.02, 0.74, sa * 0.255 + 0.02, 'gold');   // носик
     }
-    for (let q = 0; q < 4; q++) B(-0.012, 1.4 + q * 0.06, -0.012, 0.012, 1.44 + q * 0.06, 0.012, 'glass:b');
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, t = 0.5; B(Math.cos(a) * 0.05 * t - 0.01, 1.6 - 0.05, Math.sin(a) * 0.05 * t - 0.01, Math.cos(a) * 0.05 * t + 0.01, 1.6 - 0.03, Math.sin(a) * 0.05 * t + 0.01, 'glass:b'); }
-    // круги на воде от падающих капель
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; B(Math.cos(a) * 0.37 - 0.03, 0.245, Math.sin(a) * 0.37 - 0.03, Math.cos(a) * 0.37 + 0.03, 0.255, Math.sin(a) * 0.37 + 0.03, 'linen'); }
   };
   MODELS.BATH = (M, F, c) => {
     const B = c.box, P3 = Gfx.P3;
@@ -524,8 +551,8 @@
     B(-0.32, 1.78, -0.03, 0.32, 1.82, 0.03, 'iron'); B(-0.32, 2.02, -0.03, 0.32, 2.06, 0.03, 'iron');
     // створки распахнуты наружу, к стенам
     for (const sx of [-1, 1]) {
-      B(sx * 0.36 - (sx > 0 ? 0.05 : 0), 0, 0.5, sx * 0.36 + (sx < 0 ? 0.05 : 0), 1.85, 0.96, 'planks');
-      for (const yy of [0.35, 1.45]) B(sx * 0.36 - 0.06, yy, 0.52, sx * 0.36 + 0.06, yy + 0.06, 0.94, 'iron');
+      B(sx * 0.46 - 0.025, 0, 0.5, sx * 0.46 + 0.025, 1.85, 0.86, 'planks');
+      for (const yy of [0.35, 1.45]) B(sx * 0.46 - 0.035, yy, 0.52, sx * 0.46 + 0.035, yy + 0.06, 0.84, 'iron');
     }
     // факелы у ворот
     for (const sx of [-1, 1]) { B(sx * 0.62 - 0.03, 1.55, 0.5, sx * 0.62 + 0.03, 1.7, 0.6, 'iron'); B(sx * 0.62 - 0.04, 1.7, 0.53, sx * 0.62 + 0.04, 1.84, 0.6, 'flame'); c.light(sx * 0.62, 1.85, 0.62, [1, 0.6, 0.28], 5, 1.05); }

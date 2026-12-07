@@ -346,6 +346,61 @@
     P3.quad(M, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [0, y1 - y0], [z1 - z0, 0], tex, [-1, 0, 0], sky);
     P3.quad(M, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [0, y1 - y0], [z1 - z0, 0], tex, [1, 0, 0], sky);
   }
+  // ---- тело не проходит сквозь то, что нарисовано ----
+  // Всё, что стоит на проходимой клетке на высоте тела (холм над входом в пещеру, створки ворот, башня, мельница,
+  // ледяная глыба, столбы навеса), становится препятствием — с точностью до 1/16 клетки. Маска: на каждую клетку
+  // 16 строк по 16 бит. Сами проходы (двери, ворота, мосты, спуски) и то, на что садятся и ложатся, — не в счёт.
+  const SOLID_SKIP = new Set(['DOOR', 'GATE', 'BRIDGE', 'BED', 'CHAIR', 'BENCH', 'RUG', 'PORTAL', 'WHIRLPOOL', 'DOWN', 'UP', 'MINE', 'STAIRS'].map((k) => T[k]).filter((v) => v != null));
+  function solidMask(a, cd) {
+    const m = cd.m, W = m.w, H = m.h, RTc = E.RT && E.RT.COLL ? E.RT.COLL : null;
+    const cand = new Uint8Array(W * H);
+    let any = false;
+    for (let i = 0; i < W * H; i++) { const t = m.tiles[i], tl = TL[t]; if (tl.walk && !SOLID_SKIP.has(t) && !tl.link && !(RTc && RTc[t])) { cand[i] = 1; any = true; } }
+    if (!any) return null;
+    const mask = new Uint16Array(W * H * 16);
+    // земля под каждой четвертью клетки (на холмах она не ровная)
+    const gq = new Float32Array(W * H * 16);
+    for (let tz = 0; tz < H; tz++) for (let tx = 0; tx < W; tx++) { const i = tz * W + tx; if (!cand[i]) continue; for (let q = 0; q < 16; q++) gq[i * 16 + q] = cd.over ? HGT.groundAt(cd.ox + tx + ((q & 3) + 0.5) / 4, cd.oz + tz + ((q >> 2) + 0.5) / 4) : cd.h[i]; }
+    let hit = 0;
+    const mark = (x, y, z) => {
+      const tx = Math.floor(x), tz = Math.floor(z), fx = x - tx, fz = z - tz;
+      // на самой границе клеток — стены соседей и уступы земли: они и так мешают (или по ним шагают)
+      if (fx < 0.03 || fx > 0.97 || fz < 0.03 || fz > 0.97) return;
+      if (tx < 0 || tz < 0 || tx >= W || tz >= H || !cand[tz * W + tx]) return;
+      const g = gq[(tz * W + tx) * 16 + Math.floor(fz * 4) * 4 + Math.floor(fx * 4)];
+      if (y < g + 0.3 || y > g + 1.0) return;
+      const sx = Math.floor(fx * 16), sz = Math.floor(fz * 16);
+      mask[(tz * W + tx) * 16 + sz] |= 1 << sx; hit++;
+    };
+    for (let v = 0; v + 45 <= a.length; v += 45) {
+      const kd = a[v + 11];
+      if ((kd > 0.5 && kd < 1.5) || kd > 9.5) continue;          // вода, крыши, потолки, трава, дальняя земля
+      if (a[v + 8] > 0.7) continue;                              // пол, земля, верх ящика — по ним ходят
+      const x0 = a[v], y0 = a[v + 1], z0 = a[v + 2], x1 = a[v + 15], y1 = a[v + 16], z1 = a[v + 17], x2 = a[v + 30], y2 = a[v + 31], z2 = a[v + 32];
+      const bx0 = Math.max(0, Math.floor(Math.min(x0, x1, x2))), bx1 = Math.min(W - 1, Math.floor(Math.max(x0, x1, x2))), bz0 = Math.max(0, Math.floor(Math.min(z0, z1, z2))), bz1 = Math.min(H - 1, Math.floor(Math.max(z0, z1, z2)));
+      let ok = false;
+      for (let tz = bz0; tz <= bz1 && !ok; tz++) for (let tx = bx0; tx <= bx1; tx++) if (cand[tz * W + tx]) { ok = true; break; }
+      if (!ok) continue;
+      // целиком выше головы или ниже колен — не мешает
+      let glo = 1e9, ghi = -1e9;
+      for (let tz = bz0; tz <= bz1; tz++) for (let tx = bx0; tx <= bx1; tx++) { const i = tz * W + tx; if (!cand[i]) continue; for (let q = 0; q < 16; q++) { const g = gq[i * 16 + q]; if (g < glo) glo = g; if (g > ghi) ghi = g; } }
+      if (Math.min(y0, y1, y2) > ghi + 1.0 || Math.max(y0, y1, y2) < glo + 0.3) continue;
+      const L = Math.max(Math.hypot(x1 - x0, y1 - y0, z1 - z0), Math.hypot(x2 - x1, y2 - y1, z2 - z1), Math.hypot(x0 - x2, y0 - y2, z0 - z2));
+      const n = Math.min(48, Math.max(2, Math.ceil(L / 0.05)));
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+        const u = i / n, w = j / n, q = 1 - u - w;
+        mark(x0 * q + x1 * u + x2 * w, y0 * q + y1 * u + y2 * w, z0 * q + z1 * u + z2 * w);
+      }
+    }
+    return hit ? mask : null;
+  }
+  // маска клетки (16 строк) — для ходьбы (js/game/realtime.js)
+  V3.solidOf = function (m) {
+    const c = V3._solCd;
+    if (c && c.m === m && V3.cd.get(c.ck) === c) return c.solid;
+    for (const cd of V3.cd.values()) if (cd.m === m) { V3._solCd = cd; return cd.solid; }
+    return null;
+  };
   function buildChunk(cd) {
     const P3 = Gfx.P3, M = P3.mesh(), X = UI.mvTiles;
     const { GK, BK, OK, FIX } = X;
@@ -551,6 +606,7 @@
       for (let x = 0; x < W; x++) { sk(x, 0, x + 1, 0, CLand(x, 0), CLand(x + 1, 0), [0, 0, -1]); sk(x + 1, H, x, H, CLand(x + 1, H), CLand(x, H), [0, 0, 1]); }
       for (let y = 0; y < H; y++) { sk(0, y + 1, 0, y, CLand(0, y + 1), CLand(0, y), [-1, 0, 0]); sk(W, y, W, y + 1, CLand(W, y), CLand(W, y + 1), [1, 0, 0]); }
     }
+    { const t0 = performance.now(); cd.solid = V3.noSolid ? null : solidMask(M.a, cd); V3.solidMs = performance.now() - t0; }
     return { M, objs, statics, lights };
   }
   function chimney(M, x, y, z, kind) {
@@ -649,7 +705,7 @@
     }
     return { h: n ? P3.upload({ a: A.subarray(0, n), n: n / 15 }) : null, cx: gcx, cz: gcz, sea, R, dens };
   }
-  V3.buildBlades = buildBlades;
+  V3.buildBlades = buildBlades; V3.buildChunk = buildChunk; // для проверок
   function buildDetail(gcx, gcz, noGrass) {
     const P3 = Gfx.P3, TF = Gfx.Tufts, X = UI.mvTiles, B = P3.bmesh();
     const sea = season();
@@ -1525,7 +1581,7 @@
     if (!d.moved) return;
     V3.yawT = d.yaw0 + (px - d.x0) * 0.008;
     V3.yaw = V3.yawT;
-    if (live() && py != null) V3.pitch = U.clamp(d.pitch0 - (py - d.y0) * 0.006, -0.62, 0.5);
+    if (live() && py != null) V3.pitch = U.clamp(d.pitch0 - (py - d.y0) * 0.006, -1.4, 1.4);
     UI.render();
   };
   V3.dragEnd = function () {
