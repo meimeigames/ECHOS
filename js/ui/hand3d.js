@@ -266,11 +266,17 @@
     const add = (f, mat, box, ex) => out.push(Object.assign({ f, mat, id: id++, g: 'arm', box, axis: [A0, A1] }, ex || {}));
     const cap = (t0, t1, r0, r1, mat, ex) => add(capsule(P3(t0), P3(t1), r0, r1), mat, boxOfCapsule(P3(t0), P3(t1), Math.max(r0, r1)), ex);
     const sl = L.sl;
-    if (!sl) { if (!(geo && geo.skinless)) cap(0, 1, ar(0), ar(1), skin, { pat: L.hairy ? 'hair' : null }); return; }
+    // ext > 1: рука продолжается за локоть (плечо уходит за край кадра — без обрыва)
+    const te = geo && geo.ext ? geo.ext : 1;
+    if (!sl) {
+      if (!(geo && geo.skinless)) cap(0, 1, ar(0), ar(1), skin, { pat: L.hairy ? 'hair' : null });
+      else if (te > 1) cap(0.9, te, ar(0.9) - 0.02, ar(te), skin, { pat: L.hairy ? 'hair' : null });
+      return;
+    }
     const pad = sl.wide ? 0.16 : sl.fur ? 0.12 : 0.06;
     if (!(geo && geo.skinless)) cap(0, 0.12, ar(0), ar(0.12), skin, { pat: L.hairy ? 'hair' : null });
     // рукав
-    cap(0.1, 1, ar(0.1) + pad, ar(1) + pad, sl.mail ? 'mail' : sl.plate ? 'gauntlet' : 'sleeve', { pat: sl.mail ? 'mail' : sl.quilt ? 'quilt' : sl.fur ? 'fur' : sl.plate ? 'plate' : 'cloth', torn: sl.torn });
+    cap(0.1, te, ar(0.1) + pad, ar(te) + pad, sl.mail ? 'mail' : sl.plate ? 'gauntlet' : 'sleeve', { pat: sl.mail ? 'mail' : sl.quilt ? 'quilt' : sl.fur ? 'fur' : sl.plate ? 'plate' : 'cloth', torn: sl.torn });
     // манжета: рубаха из-под рукава
     if (!sl.plate) cap(0.07, 0.14, ar(0.08) + pad + 0.05, ar(0.13) + pad + 0.05, sl.mail ? 'cuff' : 'cuff', { pat: 'cuff' });
     // кружево — оборка вокруг запястья

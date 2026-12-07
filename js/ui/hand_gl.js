@@ -305,7 +305,7 @@
     const bw = new Float32Array(bd.length * 3);
     bd.forEach((t, i) => { for (let k = 0; k < 3; k++) bw[i * 3 + k] = WH[T[t * 3 + k]]; });
     // рукав: по оси предплечья, шире самой руки
-    if (L.sl) {
+    {
       const A0 = m.wrist, A1 = m.elbow, ax = [A1[0] - A0[0], A1[1] - A0[1], A1[2] - A0[2]], al = Math.hypot(ax[0], ax[1], ax[2]);
       const NBIN = 12, rmax = new Float32Array(NBIN + 1);
       for (let v = 0; v < nv; v++) {
@@ -316,15 +316,13 @@
         rmax[b] = Math.max(rmax[b], d);
       }
       for (let b = 1; b <= NBIN; b++) rmax[b] = Math.max(rmax[b], rmax[b - 1] * 0.97);
-      const arF = (t) => { const x = clamp(t, 0, 1) * NBIN, i = Math.min(NBIN - 1, Math.floor(x)), f = x - i; return (rmax[i] * (1 - f) + rmax[i + 1] * f) + 0.03; };
+      // за локтем — плечо: чуть толще, уходит за край кадра
+      const arF = (t) => { const x = clamp(t, 0, 1) * NBIN, i = Math.min(NBIN - 1, Math.floor(x)), f = x - i; return (rmax[i] * (1 - f) + rmax[i + 1] * f) + 0.03 + Math.max(0, t - 1) * 0.35; };
       const parts = [];
-      H.armParts(L, 'skin', parts, 100, { A0, A1, ar: arF, skinless: true });
+      H.armParts(L, 'skin', parts, 100, { A0, A1, ar: arF, skinless: true, ext: HOLD.armExt });
       fixBoxes(parts);
-      const cut = HOLD.armCut || 0.66;
       for (const p of parts) {
         if (!p.box) continue;
-        const f0 = p.f;
-        p.f = (x, y, z) => Math.max(f0(x, y, z), ((x - A0[0]) * ax[0] + (y - A0[1]) * ax[1] + (z - A0[2]) * ax[2]) / al - cut * al);
         yield;
         const S = yield* surf(p.f, p.box, cellFor(p.box, 0.012, HOLD.cellA));
         if (S) emit(outA, S, null, () => mi(p.mat, p.pat));
@@ -484,7 +482,15 @@
   // как держать: поворот модели к глазу, где кулак (в долях тайла от глаза), размер
   const HOLD = UI.HAND_GL = {
     rx: 0.6, ry: 0.95, rz: 0.2, s: UI.HAND_REAL ? 0.066 : 0.052, pos: UI.HAND_REAL ? [0.2, -0.13, -0.36] : [0.19, -0.15, -0.36], cellH: 0.05, cellA: 0.1, cellI: 0.045, div: 7,
-    torchPos: UI.HAND_REAL ? [0.22, -0.145, -0.37] : [0.21, -0.165, -0.37], heldPos: UI.HAND_REAL ? [0.19, -0.13, -0.36] : [0.18, -0.15, -0.36], pron: -1.2,
+    torchPos: UI.HAND_REAL ? [0.22, -0.145, -0.37] : [0.21, -0.165, -0.37], heldPos: UI.HAND_REAL ? [0.19, -0.13, -0.36] : [0.18, -0.15, -0.36],
+    // рука из модели: направления в виде (x вправо, y вверх, z к глазу)
+    armExt: 1.8,
+    // взмах: замах (W) и конец удара (S) — поворот руки от локтя, кисти и сдвиг
+    slashW: UI.HAND_REAL ? { roll: -0.05, wrist: -0.25, pitch: 0.15, d: [0, 0.03, 0.03] } : { roll: -0.22, wrist: -0.55, pitch: 0.18, d: [0.03, 0.035, 0.03] },
+    slashS: UI.HAND_REAL ? { roll: 0.4, wrist: 0.9, pitch: -0.22, d: [-0.06, 0.01, -0.05] } : { roll: 0.42, wrist: 0.95, pitch: -0.34, d: [-0.075, -0.02, -0.05] },
+    aim: { def: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: -0.6 }, hand: { fa: [0.34, -0.4, 0.85], up: [-0.9, 0.25, -0.4], roll: 0.5 } },
+    // посуду и склянки держат прямо — не расплескать
+    upright: new Set(['mug', 'potion', 'horn', 'lantern', 'candle']), up: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: 0 },
   };
   const SLASH = new Set(['sword', 'longsword', 'knife', 'dagger', 'axe', 'waraxe', 'hammer', 'mace', 'club', 'flail', 'pick', 'shovel', 'sickle', 'scythe']);
   const THRUST = new Set(['spear', 'trident', 'staff', 'rod']), RANGED = new Set(['bow', 'crossbow', 'sling']);
@@ -494,8 +500,7 @@
     const r = { roll: 0, pitch: 0, yaw: 0, wrist: 0, d: [0, 0, 0], smear: 0 };
     if (!(sw >= 0 && sw < 1)) return r;
     if (SLASH.has(kind)) {
-      const W = { roll: -0.22, wrist: -0.55, pitch: 0.18, d: [0.03, 0.035, 0.03] };
-      const S = { roll: 0.42, wrist: 0.95, pitch: -0.34, d: [-0.075, -0.02, -0.05] };
+      const W = HOLD.slashW, S = HOLD.slashS;
       let a, b, e;
       if (sw < 0.22) { a = null; b = W; e = ease(sw / 0.22); }
       else if (sw < 0.52) { a = W; b = S; e = ease((sw - 0.22) / 0.3); r.smear = 1; }
@@ -506,6 +511,8 @@
     } else if (THRUST.has(kind)) {
       const k = sw < 0.32 ? ease(sw / 0.32) : 1 - ease((sw - 0.32) / 0.68);
       r.d = [-0.05 * k, 0.025 * k, -0.2 * k]; r.pitch = -0.12 * k; r.yaw = 0.08 * k;
+      // древко ложится вперёд — колют остриём
+      if (UI.HAND_REAL) { r.tilt = -0.75 * k; r.d = [-0.07 * k, 0.06 * k, -0.16 * k]; r.pitch = 0; }
     } else if (RANGED.has(kind)) {
       const k = Math.sin(sw * Math.PI) * (1 - sw);
       r.d = [0.005 * k, -0.012 * k, 0.06 * k]; r.pitch = 0.16 * k;
@@ -523,18 +530,28 @@
   const KPOS = { staff: [-0.01, -0.07, -0.05], spear: [0, -0.06, -0.04], trident: [0, -0.06, -0.04], scythe: [0, -0.05, -0.03], rod: [0, -0.05, -0.03], longsword: [0, -0.02, -0.01], shield: [0.03, -0.02, -0.03] };
   // точки поворота руки (локоть, запястье): у руки из модели — свои, из её скелета
   let PIV = null;
+  // поворот руки из модели по двум направлениям в виде: куда от кисти уходит локоть (fa) и куда смотрит рукоять (up);
+  // предплечье выходит из нижнего правого угла кадра и уходит вперёд — как своя рука в жизни
+  const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const orth = (a, n) => { const d = a[0] * n[0] + a[1] * n[1] + a[2] * n[2]; return nrm([a[0] - n[0] * d, a[1] - n[1] * d, a[2] - n[2] * d]); };
+  function aimMat(kind) {
+    const a = HOLD.aim[kind] || (HOLD.upright.has(kind) ? HOLD.up : HOLD.aim.def);
+    const u1 = nrm([PIV.elbow[0] - PIV.wrist[0], PIV.elbow[1] - PIV.wrist[1], PIV.elbow[2] - PIV.wrist[2]]), u2 = orth([0, 1, 0], u1), u3 = crs(u1, u2);
+    const v1 = nrm(a.fa), v2 = orth(a.up, v1), v3 = crs(v1, v2);
+    const A = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A[i * 3 + j] = v1[i] * u1[j] + v2[i] * u2[j] + v3[i] * u3[j];
+    // довернуть вокруг предплечья
+    return a.roll ? mmul(rotAxis(v1, a.roll), A) : A;
+  }
   function pose(kind, sw, o) {
     const ELBOW = PIV ? PIV.elbow : ELBOW0, WRIST = PIV ? PIV.wrist : H.WRIST;
     const kp = KPOS[kind], p0 = o.pos || HOLD.pos;
-    const base = { A: rotMat(HOLD.rx, HOLD.ry, HOLD.rz).map((v) => v * HOLD.s * (o.k || 1)), t: kp ? [p0[0] + kp[0], p0[1] + kp[1], p0[2] + kp[2]] : p0.slice() };
+    const R0 = PIV ? aimMat(kind) : rotMat(HOLD.rx, HOLD.ry, HOLD.rz);
+    const base = { A: R0.map((v) => v * HOLD.s * (o.k || 1)), t: kp ? [p0[0] + kp[0], p0[1] + kp[1], p0[2] + kp[2]] : p0.slice() };
     const st = strike(kind, sw);
     const elbow = at(base, ELBOW), wrist0 = at(base, WRIST);
     let arm = base;
-    // пустая рука из модели — тылом кверху: вся рука повёрнута вокруг предплечья
-    if (PIV && kind === 'hand' && HOLD.pron) {
-      const fa = [wrist0[0] - elbow[0], wrist0[1] - elbow[1], wrist0[2] - elbow[2]], fl = Math.hypot(fa[0], fa[1], fa[2]) || 1;
-      arm = turn(arm, rotAxis([fa[0] / fl, fa[1] / fl, fa[2] / fl], HOLD.pron), elbow);
-    }
     // поворот всей руки от локтя
     if (st.roll) arm = turn(arm, rotAxis([0, 0, 1], st.roll), elbow);
     if (st.pitch) arm = turn(arm, rotAxis([1, 0, 0], st.pitch), elbow);
@@ -544,6 +561,8 @@
     arm = { A: arm.A, t: [arm.t[0] + d[0], arm.t[1] + d[1], arm.t[2] + d[2]] };
     // поворот кисти: вокруг оси предплечья и поперёк — кисть «довёртывает» удар
     let hand = arm;
+    // наклон вещи вперёд вокруг хвата (копьё при уколе)
+    if (st.tilt) { arm = turn(arm, rotAxis([1, 0, 0], st.tilt), arm.t); hand = arm; }
     const w = (st.wrist || 0) + (o.wrist || 0);
     if (w) {
       const wp = at(arm, WRIST), ep = at(arm, ELBOW);
@@ -614,9 +633,9 @@
       if (it && it.b === 'lantern_crystal') kind = 'lantern';
       const punching = !it && sw >= 0 && sw < 1;
       const slot = o.slot || 'm';
-      let hm = handMeshes(P, !it ? (punching ? 'fist' : 'open') : 'grip');
-      // пустая рука: кулак собираем заранее, чтобы первый же удар был кулаком
-      if (!it && !punching && hm) handMeshes(P, 'fist');
+      // пустая рука не видна — только кулак в ударе (кулак собираем заранее, чтобы первый же удар был им)
+      if (!it && !punching) { handMeshes(P, 'fist'); delete shown[slot]; return; }
+      let hm = handMeshes(P, it ? 'grip' : 'fist');
       let im = itemMesh(kind, it, P);
       // не готово — пока та рука и та вещь, что были (рука за краем кадра при смене не видна)
       const last = shown[slot];
