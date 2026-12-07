@@ -194,9 +194,11 @@ void main(){
   }
   // рука и то, что в ней: блик от солнца и огней, отражение неба в металле, мягкий край против света
   if (vKind > 16.5 && vKind < 19.5) {
-    float met = vKind > 17.5 ? 1.0 : 0.0;
+    // 17 — матовое, 17.25 — кожа, 17.45 — ноготь (гладкий, не металл), 18 — металл
+    float met = vKind > 17.75 ? 1.0 : 0.0;
+    float skn = vKind > 17.15 && vKind < 17.35 ? 1.0 : 0.0, nlk = vKind > 17.35 && vKind < 17.6 ? 1.0 : 0.0;
     vec3 v = normalize(uCam - vW);
-    float pw = mix(14.0, 48.0, met), ks = mix(0.1, 0.85, met);
+    float pw = mix(14.0, 48.0, met) + skn*6.0 + nlk*50.0, ks = mix(0.1, 0.85, met) - skn*0.02 + nlk*0.3;
     vec3 hs = normalize(uSunDir + v);
     vec3 spec = uSun*pow(max(dot(n, hs), 0.0), pw)*ks*sh*vSky;
     for (int i=0;i<__NL__;i++){
@@ -209,6 +211,21 @@ void main(){
     c = c*(1.0 - met*0.35) + skyCol(rr)*met*0.22*(0.25 + 0.75*vSky)*(1.0 - uNight*0.7) + spec;
     float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     c += (uAmb*0.6*vSky + vec3(0.02, 0.02, 0.03))*rim*mix(0.7, 1.0, met);
+    // кожа: свет проходит под кожей — тень на ней мягче и теплее, а против света края пальцев краснеют
+    if (skn > 0.5) {
+      float ndl = dot(n, uSunDir);
+      float wrap = clamp((ndl + 0.5)/1.5, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
+      c += base*uSun*vec3(0.5, 0.24, 0.16)*wrap*0.32*vSky*(0.45 + 0.55*sh);
+      float bl = pow(clamp(dot(-v, uSunDir), 0.0, 1.0), 2.0)*pow(1.0 - max(dot(n, v), 0.0), 2.0);
+      c += base*uSun*vec3(0.9, 0.36, 0.24)*bl*0.3*vSky;
+      for (int i=0;i<__NL__;i++){
+        if (i>=uNL) break;
+        vec3 Ld = uLP[i].xyz - vW; float dl = length(Ld);
+        float att = clamp(1.0 - dl/uLP[i].w, 0.0, 1.0);
+        float lw = clamp((dot(n, Ld/max(dl, 0.001)) + 0.5)/1.5, 0.0, 1.0);
+        c += base*uLC[i].rgb*uLC[i].a*vec3(0.5, 0.22, 0.14)*lw*att*att*0.2;
+      }
+    }
     // кристалл: светится сам, грани к глазу — ярче
     if (vKind > 18.5) c = mix(c, vTint*(0.45 + 0.7*pow(max(dot(n, v), 0.0), 1.5)), 0.8) + spec*0.5;
   }

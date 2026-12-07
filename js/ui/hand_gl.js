@@ -38,8 +38,13 @@
     }
   };
   const T = P3.TEX;
-  // кожа: ровная, чуть пятнистая, редкие поры
-  T.hskin = tex((x, y, a, b, r) => { const v = 226 + (a - 0.5) * 14 + (b - 0.5) * 8; return r() < 0.025 ? v - 12 : v; });
+  // кожа: мягкие пятна, тонкая сеточка бороздок (как на тыле кисти) и поры
+  T.hskin = tex((x, y, a, b, r) => {
+    let v = 232 + (a - 0.5) * 9 + (b - 0.5) * 5;
+    if ((x + y * 2) % 7 === 0 || (x * 2 - y + 64) % 9 === 0) v -= 3;
+    if (r() < 0.025) v -= 7;
+    return [v + 1, v, v];
+  });
   // ткань: полотняное переплетение
   T.hcloth = tex((x, y, a, b) => 214 + ((x + (y >> 1)) % 2 ? 9 : -5) + ((y + (x >> 1)) % 2 ? 5 : -3) + (a - 0.5) * 16);
   // стёганка: ромбы швов
@@ -65,7 +70,8 @@
 
   // материал → текстура и вид: 17 — матовое (кожа, ткань, дерево), 18 — блестящее, 15 — светится само
   const MAT = {
-    skin: ['hskin', 17], knuckle: ['hskin', 17], nail: ['hplain', 18], cuff: ['hcloth', 17], sleeve: ['hcloth', 17], lace: ['hcloth', 17],
+    skin: ['hskin', 17.25], knuckle: ['hskin', 17.25], palm: ['hskin', 17.25], crease: ['hskin', 17.25], wrinkle: ['hskin', 17.25], vein: ['hskin', 17.25],
+    nail: ['hplain', 17.45], lunula: ['hplain', 17.45], nailtip: ['hplain', 17.45], cuff: ['hcloth', 17], sleeve: ['hcloth', 17], lace: ['hcloth', 17],
     liquid: ['hplain', 18], mail: ['hmail', 18], fur: ['hfur', 17], glass: ['hplain', 18], parch: ['hcloth', 17], tome: ['hleather', 17],
     bread: ['hleather', 17], herb: ['hplain', 17], flower: ['hplain', 17], burlap: ['hcloth', 17], cork: ['hwood', 17],
     redwhite: ['hplain', 18], wool: ['hcloth', 17], glove: ['hleather', 17], gauntlet: ['hsteel', 18], bracer: ['hleather', 17],
@@ -88,7 +94,7 @@
   // ============================================================
   // Поверхность формы: сетка точек → вершины → треугольники
   // ============================================================
-  function surf(f, box, cell) {
+  function* surf(f, box, cell) {
     const c = [0, 0, 0], n = [0, 0, 0], o = [0, 0, 0];
     for (let a = 0; a < 3; a++) {
       const ext = box[a + 3] - box[a];
@@ -105,7 +111,7 @@
     const B = 4, cx = Math.ceil(nx / B), cyN = Math.ceil(ny / B), cz = Math.ceil(nz / B);
     const csx = cx + 1, csxy = (cx + 1) * (cyN + 1), CV = new Float32Array(csxy * (cz + 1));
     const gi = (q, n) => Math.min(q * B, n);
-    for (let k = 0; k <= cz; k++) for (let j = 0; j <= cyN; j++) for (let i = 0; i <= cx; i++) CV[i + j * csx + k * csxy] = f(o[0] + gi(i, nx) * c[0], o[1] + gi(j, ny) * c[1], o[2] + gi(k, nz) * c[2]);
+    for (let k = 0; k <= cz; k++) { for (let j = 0; j <= cyN; j++) for (let i = 0; i <= cx; i++) CV[i + j * csx + k * csxy] = f(o[0] + gi(i, nx) * c[0], o[1] + gi(j, ny) * c[1], o[2] + gi(k, nz) * c[2]); if (k % 4 === 3) yield; }
     const diag = Math.hypot(c[0], c[1], c[2]) * B * 1.25;
     const near = new Uint8Array(cx * cyN * cz);
     for (let k = 0; k < cz; k++) for (let j = 0; j < cyN; j++) for (let i = 0; i < cx; i++) {
@@ -114,6 +120,7 @@
       near[i + j * cx + k * cx * cyN] = mn < diag && mx > -diag ? 1 : 0;
     }
     for (let k = 0; k <= nz; k++) {
+      yield;
       const z = o[2] + k * c[2], ck = Math.min(cz - 1, Math.floor(k / B)), fk = (k - gi(ck, nz)) / Math.max(1, gi(ck + 1, nz) - gi(ck, nz));
       for (let j = 0; j <= ny; j++) {
         const y = o[1] + j * c[1], cj = Math.min(cyN - 1, Math.floor(j / B)), fj = (j - gi(cj, ny)) / Math.max(1, gi(cj + 1, ny) - gi(cj, ny));
@@ -168,6 +175,7 @@
     // нормали — по наклону расстояния (четыре пробы тетраэдром)
     const e = Math.min(c[0], c[1], c[2]) * 0.5, Nn = new Float32Array(P.length);
     for (let v = 0; v < P.length; v += 3) {
+      if (v % 3000 === 2997) yield;
       const x = P[v], y = P[v + 1], z = P[v + 2];
       const a1 = f(x + e, y - e, z - e), a2 = f(x - e, y - e, z + e), a3 = f(x - e, y + e, z - e), a4 = f(x + e, y + e, z + e);
       let gx = a1 - a2 - a3 + a4, gy = -a1 - a2 + a3 + a4, gz = -a1 + a2 - a3 + a4;
@@ -240,8 +248,9 @@
   function* buildHand(P, pose) {
     const L = lookOf(P), parts = [];
     const glove = H.gloveMat(P);
-    H.handParts(L, glove, parts, pose === 'open' ? 'open' : 'grip');
-    if (pose === 'fist') H.weaponLocal('fist', '', parts, {});
+    // у подробной руки кулак свой (пальцы поджаты к ладони); у прежней — хват вокруг «пустой рукояти»
+    H.handParts(L, glove, parts, pose === 'open' ? 'open' : pose === 'fist' && H.HD ? 'fist' : 'grip');
+    if (pose === 'fist' && !H.HD) H.weaponLocal('fist', '', parts, {});
     fixBoxes(parts);
     // предплечье дальше локтевой трети уходит за край кадра — его не строим
     for (const p of parts) if (p.g === 'arm' && p.axis && p.box) {
@@ -263,20 +272,22 @@
       for (const p of hand) for (let i = 0; i < 3; i++) { hb[i] = Math.min(hb[i], p.box[i]); hb[i + 3] = Math.max(hb[i + 3], p.box[i + 3]); }
       const PAD = 0.08;
       const near = (p, x, y, z) => x > p.box[0] - PAD && x < p.box[3] + PAD && y > p.box[1] - PAD && y < p.box[4] + PAD && z > p.box[2] - PAD && z < p.box[5] + PAD;
-      const f = (x, y, z) => {
+      let f = (x, y, z) => {
         let d = 1e9;
         for (const p of hand) if (near(p, x, y, z)) { const v = p.f(x, y, z); d = d === 1e9 ? v : H.smin(d, v, 0.05); }
         return d === 1e9 ? 0.2 : d;
       };
-      const matAt = (x, y, z) => { let b = 1e9, bp = hand[0]; for (const p of hand) if (near(p, x, y, z)) { const v = p.f(x, y, z); if (v < b) { b = v; bp = p; } } return mi(bp); };
+      let matAt = (x, y, z) => { let b = 1e9, bp = hand[0]; for (const p of hand) if (near(p, x, y, z)) { const v = p.f(x, y, z); if (v < b) { b = v; bp = p; } } return mi(bp); };
+      // подробная рука (js/ui/hand_anat.js): пальцы меж собой не слипаются, ногти — встык, складки и лунки — своим цветом
+      if (H.compose) { const C = H.compose(hand); f = C.f; matAt = (x, y, z) => mi({ mat: C.matOf(x, y, z) }); }
       yield;
-      const S = surf(f, [hb[0] - 0.05, hb[1] - 0.05, hb[2] - 0.05, hb[3] + 0.05, hb[4] + 0.05, hb[5] + 0.05], HOLD.cellH);
+      const S = yield* surf(f, [hb[0] - 0.05, hb[1] - 0.05, hb[2] - 0.05, hb[3] + 0.05, hb[4] + 0.05, hb[5] + 0.05], HOLD.cellH);
       yield;
       if (S) emit(outH, S, null, matAt);
     }
     for (const p of rest) {
       yield;
-      const S = surf(p.f, p.box, cellFor(p.box, 0.012, p.g === 'arm' ? HOLD.cellA : 0.04));
+      const S = yield* surf(p.f, p.box, cellFor(p.box, 0.012, p.g === 'arm' ? HOLD.cellA : 0.04));
       if (S) emit(p.g === 'arm' ? outA : outH, S, null, () => mi(p));
     }
     yield;
@@ -298,7 +309,7 @@
       const k = p.mat;
       let mi = info.get(k); if (!mi) { mi = matInfo(p.mat, p.pat, L); info.set(k, mi); }
       yield;
-      const S = surf(p.f, p.box, cellFor(p.box, 0.01, HOLD.cellI));
+      const S = yield* surf(p.f, p.box, cellFor(p.box, 0.01, HOLD.cellI));
       if (S) emit(out, S, xf, () => mi);
     }
     yield;
@@ -320,11 +331,12 @@
   }
 
   // ---------- кэш сеток (по облику руки и по вещи); строятся по кусочку за кадр ----------
-  const cache = new Map(), jobs = new Map();
+  const cache = new Map(), jobs = new Map(), failed = new Set();
   const upload = (a) => (a && a.length ? P3.upload({ a: new Float32Array(a), n: a.length / 15 }) : null);
   function want(key, mk) {
     const v = cache.get(key);
     if (v) { cache.delete(key); cache.set(key, v); return v; }
+    if (failed.has(key)) return null;
     if (!jobs.has(key)) { jobs.set(key, { g: mk(), ms: 0 }); while (jobs.size > 6) jobs.delete(jobs.keys().next().value); }
     return null;
   }
@@ -332,10 +344,15 @@
     const until = performance.now() + budget;
     for (const [key, j] of jobs) {
       for (;;) {
-        const t0 = performance.now(), r = j.g.next();
+        const t0 = performance.now();
+        let r;
+        // сборка упала — больше её не начинаем (иначе каждый кадр та же ошибка), остаётся прежняя рука
+        try { r = j.g.next(); } catch (e) { r = { done: true, value: null }; if (window.console) console.warn('hand mesh', key, e); }
         j.ms += performance.now() - t0;
         if (r.done) {
-          const v = r.value; v.ms = Math.round(j.ms);
+          const v = r.value;
+          if (!v) { jobs.delete(key); failed.add(key); break; }
+          v.ms = Math.round(j.ms);
           jobs.delete(key); cache.set(key, v);
           while (cache.size > 18) { const k0 = cache.keys().next().value, o = cache.get(k0); cache.delete(k0); for (const x of Object.values(o)) if (x && x.buf) P3.free(x); }
           break;
@@ -376,7 +393,7 @@
 
   // как держать: поворот модели к глазу, где кулак (в долях тайла от глаза), размер
   const HOLD = UI.HAND_GL = {
-    rx: 0.6, ry: 0.95, rz: 0.2, s: 0.052, pos: [0.19, -0.15, -0.36], cellH: 0.05, cellA: 0.1, cellI: 0.045, div: 7,
+    rx: 0.6, ry: 0.95, rz: 0.2, s: 0.052, pos: [0.19, -0.15, -0.36], cellH: H.HD ? (UI.touch || /Android|iPhone|iPad/i.test(navigator.userAgent) ? 0.032 : 0.024) : 0.05, cellA: 0.1, cellI: 0.045, div: 7,
     torchPos: [0.21, -0.165, -0.37], heldPos: [0.18, -0.15, -0.36],
   };
   const SLASH = new Set(['sword', 'longsword', 'knife', 'dagger', 'axe', 'waraxe', 'hammer', 'mace', 'club', 'flail', 'pick', 'shovel', 'sickle', 'scythe']);
@@ -500,6 +517,8 @@
       const punching = !it && sw >= 0 && sw < 1;
       const slot = o.slot || 'm';
       let hm = handMeshes(P, !it ? (punching ? 'fist' : 'open') : 'grip');
+      // пустая рука: кулак собираем заранее, чтобы первый же удар был кулаком
+      if (!it && !punching && hm) handMeshes(P, 'fist');
       let im = itemMesh(kind, it, P);
       // не готово — пока та рука и та вещь, что были (рука за краем кадра при смене не видна)
       const last = shown[slot];

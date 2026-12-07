@@ -821,7 +821,7 @@
     return { job, P };
   }
   // для объёмной руки в 3D (js/ui/hand_gl.js): те же формы, что и у рисунка
-  UI.HAND_SDF = { handLook, handParts, weaponLocal, gloveMat, itemOpt, rampOf, EMISSIVE, METAL, WRIST, WR, TIP, weaponKind, smin };
+  UI.HAND_SDF = { handLook, handParts, armParts, weaponLocal, gloveMat, itemOpt, rampOf, EMISSIVE, METAL, WRIST, WR, TIP, weaponKind, smin };
   UI.handKindOf = (it) => (it ? weaponKind(it) : 'hand');
   UI.handKind = () => (G.P && G.P.eq.hand ? weaponKind(G.P.eq.hand) : 'hand');
   // для проверки и снимков: позы, рисунок сразу целиком, готовность; а также UI.HAND_SW (фаза удара),
