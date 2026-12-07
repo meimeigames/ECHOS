@@ -135,6 +135,28 @@
   // ---------- крыши ----------
   const ROOF = { home: null, tavern: 'tiles', temple: 'temple', palace: 'palace', guard: 'slate', smithy: 'slate', library: 'wood', alch: 'tiles' };
   const HOMEROOF = ['thatch', 'thatch', 'wood', 'tiles'];
+  // народ дома — по тем, кто в нём живёт (у смешанного посёлка дома разные)
+  function homeRace(m, bd) {
+    const hs = m.spots && m.spots.home;
+    const k = hs ? hs.indexOf(bd) : -1;
+    if (k < 0 || m.sett == null || m.sett < 0 || !G.W) return null;
+    const s = G.W.settlements[m.sett];
+    if (!s || !s.npcs || !s.npcs.length) return null;
+    const cnt = {};
+    for (const id of s.npcs) {
+      let n = null;
+      try { n = G.W.npcs[id]; } catch (e) { n = null; }
+      if (!n) continue;
+      const h = n.house == null || n.house < 0 ? id : n.house;
+      if (h % hs.length !== k) continue;
+      const rc = n.race || 'human';
+      cnt[rc] = (cnt[rc] || 0) + (n.age >= 18 ? 2 : 1);
+    }
+    let best = null, bv = 0;
+    for (const rc in cnt) if (cnt[rc] > bv) { bv = cnt[rc]; best = rc; }
+    // изящные юноши живут в домах своего народа; инкуб без суккубы — тоже
+    return best === 'femboy' && m.race && m.race !== 'human' ? m.race : best;
+  }
   function roofsOf(m) {
     if (m._roofs !== undefined) return m._roofs;
     const out = [];
@@ -147,8 +169,13 @@
       for (let y = r.y + 1; y < r.y + r.h - 1 && !chim; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (m.tiles[y * m.w + x] === T.HEARTH) { chim = { x, y: r.y + ((r.h - 1) >> 1) }; break; }
       if (bd.roof) style = bd.roof;
       // из чего стены: из построения посёлка или по крыше
-      const mat = bd.mat || (style === 'thatch' || style === 'wood' || style === 'moss' ? 'timber' : style === 'temple' || style === 'palace' ? 'stone' : 'brick');
-      out.push({ rect: r, style, chim, door: bd.door, mat, tall: !!bd.tall, pitch: bd.pitch || 0.42 });
+      let mat = bd.mat || (style === 'thatch' || style === 'wood' || style === 'moss' ? 'timber' : style === 'temple' || style === 'palace' ? 'stone' : 'brick');
+      let tall = !!bd.tall, pitch = bd.pitch || 0.42, shape = 'gable', deco = null;
+      // свой дом у каждого народа: кто живёт в доме — так он и построен (js/ui/arch3d.js)
+      const race = bd.race || homeRace(m, bd) || m.race;
+      const ar = race && UI.ARCH ? UI.ARCH.pick(race, bd) : null;
+      if (ar) { style = ar.roof; mat = ar.mat; shape = ar.shape; pitch = ar.pitch || pitch; tall = !!ar.tall; deco = ar.deco || null; }
+      out.push({ rect: r, style, chim, door: bd.door, mat, tall, pitch, shape, deco, race: race || 'human' });
     }
     m._roofs = out;
     return out;

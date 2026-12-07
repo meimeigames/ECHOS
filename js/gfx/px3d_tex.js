@@ -30,6 +30,7 @@
     for (const [c, dens] of specks || []) for (let i = 0; i < N * N * dens; i++) put(d, Math.floor(r() * N), Math.floor(r() * N), c);
   }
   const T = P3.TEX = {};
+  const H2 = (c) => (typeof c === 'string' ? hex(c) : c);
   T.noise = (d, name, r) => noisy(d, r, [60, 60, 60], [120, 120, 120]);
 
   // ---------- земля ----------
@@ -142,19 +143,38 @@
   };
   T.townwall = (d, name, r) => { const ks = []; for (let i = 0; i < 16; i++) ks.push(0.8 + r() * 0.3); fill(d, (x, y) => { const row = y >> 3; const off = (row % 2) * 8; if (y % 8 === 7 || (x + off) % 16 === 15) return hex('#3a3a36'); return mul(hex('#9a9a90'), ks[(row * 3 + ((x + off) >> 4)) % 16] * (0.92 + r() * 0.1)); }); };
   // стена под окном и дверью — из того же, из чего дом: :t фахверк, :l брёвна, :f бут, :d мазанка, :s камень
-  const WBASE = (name) => (name.includes(':t') ? 'timber' : name.includes(':l') ? 'log' : name.includes(':f') ? 'fieldstone' : name.includes(':d') ? 'daub' : name.includes(':s') ? 'brick:s' : 'brick');
+  // и стены народов: :p штукатурка, :r лак, :h шкуры, :e тростник, :k тёмный камень, :a саман, :w живое дерево,
+  // :c коралл, :g глыбы великанов, :m мрамор, :x пепельный камень, :y берёза
+  const WB = { t: 'timber', l: 'log', f: 'fieldstone', d: 'daub', s: 'brick:s', p: 'plaster', r: 'lacq', h: 'hide', e: 'reedwall', k: 'darkstone', a: 'adobe', w: 'livewood', c: 'coralwall', g: 'giantstone', m: 'marble', x: 'emberstone', y: 'birch' };
+  const WBASE = (name) => { const mm = /:([a-z])/.exec(name); return (mm && WB[mm[1]] && T[WB[mm[1]].split(':')[0]] ? WB[mm[1]] : 'brick'); };
+  // цвет света в окне: у тёмных эльфов — лиловый, у вампиров и суккубов — алый и розовый, за бумагой — молочный
+  const GLASS = { k: ['#7a3ab0', '#c070f0'], m: ['#c04070', '#f090b0'], r: ['#e0c890', '#fff0c8'], c: ['#40a0b0', '#90f0f0'], w: ['#80b040', '#e0f080'] };
   T.window = (d, name, r) => {
     T[WBASE(name).split(':')[0]](d, WBASE(name), r);
-    const fr = hex('#3a2410');
+    const mk = /:([a-z])/.exec(name), gl = (mk && GLASS[mk[1]]) || ['#d08a30', '#f0c060'];
+    const fr = mk && mk[1] === 'r' ? hex('#3a1a10') : mk && mk[1] === 'k' ? hex('#141018') : hex('#3a2410');
+    // у кицунэ окно — круглое, в мелкую решётку; у тёмных эльфов и суккубов — стрельчатое
+    const shape = mk && mk[1] === 'r' ? 'round' : mk && (mk[1] === 'k' || mk[1] === 'm') ? 'arch' : 'box';
     for (let y = 6; y < 26; y++) for (let x = 8; x < 24; x++) {
+      if (shape === 'round') { const dd = Math.hypot(x - 15.5, y - 15.5); if (dd > 9.6) continue; if (dd > 8.4 || x % 4 === 0 || y % 4 === 0) { put(d, x, y, fr); continue; } put(d, x, y, mix(H2(gl[0]), H2(gl[1]), (y - 6) / 20 + (r() - 0.5) * 0.15), 64); continue; }
+      if (shape === 'arch' && y < 14) { const dd = Math.abs(x - 15.5) + (14 - y) * 0.9; if (dd > 8.2) continue; if (dd > 6.8) { put(d, x, y, fr); continue; } }
       const edge = x === 8 || x === 23 || y === 6 || y === 25 || x === 15 || x === 16 || y === 15 || y === 16;
-      if (edge) put(d, x, y, fr);
-      else { const c = mix(hex('#d08a30'), hex('#f0c060'), (y - 6) / 20 + (r() - 0.5) * 0.2); put(d, x, y, c, 64); }
+      if (edge && !(shape === 'arch' && y < 14 && (x === 8 || x === 23 || y === 6))) put(d, x, y, fr);
+      else { const c = mix(H2(gl[0]), H2(gl[1]), (y - 6) / 20 + (r() - 0.5) * 0.2); put(d, x, y, c, 64); }
     }
     for (let x = 6; x < 26; x++) put(d, x, 26, hex('#5a4028'));
   };
   T.door = (d, name, r) => {
     T[WBASE(name).split(':')[0]](d, WBASE(name), r);
+    const dm = /:([a-z])/.exec(name), dk = dm && dm[1];
+    // полог из шкуры и циновка из тростника — вместо досок
+    if ((dk === 'h' || dk === 'e') && !name.includes(':b')) {
+      for (let y = 4; y < N; y++) for (let x = 7; x < 25; x++) {
+        if (x === 7 || x === 24 || y === 4) { put(d, x, y, hex('#2a1a0a')); continue; }
+        put(d, x, y, dk === 'h' ? mul(hex('#7a5232'), 0.82 + Math.sin(x * 0.9) * 0.1 + r() * 0.1) : (y % 4 === 0 ? hex('#4a3a1e') : mul(hex('#a09050'), 0.85 + (x % 2) * 0.12 + r() * 0.06)));
+      }
+      return;
+    }
     for (let y = 4; y < N; y++) for (let x = 7; x < 25; x++) {
       if (x === 7 || x === 24 || y === 4) { put(d, x, y, hex('#2a1a0a')); continue; }
       const plank = (x - 8) % 4 === 3;

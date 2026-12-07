@@ -28,7 +28,7 @@ precision mediump float;
   // kind: 0 земля и стены, 1 вода, 2…9 мягкий край соседней земли, 20 дальняя земля
   const VS_WORLD = `
 attribute vec3 aPos; attribute vec2 aLoc; attribute vec2 aTile; attribute vec3 aN; attribute float aSky; attribute float aKind; attribute vec3 aTint;
-uniform mat4 uVP; uniform vec3 uOff; uniform vec4 uNear; uniform mat4 uSM; uniform vec4 uHide; uniform float uThird; uniform float uWT; uniform mat3 uRot; uniform float uSkyOff;
+uniform mat4 uVP; uniform vec3 uOff; uniform vec4 uNear; uniform mat4 uSM; uniform vec4 uHide; uniform float uHideK; uniform float uThird; uniform float uWT; uniform mat3 uRot; uniform float uSkyOff;
 varying vec2 vLoc; varying vec2 vTile; varying vec3 vN; varying vec3 vW; varying float vSky; varying float vKind; varying vec3 vTint; varying vec4 vLS;
 void main(){
   // uRot — поворот и размер сетки (у мира — единичный; у руки от первого лица — свой каждый кадр)
@@ -43,7 +43,9 @@ void main(){
     if (dn <= 0.0) p.y -= aKind > 21.5 ? 200.0 : 8.0;
   }
   // дом, где ты: крыши нет, потолок есть; в других домах — наоборот
-  bool inH = p.x > uHide.x && p.x < uHide.z && p.z > uHide.y && p.z < uHide.w;
+  // у крыши и потолка в дробной части — номер дома; без номера (старые сетки) — по прямоугольнику
+  float hk = fract(aKind);
+  bool inH = hk > 0.0001 ? (uHideK > 0.0 && abs(hk - uHideK) < 0.0002) : (p.x > uHide.x && p.x < uHide.z && p.z > uHide.y && p.z < uHide.w);
   if ((aKind > 9.5 && aKind < 10.5 && inH) || (aKind > 10.5 && aKind < 11.5 && (!inH || uThird > 0.5)) || (aKind > 11.5 && aKind < 12.5 && uThird > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // травинки качает ветер (верх сильнее низа)
   if (aKind > 13.5 && aKind < 14.5) { float k = aLoc.y*aLoc.y; p.x += sin(uWT*1.7 + p.x*0.9 + p.z*0.6)*0.07*k; p.z += cos(uWT*1.3 + p.x*0.5 - p.z*0.8)*0.05*k; }
@@ -1047,6 +1049,7 @@ void main(){
     gl.uniform4f(L.u.uNear, nr[0], nr[1], nr[2], nr[3]);
     const hd = f.hide || [1e9, 1e9, -1e9, -1e9];
     gl.uniform4f(L.u.uHide, hd[0], hd[1], hd[2], hd[3]);
+    if (L.u.uHideK) gl.uniform1f(L.u.uHideK, f.hideK != null ? f.hideK : -1);
     if (L.u.uThird) gl.uniform1f(L.u.uThird, f.third ? 1 : 0);
     if (L.u.uWT) gl.uniform1f(L.u.uWT, f.time % 1000);
     if (L.u.uRot) gl.uniformMatrix3fv(L.u.uRot, false, I3);
@@ -1072,6 +1075,7 @@ void main(){
       L = S.world; gl.useProgram(L.p); setLight(L);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atex); gl.uniform1i(L.u.uTex, 0); gl.uniform1f(L.u.uTS, P3.TS);
       gl.uniform4f(L.u.uHide, 1e9, 1e9, -1e9, -1e9);
+      if (L.u.uHideK) gl.uniform1f(L.u.uHideK, -1);
       if (L.u.uThird) gl.uniform1f(L.u.uThird, 0);
       if (L.u.uSkyOff) gl.uniform1f(L.u.uSkyOff, f.handSkyOff || 0);
       for (const m of f.hand || []) { if (!m.h) continue; gl.uniformMatrix3fv(L.u.uRot, false, m.rot || I3); bindWorld(L, m.h, m.off || [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, m.h.n); }

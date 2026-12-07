@@ -33,6 +33,12 @@
   // стены домов: фахверк, кирпич, камень, брёвна, бут, мазанка — и суффикс для окон и дверей
   const MATWALL = { timber: ['timber', ':t'], brick: ['brick', ''], stone: ['brick:s', ':s'], log: ['log', ':l'], field: ['fieldstone', ':f'], daub: ['daub', ':d'], burnt: ['grime', ':f'] };
   const TALL = 2.7; // двухэтажный дом
+  // стены и крыши народов (js/ui/arch3d.js)
+  if (UI.ARCH) { Object.assign(MATWALL, UI.ARCH.MATWALL); Object.assign(ROOFTEX, UI.ARCH.ROOFTEX); }
+  // у каждого дома — свой номер в дробной части «вида» вершин крыши и потолка: прячется крыша только того дома,
+  // где ты стоишь (а не всё, что попало в квадрат вокруг него)
+  const roofNo = (gx, gy) => 1 + ((U.hash(gx * 3 + 11, gy * 5 + 7, 919) >>> 0) % 999);
+  V3.roofNo = roofNo;
   // на поверхности камень — это рельеф: скалы и горы, а не кубы
   const ROCK = new Set(['mountain', 'peak', 'icerock', 'basalt']);
   const ROCKTEX = { mountain: 'mountain', peak: 'peak', icerock: 'icerock', basalt: 'basalt' };
@@ -453,8 +459,8 @@
     };
     // затенение у подножия стен
     const ao = (x, y) => { let k = 0; for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (clsAt(x + dx, y + dy) === CL.BLOCK) k++; return 1 - Math.min(2, k) * 0.16; };
-    const insideRoof = new Uint8Array(W * H), tallAt = new Uint8Array(W * H);
-    for (const rf of roofs) for (let y = rf.rect.y; y < rf.rect.y + rf.rect.h; y++) for (let x = rf.rect.x; x < rf.rect.x + rf.rect.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) { insideRoof[y * W + x] = 1; if (rf.tall) tallAt[y * W + x] = 1; }
+    const insideRoof = new Uint8Array(W * H), tallAt = new Uint8Array(W * H), ceilK = new Float32Array(W * H);
+    for (const rf of roofs) { const ck = K.CEIL + roofNo(ox + rf.rect.x, oz + rf.rect.y) / 2048; for (let y = rf.rect.y; y < rf.rect.y + rf.rect.h; y++) for (let x = rf.rect.x; x < rf.rect.x + rf.rect.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) { insideRoof[y * W + x] = 1; ceilK[y * W + x] = ck; if (rf.tall) tallAt[y * W + x] = 1; } }
     // высота стены: двухэтажные дома выше
     const wallH = (x, y, bk) => { let hh = WH[bk] || WALL; if (dungeon && hh < CAVE && bk !== 'shelf') hh = CAVE; if ((bk === 'wall' || bk === 'window' || bk === 'door' || bk === 'boarded') && x >= 0 && y >= 0 && x < W && y < H && tallAt[y * W + x]) hh = TALL; return hh; };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -552,7 +558,7 @@
       }
       // ---- потолки: в подземельях всегда, в доме — только когда ты внутри ----
       if (dungeon) P3.quad(M, [x, CAVE, y], [x + 1, CAVE, y], [x + 1, CAVE, y + 1], [x, CAVE, y + 1], [0, 0], [1, 1], 'ceiling_rock', [0, -1, 0], 0, K.DCEIL);
-      else if (insideRoof[i]) P3.quad(M, [x, hb + WALL, y], [x + 1, hb + WALL, y], [x + 1, hb + WALL, y + 1], [x, hb + WALL, y + 1], [0, 0], [1, 1], 'ceiling_wood', [0, -1, 0], 0.3, K.CEIL);
+      else if (insideRoof[i]) P3.quad(M, [x, hb + WALL, y], [x + 1, hb + WALL, y], [x + 1, hb + WALL, y + 1], [x, hb + WALL, y + 1], [0, 0], [1, 1], 'ceiling_wood', [0, -1, 0], 0.3, ceilK[i] || K.CEIL);
       // ---- вещи на клетке ----
       if (OK[tid] && tid !== T.DOWN && tid !== T.UP && tid !== T.MINE && tid !== T.PORTAL && !(UI.V3furn && UI.V3furn.has(tid))) {
         let ok = OK[tid], col = null;
@@ -580,29 +586,35 @@
     if (UI.V3props) UI.V3props.build(M, cd, { tileAt, corner, CL, hAt, clsAt, lights, dungeon, over });
     // ---- мебель и утварь — объёмные ----
     if (UI.V3furn) UI.V3furn.build(M, cd, { lights, dungeon, over, insideRoof, objs });
-    // ---- двускатные крыши ----
+    // ---- крыши: у людей двускатные, у других народов — свои (купола, конусы, шпили, террасы, шляпки) ----
     for (const rf of roofs) {
       const r = rf.rect;
       if (!X.roofIntact(m, r)) continue;
       const lvl = cd.h[U.clamp(r.y, 0, H - 1) * W + U.clamp(r.x, 0, W - 1)];
       const rs = roofSeed(rf), tex = VARY(ROOFTEX[rf.style] || 'roof_thatch', null, null, rs), wtex = VARY((MATWALL[rf.mat] || MATWALL.brick)[0], null, null, rs);
-      const o = 0.2, x0 = r.x - o, x1 = r.x + r.w + o, z0 = r.y - o, z1 = r.y + r.h + o, b = lvl + (rf.tall ? TALL : WALL), pk = rf.pitch || 0.42;
+      const b = lvl + (rf.tall ? TALL : WALL), rk = K.ROOF + roofNo(ox + r.x, oz + r.y) / 2048;
+      if (UI.ARCH) {
+        const RS = UI.ARCH.roof(M, rf, lvl, b, rk, { tex, wtex, chimney });
+        if (rf.deco) UI.ARCH.deco(M, rf, lvl, b, rk, RS, { m, lights, tex, wtex });
+        continue;
+      }
+      const o = 0.2, x0 = r.x - o, x1 = r.x + r.w + o, z0 = r.y - o, z1 = r.y + r.h + o, pk = rf.pitch || 0.42;
       if (r.w >= r.h) {
         const zm = r.y + r.h / 2, top = b + r.h * pk, sl = Math.hypot(r.h / 2 + o, top - b);
         const n1 = [0, (r.h / 2 + o) / sl, -(top - b) / sl], n2 = [0, n1[1], -n1[2]];
-        P3.quad(M, [x0, b, z0], [x1, b, z0], [x1, top, zm], [x0, top, zm], [0, sl], [x1 - x0, 0], tex, n1, 1, K.ROOF);
-        P3.quad(M, [x1, b, z1], [x0, b, z1], [x0, top, zm], [x1, top, zm], [0, sl], [x1 - x0, 0], tex, n2, 1, K.ROOF);
-        P3.tri(M, [r.x, b, r.y], [r.x, b, r.y + r.h], [r.x, top, zm], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [-1, 0, 0], 1, K.ROOF);
-        P3.tri(M, [r.x + r.w, b, r.y + r.h], [r.x + r.w, b, r.y], [r.x + r.w, top, zm], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [1, 0, 0], 1, K.ROOF);
-        if (rf.chim) chimney(M, rf.chim.x + 0.5, top - 0.1, zm - 0.6, K.ROOF);
+        P3.quad(M, [x0, b, z0], [x1, b, z0], [x1, top, zm], [x0, top, zm], [0, sl], [x1 - x0, 0], tex, n1, 1, rk);
+        P3.quad(M, [x1, b, z1], [x0, b, z1], [x0, top, zm], [x1, top, zm], [0, sl], [x1 - x0, 0], tex, n2, 1, rk);
+        P3.tri(M, [r.x, b, r.y], [r.x, b, r.y + r.h], [r.x, top, zm], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [-1, 0, 0], 1, rk);
+        P3.tri(M, [r.x + r.w, b, r.y + r.h], [r.x + r.w, b, r.y], [r.x + r.w, top, zm], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [1, 0, 0], 1, rk);
+        if (rf.chim) chimney(M, rf.chim.x + 0.5, top - 0.1, zm - 0.6, rk);
       } else {
         const xm = r.x + r.w / 2, top = b + r.w * pk, sl = Math.hypot(r.w / 2 + o, top - b);
         const n1 = [-(top - b) / sl, (r.w / 2 + o) / sl, 0], n2 = [-n1[0], n1[1], 0];
-        P3.quad(M, [x0, b, z1], [x0, b, z0], [xm, top, z0], [xm, top, z1], [0, sl], [z1 - z0, 0], tex, n1, 1, K.ROOF);
-        P3.quad(M, [x1, b, z0], [x1, b, z1], [xm, top, z1], [xm, top, z0], [0, sl], [z1 - z0, 0], tex, n2, 1, K.ROOF);
-        P3.tri(M, [r.x + r.w, b, r.y], [r.x, b, r.y], [xm, top, r.y], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, -1], 1, K.ROOF);
-        P3.tri(M, [r.x, b, r.y + r.h], [r.x + r.w, b, r.y + r.h], [xm, top, r.y + r.h], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, 1], 1, K.ROOF);
-        if (rf.chim) chimney(M, xm + 0.6, top - 0.1, rf.chim.y + 0.5, K.ROOF);
+        P3.quad(M, [x0, b, z1], [x0, b, z0], [xm, top, z0], [xm, top, z1], [0, sl], [z1 - z0, 0], tex, n1, 1, rk);
+        P3.quad(M, [x1, b, z0], [x1, b, z1], [xm, top, z1], [xm, top, z0], [0, sl], [z1 - z0, 0], tex, n2, 1, rk);
+        P3.tri(M, [r.x + r.w, b, r.y], [r.x, b, r.y], [xm, top, r.y], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, -1], 1, rk);
+        P3.tri(M, [r.x, b, r.y + r.h], [r.x + r.w, b, r.y + r.h], [xm, top, r.y + r.h], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, 1], 1, rk);
+        if (rf.chim) chimney(M, xm + 0.6, top - 0.1, rf.chim.y + 0.5, rk);
       }
     }
     // ---- юбка по краю куска: прячет стык с дальней землёй ----
@@ -1380,11 +1392,12 @@
     if (over && !m.dimName && !V3.noFarWood) for (const b of farForest(now, meshes, gx, gz)) bills.push(b);
     // дом, где ты: крыша прячется, потолок видно (крыши и потолки — особые вершины в сетке)
     const hide = inside ? [gox + inside.rect.x - RO[0] - 0.6, goz + inside.rect.y - RO[1] - 0.6, gox + inside.rect.x + inside.rect.w - RO[0] + 0.6, goz + inside.rect.y + inside.rect.h - RO[1] + 0.6] : null;
+    const hideK = inside ? roofNo(gox + inside.rect.x, goz + inside.rect.y) / 2048 : -1;
     // рука от первого лица — объёмная, стоит в самом кадре (js/ui/hand_gl.js)
     const HG = !THIRD && FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     UI.handGLOn = !!HG;
     const frame = {
-      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide,
+      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide, hideK,
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0,
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,

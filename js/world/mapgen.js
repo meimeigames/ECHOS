@@ -666,6 +666,9 @@
     const x0 = Math.floor((MW - aw) / 2), y0 = Math.floor((MH - ah) / 2);
     m.sett = s.id;
     m.settRect = { x: x0, y: y0, w: aw, h: ah };
+    // народ посёлка: по нему строят мастерские, трактир и прочее общее (дома — по жильцам)
+    const cu = E.Realms && E.Realms.cultOf ? E.Realms.cultOf(W, s.id) : null;
+    m.race = cu ? (cu.succ ? 'succubus' : cu.race || 'human') : 'human';
     m.reserve = new Uint8Array(MW * MH);
     m.stalls = m.stalls || {};
     const urban = T0 === 'capital' || T0 === 'town';
