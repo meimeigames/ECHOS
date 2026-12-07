@@ -1072,6 +1072,21 @@ void main(){
     if (L.u.uRot) gl.uniformMatrix3fv(L.u.uRot, false, I3);
     for (const m of meshes) { if (!m.h) continue; bindWorld(L, m.h, m.off); gl.drawArrays(gl.TRIANGLES, 0, m.h.n); }
     if (f.far && f.far.h) { bindWorld(L, f.far.h, f.far.off); gl.drawArrays(gl.TRIANGLES, 0, f.far.h.n); }
+    // своё тело от первого лица: стоит в мире, глубина обычная; части тела — с поворотом, сгибы — каждый кадр
+    if ((f.body && f.body.length) || (f.bodyDyn && f.bodyDyn.n)) {
+      gl.uniform4f(L.u.uHide, 1e9, 1e9, -1e9, -1e9);
+      if (L.u.uHideK) gl.uniform1f(L.u.uHideK, -1);
+      if (L.u.uSkyOff) gl.uniform1f(L.u.uSkyOff, f.bodySkyOff || 0);
+      for (const m of f.body || []) { if (!m.h) continue; gl.uniformMatrix3fv(L.u.uRot, false, m.rot || I3); bindWorld(L, m.h, m.off || [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, m.h.n); }
+      if (f.bodyDyn && f.bodyDyn.n) {
+        gl.uniformMatrix3fv(L.u.uRot, false, I3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, S.bodyBuf || (S.bodyBuf = gl.createBuffer()));
+        gl.bufferData(gl.ARRAY_BUFFER, f.bodyDyn.a, gl.DYNAMIC_DRAW);
+        bindWorld(L, { buf: S.bodyBuf }, [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, f.bodyDyn.n);
+      }
+      gl.uniformMatrix3fv(L.u.uRot, false, I3);
+      if (L.u.uSkyOff) gl.uniform1f(L.u.uSkyOff, 0);
+    }
     unbind(L);
     // ---------- деревья, вещи, люди, звери ----------
     L = S.bb; gl.useProgram(L.p); setLight(L);

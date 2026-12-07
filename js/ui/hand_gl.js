@@ -428,6 +428,8 @@
     if (!jobs.has(key)) { jobs.set(key, { g: mk(), ms: 0 }); while (jobs.size > 6) jobs.delete(jobs.keys().next().value); }
     return null;
   }
+  // освободить сетки на видеокарте: и прямо в записи, и в списках (части тела), и в { h }
+  const freeAll = (x) => { if (!x || typeof x !== 'object') return; if (x.buf) P3.free(x); else if (Array.isArray(x)) x.forEach(freeAll); else if (x.h && x.h.buf) P3.free(x.h); };
   function pump(budget) {
     const until = performance.now() + budget;
     for (const [key, j] of jobs) {
@@ -442,7 +444,7 @@
           if (!v) { jobs.delete(key); failed.add(key); break; }
           v.ms = Math.round(j.ms);
           jobs.delete(key); cache.set(key, v);
-          while (cache.size > 18) { const k0 = cache.keys().next().value, o = cache.get(k0); cache.delete(k0); for (const x of Object.values(o)) if (x && x.buf) P3.free(x); }
+          while (cache.size > 18) { const k0 = cache.keys().next().value, o = cache.get(k0); cache.delete(k0); for (const x of Object.values(o)) freeAll(x); }
           break;
         }
         if (performance.now() > until) return;
@@ -460,6 +462,8 @@
     return want('i|' + kind + '|' + (it.b || '') + '|' + (opt.el || '') + '|' + (opt.liq || ''), () => buildItem(kind, it, P));
   }
   UI.handGLBusy = () => jobs.size > 0;
+  // для своего тела (js/ui/body_gl.js): те же материалы, кэш и сборка по кусочку
+  UI.HGL = { H, matInfo, lookOf, want, pump, upload };
   let FLAME = null;
 
   // ============================================================

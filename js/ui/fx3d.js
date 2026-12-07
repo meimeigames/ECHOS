@@ -55,9 +55,10 @@
     { id: 'dist', n: 'Дальность', r: [0.3, 1.5, 0.1] },
     { id: 'bob', n: 'Покачивание', r: [0, 1.5, 0.1], d3: 1, fp: 1 },
     { id: 'hand', n: 'Рука на экране', v: [0, 1, 2], f: (v) => (v === 1 ? 'объёмная' : v === 2 ? 'рисунок' : 'нет'), d3: 1, fp: 1 },
+    { id: 'body', n: 'Своё тело (взгляд вниз)', v: [0, 1], f: (v) => (v ? 'видно' : 'нет'), d3: 1, fp: 1 },
     { id: 'reset', n: 'Сбросить всё', act: 1 },
   ];
-  const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, asz: 8, adist: 10, aang: 0.95, cam: 1, grass: 1 }, P3 ? P3.FX0 : {});
+  const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, body: 1, asz: 8, adist: 10, aang: 0.95, cam: 1, grass: 1 }, P3 ? P3.FX0 : {});
   const PRESETS = [
     ['Ночная долина', { ql: 0, dith: 0, temp: -0.35, sat: 0.85, con: 1.12, bri: 0.9, vig: 0.65, bloom: 0.45, bth: 0.65 }],
     ['Мрачная гравюра', {}],

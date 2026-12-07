@@ -409,6 +409,29 @@
     P.stillTurns = 0;
     Gm.endTurn(1);
   };
+  // пинок (X или колесо мыши): тот, кто перед тобой, отлетает на шаг; запертую дверь можно попробовать выбить
+  RT.KICK_MS = 600;
+  RT.kickT = 0;
+  RT.kick = function () {
+    const P = G.P;
+    if (!P || P.dead || P.ended || RT.busy() || RT.jy > 0) return;
+    RT.kickT = performance.now();
+    const e = G.aim;
+    P.stillTurns = 0;
+    if (e && !e.dead) {
+      if (needAsk(e)) { E.Combat.strikePeaceful(e, null, (x) => E.Combat.playerKick(x)); return; }
+      E.Combat.playerKick(e);
+      Gm.endTurn(1);
+      return;
+    }
+    // впереди дверь на замке?
+    const f = G.focus, m = G.map;
+    if (f && f.kind === 'use') {
+      const ft = m.feat[f.y * m.w + f.x];
+      if (ft && ft.k === 'locked' && E.Law && E.Law.bash) { E.Law.bash(f.x, f.y); Gm.endTurn(1); return; }
+    }
+    Gm.endTurn(1);
+  };
   // пойти к клетке (касание земли): путь по клеткам, плавно
   RT.walkTo = function (tx, ty) {
     const P = G.P;

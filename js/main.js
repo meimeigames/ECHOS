@@ -57,6 +57,8 @@
       // F — убрать вещь из руки на пояс (или за пазуху); с пустой рукой — достать обратно
       if (ev.code === 'KeyF' && UI.is3D && UI.is3D()) { ev.preventDefault(); if (!ev.repeat && E.Belt && E.Belt.stow) { E.Belt.stow(); UI.render(); } return; }
       if (ev.code === 'Space') { ev.preventDefault(); if (!ev.repeat) RT.jump(); return; }
+      // X — пинок (от первого лица; «осмотреться» остаётся на L)
+      if (ev.code === 'KeyX' && UI.is3D && UI.is3D() && RT.kick) { ev.preventDefault(); if (!ev.repeat) { RT.kick(); UI.render(); } return; }
       if (ev.repeat && ['KeyE', 'KeyG'].includes(ev.code)) { ev.preventDefault(); return; }
     }
     const c = cmdFromEvent(ev);
@@ -151,7 +153,7 @@
       const top0 = UI.top(), fromUI = top0 && top0.name !== 'game';
       // мышь уже «взята»: левая кнопка — удар правой рукой, правая — левой (действие — только E)
       if (document.pointerLockElement === cv) {
-        if (liveGame()) { if (ev.button === 2) E.RT.attack('off'); else if (ev.button === 0) E.RT.attack(); UI.render(); return; }
+        if (liveGame()) { if (ev.button === 2) E.RT.attack('off'); else if (ev.button === 0) E.RT.attack(); else if (ev.button === 1 && E.RT.kick) E.RT.kick(); UI.render(); return; }
         // окно поверх игры: щелчок там, где нарисованный курсор
         if (!UI.vcur) UI.vcur = [cv.clientWidth / 2, cv.clientHeight * 0.6];
         const [cx, cy] = term.cellAt(UI.vcur[0], UI.vcur[1]);

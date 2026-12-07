@@ -1396,9 +1396,12 @@
     // рука от первого лица — объёмная, стоит в самом кадре (js/ui/hand_gl.js)
     const HG = !THIRD && FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     UI.handGLOn = !!HG;
+    // своё тело: видно, когда смотришь вниз (js/ui/body_gl.js)
+    const BG = !THIRD && FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
       w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide, hideK,
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0,
+      body: BG ? BG.list : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,
       shadow: m.outdoor && !m.dimName ? { center: THIRD ? [eye.x + fx * 6, V3.camY, eye.z + fz * 6] : [cam.x + fx * 18, V3.camY, cam.z + fz * 18], size: THIRD ? 34 : 46, k: inside ? 1 : 1 } : null,

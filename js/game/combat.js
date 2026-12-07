@@ -9,10 +9,10 @@
     if (e.kind === 'npc') return E.Gm.knows(e.npc) ? E.U.acc(e.n, e.g) : e.g === 'f' ? 'незнакомку' : 'незнакомца';
     return e.acc || E.U.acc(e.n, e.g);
   };
-  // напасть на мирного: спросить один раз, дальше бить без вопросов
-  Cb.strikePeaceful = function (e, then) {
+  // напасть на мирного: спросить один раз, дальше бить без вопросов (hit — чем бить; по умолчанию — рукой)
+  Cb.strikePeaceful = function (e, then, hit) {
     const P = E.G.P, ok = P.okHit || (P.okHit = {});
-    const go = () => { e.wasPeaceful = 1; if (e.npc != null) ok[e.npc] = 1; E.Combat.playerAttack(e, { force: 1 }); if (then) then(); E.Gm.endTurn(1); };
+    const go = () => { e.wasPeaceful = 1; if (e.npc != null) ok[e.npc] = 1; if (hit) hit(e); else E.Combat.playerAttack(e, { force: 1 }); if (then) then(); E.Gm.endTurn(1); };
     if (e.wasPeaceful || (e.npc != null && ok[e.npc])) { go(); return; }
     E.UI.confirm('Напасть на ' + (E.Gm.knows(e.npc) ? E.U.acc(e.n, e.g) : e.g === 'f' ? 'эту женщину' : 'этого человека') + '?', go);
   };
@@ -131,6 +131,47 @@
     // кровопийство
     if (Gm.fxFlag('lifesteal')) Gm.healPlayer(Math.round(dmg * 0.25), true);
     if (Gm.hasFx('poisonblade') && !killed) Cb.entFx(e, 'poison', 5, 2);
+    return true;
+  };
+  // ---------- пинок: ногой сильнее кулака, но точности меньше; сапоги бьют больнее; отбрасывает на шаг ----------
+  Cb.kickDmg = function () {
+    const P = G.P, f = P.eq.feet;
+    const shoe = !f ? -1 : /boots/.test(f.b) ? 2 : 1;
+    return rnd(2, 4) + Math.floor((P.st.str || 5) / 2) + Math.floor(P.level / 4) + shoe;
+  };
+  // отбросить от себя на n шагов, пока не упрётся
+  Cb.knock = function (e, n) {
+    const P = G.P, m = G.map, dx = Math.sign(e.x - P.x), dy = Math.sign(e.y - P.y);
+    if (!dx && !dy) return 0;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const nx = e.x + dx, ny = e.y + dy;
+      if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || !TL[m.tiles[ny * m.w + nx]].walk || Gm.entAt(nx, ny) || (nx === P.x && ny === P.y)) break;
+      Ent.move(e, nx, ny); k++;
+    }
+    return k;
+  };
+  Cb.playerKick = function (e) {
+    const P = G.P;
+    if (e.kind === 'npc' && !e.hostile) Gm.crime(e, 'attack');
+    if (e.npc != null && E.Gm.storyHook('attackNpc', { npc: e.npc })) return true;
+    const sneak = (!e.aware && e.kind === 'mon') || (e.kind === 'npc' && !e.hostile);
+    const acc = 68 + P.st.dex * 2 + P.level - e.dg + (sneak ? 25 : 0);
+    if (Math.random() * 100 > U.clamp(acc, 10, 95)) { Gm.msg('Пинок уходит в пустоту.', '#909090'); e.aware = true; return true; }
+    let m = Gm.fxMul('atk') * (sneak ? 1.4 : 1);
+    const crit = Math.random() * 100 < (P.st.crit || 0);
+    if (crit) { m *= 2; Gm.cnt('crits'); }
+    const dmg = Math.max(1, Math.round(Cb.kickDmg() * m) - Math.floor(e.d * 0.7));
+    Gm.msg((crit ? 'Ты со всей силы бьёшь ногой' : 'Ты бьёшь ногой') + ' — ' + Cb.accOf(e) + ' (' + dmg + ').', crit ? '#ffe080' : '#e0e0e0');
+    if (P.eq.feet) Cb.wear(P.eq.feet, 0.5);
+    e.aware = true;
+    if (e.kind === 'mon' && e.ai === 'passive') e.hostileToP = true;
+    const killed = Cb.hurtEnt(e, dmg, 'player');
+    if (!killed && !e.dead) {
+      // крупного не сдвинешь; остальных — на шаг, иногда сбивает с ног
+      const big = e.boss || (e.tags && e.tags.some((t) => ['giant', 'huge', 'dragon', 'golem'].includes(t)));
+      if (!big && Cb.knock(e, 1) && Math.random() < 0.25 + (P.st.str || 5) * 0.02) { Cb.entFx(e, 'stun', 1); Gm.msg(U.cap(Cb.nameOf(e)) + ' едва держится на ногах.', '#c0c0a0'); }
+    }
     return true;
   };
   function Items_name(it) { return U.cap(E.Items.name(it)); }

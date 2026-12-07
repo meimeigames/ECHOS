@@ -129,8 +129,22 @@
     opts.push({ t: 'Постучать', f: () => knock(sp, x, y) });
     if (pick || knife) opts.push({ t: pick ? 'Взломать отмычкой' : 'Взломать ножом (трудно)', f: () => picklock(sp, x, y, !!pick) });
     else opts.push({ t: 'Взломать (нужна отмычка или нож)', f: () => Gm.msg('Нечем. Отмычку продают воры и скупщики, сойдёт и нож.', '#c0a080') });
+    opts.push({ t: 'Выбить ногой (громко)', f: () => { if (E.RT) E.RT.kickT = performance.now(); LAW.bash(x, y); } });
     opts.push({ t: 'Уйти', f: () => {} });
     UI.menu('Дверь заперта на ночь.', opts);
+  };
+  // выбить дверь ногой: шумно — кто рядом, проснётся и увидит; удача — от силы
+  LAW.bash = function (x, y) {
+    const m = G.map, P = G.P, i = y * m.w + x, f = m.feat[i];
+    if (!f || f.k !== 'locked') return false;
+    const home = !!f.homeLock, ch = (home ? 0.1 : 0.05) + (P.st.str || 5) * (home ? 0.035 : 0.02);
+    if (Math.random() < ch) {
+      delete m.feat[i];
+      const sp = home ? homes(m).find((q) => q.door && q.door.x === x && q.door.y === y) : null;
+      if (sp) sp.picked = Math.floor(G.S.time / 1440);
+      noise('Дверь с треском распахивается.');
+    } else noise(home ? 'Дверь гудит от удара, но держит.' : 'Удар отдаётся в ноге. Не поддаётся.');
+    return true;
   };
   function knock(sp, x, y) {
     const m = G.map, ids = sp ? residentIds(m, sp) : [];
