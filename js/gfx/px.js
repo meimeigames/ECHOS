@@ -106,12 +106,15 @@
   // o: параметры модели (как у HF.models); opt: { yaw — откуда смотрит камера (0 — с юга, спереди), pitch, ppu — точек на клетку,
   // levels — ступеней палитры, outline, scale — умножить размер }
   const cache = new Map();
+  const TOON = /^(npc_|goddess)/;
   PX.clear = () => cache.clear();
   const mo = { r: 0, g: 0, b: 0, t: 0, cs: 0, sp: 0, em: 0, fl: 0, lk: 0 };
   PX.sprite = function (key, o, opt) {
     opt = opt || {};
     const yaw = opt.yaw || 0, pitch = opt.pitch != null ? opt.pitch : 0.2, ppu = opt.ppu || 48, scale = opt.scale || 1;
-    const ck = key + '|' + (o.c || '') + '|' + (o.f || 0) + '|' + (o.moving ? 1 : 0) + '|' + (o.mode || 0) + '|' + (o.hit ? 1 : 0) + '|' + yaw.toFixed(3) + '|' + pitch.toFixed(2) + '|' + ppu + '|' + scale + '|' + (opt.levels || 0) + '|' + (o.seed || 0) + '|' + (o.night ? 1 : 0) + '|' + (o.season != null ? o.season : 1);
+    // жители и Богиня — «мультяшный» свет: ступени яркости без сдвига оттенка, мягкая кожа, холодные тени и тёплые блики
+    const toon = opt.toon != null ? opt.toon : TOON.test(key);
+    const ck = key + '|' + (o.c || '') + '|' + (o.f || 0) + '|' + (o.moving ? 1 : 0) + '|' + (o.mode || 0) + '|' + (o.hit ? 1 : 0) + '|' + yaw.toFixed(3) + '|' + pitch.toFixed(2) + '|' + ppu + '|' + scale + '|' + (opt.levels || 0) + '|' + (o.seed || 0) + '|' + (o.night ? 1 : 0) + '|' + (o.season != null ? o.season : 1) + (toon ? '|t' : '');
     let s = cache.get(ck);
     if (s) return s;
     let prims = PX.prims(key, o, ppu / scale);
@@ -176,7 +179,13 @@
         const spec = mo.sp > 0 ? Math.pow(Math.max(0, nd), 12) * mo.sp * 0.5 : 0;
         lum = Math.max(0.12, lum);
         const em = mo.em || 0;
-        col[k * 3] = mo.r * (em > 0.5 ? 1.15 : lum) + spec; col[k * 3 + 1] = mo.g * (em > 0.5 ? 1.15 : lum) + spec; col[k * 3 + 2] = mo.b * (em > 0.5 ? 1.15 : lum) + spec;
+        if (toon && em <= 0.5) {
+          const kd = m.k;
+          let L = kd === 'skin' ? 0.46 + lum * 0.5 : kd === 'hair' ? 0.1 + lum * 0.9 : lum;
+          L = L < 0.62 ? 0.6 : L < 0.82 ? 0.78 : L < 1.0 ? 0.92 : 1.03;
+          const cool = L < 0.7 ? 1 : L < 0.9 ? 0.5 : 0, warm = L > 1.05 ? 1 : 0;
+          col[k * 3] = mo.r * L * (1 - 0.06 * cool + 0.04 * warm) + spec; col[k * 3 + 1] = mo.g * L * (1 - 0.02 * cool + 0.015 * warm) + spec; col[k * 3 + 2] = mo.b * L * (1 + 0.1 * cool - 0.05 * warm) + spec + 0.02 * cool;
+        } else { col[k * 3] = mo.r * (em > 0.5 ? 1.15 : lum) + spec; col[k * 3 + 1] = mo.g * (em > 0.5 ? 1.15 : lum) + spec; col[k * 3 + 2] = mo.b * (em > 0.5 ? 1.15 : lum) + spec; }
         al[k] = m.a != null ? m.a : 1;
         dep[k] = bt;
         if (em > 0.5) emi[k] = 1;
@@ -193,10 +202,10 @@
         const kn = jj * W + ii;
         if (al[kn] && dep[k] - dep[kn] > 0.06) occ++;
       }
-      if (occ) { const f = occ >= 2 ? 0.55 : 0.72; col[k * 3] *= f; col[k * 3 + 1] *= f; col[k * 3 + 2] *= f; }
+      if (occ) { const f = toon ? (occ >= 2 ? 0.62 : 0.78) : occ >= 2 ? 0.55 : 0.72; col[k * 3] *= f; col[k * 3 + 1] *= f; col[k * 3 + 2] *= toon ? f * 1.06 : f; }
     }
     // палитра: ступени яркости по каналам — «пиксельный» вид
-    const lv = opt.levels || 7;
+    const lv = toon ? 32 : opt.levels || 7;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');

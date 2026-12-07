@@ -1198,14 +1198,16 @@
         yaw = Math.round(yaw / (Math.PI / 4)) * (Math.PI / 4);
         yaw = ((yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       }
-      const pk = key + '|' + yaw.toFixed(2) + '|' + (o.c || '') + '|' + (o.f || 0) + '|' + (o.moving ? 1 : 0) + '|' + (o.mode || 0) + '|' + (o.hit ? 1 : 0) + '|' + (o.seed || 0);
+      // жители вблизи — чётче (больше точек на клетку), вдали — как всё
+      const ppu = dist < 4.5 && key.charCodeAt(0) === 110 && key.startsWith('npc_') ? 66 : 44;
+      const pk = key + '|' + yaw.toFixed(2) + '|' + (o.c || '') + '|' + (o.f || 0) + '|' + (o.moving ? 1 : 0) + '|' + (o.mode || 0) + '|' + (o.hit ? 1 : 0) + '|' + (o.seed || 0) + (ppu !== 44 ? '|' + ppu : '');
       let r = V3.sprCache && V3.sprCache.get(pk);
       const LE = V3.lastEnt = V3.lastEnt || new Map();
       if (!r || r.gen !== P3.sprGen) {
         // не успели нарисовать новый кадр — пока что прежний кадр того же существа (чтобы не мигало)
         if (performance.now() > budget && !o.must) { V3.pending = true; const lr = o.eid != null && LE.get(o.eid); if (!lr || lr.gen !== P3.sprGen) return; r = lr; }
         else {
-          const sp = PX.sprite(key, o, { yaw, pitch: 0.12, ppu: 44 });
+          const sp = PX.sprite(key, o, { yaw, pitch: 0.12, ppu });
           if (!sp) return;
           r = P3.sprite(sp);
           (V3.sprCache = V3.sprCache || new Map()).set(pk, r);
@@ -1240,7 +1242,8 @@
       const prev = V3.head.get('p' + e.id);
       if (prev && (prev[0] !== e.x || prev[1] !== e.y)) { hd = Math.atan2(e.y - prev[1], e.x - prev[0]); V3.head.set(e.id, hd); }
       V3.head.set('p' + e.id, [e.x, e.y]);
-      if (hd == null || (e.hostile || e.hostileToP) && !moving) hd = Math.atan2(P.y - e.y, P.x - e.x);
+      // стоящий рядом житель смотрит на героя
+      if (hd == null || (e.hostile || e.hostileToP) && !moving || (e.kind === 'npc' && !moving && !e.asleep && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) <= 3)) hd = Math.atan2(P.y - e.y, P.x - e.x);
       const base = X.entArt(e), ev = UI.entVar ? UI.entVar(e) : null;
       const key = ev ? base + '~' + ev : base;
       const always = X.ALWAYS.has(base) || base.startsWith('b_');

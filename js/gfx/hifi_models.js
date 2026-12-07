@@ -9,7 +9,7 @@
   const MD = HF.models;
 
   // ---------- материалы ----------
-  const mat = (hex, cs, x) => Object.assign({ c: typeof hex === 'string' ? C(hex) : hex, cs: CS[cs] }, x || {});
+  const mat = (hex, cs, x) => Object.assign({ c: typeof hex === 'string' ? C(hex) : hex, cs: CS[cs], k: cs }, x || {});
   const shadeC = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   // фактура: шум по поверхности меняет цвет, наклон и плотность символа
@@ -394,6 +394,7 @@
   const SKIN = C('#d8a880');
   const LEATHER = mat('#4a3020', 'cloth', { tex: texNoise(0.1, 0.3, 16, 93) });
   const EYE = mat('#1a1210', 'dark');
+  const IRIS = ['#6a4020', '#3a70b8', '#4a8a4a', '#9a7040', '#707888', '#2a50a0', '#8050a0', '#4a3020'];
   // Фигура человека (рост около 1.35 клетки при s = 1). o: { cloth, pants, sleeve, skin, head, hair, boots, belt, eyes,
   // frame, moving, armsFwd, robe, hunch, bulky, long, beard }. Смотрит на зрителя (на юг).
   const HZ = 1.235;
@@ -436,6 +437,14 @@
     if (!o.robe) out.push(el(0, 0, S(0.715), S(0.146) * bk, S(0.096) * bk, S(0.055), cloth));
     out.push(el(0, hunch * 0.2, S(0.755), S(0.14) * bk, S(0.093) * bk, S(0.022), o.belt || LEATHER));
     out.push(box(-S(0.017), S(0.088) * bk + hunch * 0.2, S(0.74), S(0.017), S(0.098) * bk + hunch * 0.2, S(0.772), GOLD));
+    if (o.trim) {
+      const tm = o.trim;
+      if (!o.neckline && !o.bareShoulders) out.push(el(0, hy, S(1.087), S(0.084) * bk * shK, S(0.056) * bk, S(0.014), tm));
+      if (!o.robe && !o.midriff) out.push(el(0, 0, S(0.69), S(0.149) * bk, S(0.099) * bk, S(0.012), tm));
+      if (o.robe) out.push(el(0, 0, S(0.05), S(0.128) * bk, S(0.105) * bk, S(0.022), tm));
+      if (o.skirt) out.push(el(0, 0, S(o.skirtLen === 'short' ? 0.51 : 0.32), S(0.135) * bk * ((o.fig && o.fig.hips) || 1), S(0.1) * bk, S(0.014), tm));
+      if (!o.bodice && !o.midriff && o.buttons) for (let q = 0; q < 3; q++) out.push(sph(0, hy + S(0.1) * bk, S(0.95 - q * 0.065), pmin(P, S(0.008)), o.buttons));
+    }
     const shoulderM = o.bareShoulders ? skin : sleeve;
     for (const sd of [-1, 1]) out.push(sph(sd * S(0.157) * bk * shK, hy, S(1.05), S(0.068) * bk, shoulderM));
     // руки: плечо — локоть — запястье, кисть
@@ -452,13 +461,15 @@
       limb(out, P, sh[0], sh[1], sh[2], elb[0], elb[1], elb[2], S(0.05) * bk, S(0.042) * bk, upper);
       limb(out, P, elb[0], elb[1], elb[2], wr[0], wr[1], wr[2], S(0.042) * bk, S(0.033) * bk, lower);
       out.push(el(wr[0], wr[1] + (fw ? S(0.04) : S(0.006)), wr[2] - (fw ? 0 : S(0.05)), S(0.031) * bk, fw ? S(0.05) : S(0.033), fw ? S(0.03) : S(0.052), skin));
+      if (o.trim && !o.bareArms && !o.rolled && !fw) out.push(el(wr[0], wr[1], wr[2] + S(0.03), S(0.037) * bk, S(0.037) * bk, S(0.011), o.trim));
     }
     // шея и голова: череп, челюсть, нос, уши, глаза; волосы, борода
     const head = o.head || skin, hz = S(HZ), yh = hunch + S(0.01);
     limb(out, P, 0, hunch * 0.8, S(1.09), 0, yh, S(1.165), S(0.046), S(0.044), skin);
     out.push(el(0, yh - S(0.005), hz + S(0.015), S(0.097), S(0.104), S(0.112), head));
     out.push(el(0, yh + S(0.03), hz - S(0.052), S(0.074), S(0.075), S(0.06), head));
-    out.push(el(0, yh + S(0.105), hz - S(0.01), S(0.018), S(0.024), S(0.028), head));
+    if (o.cute) out.push(el(0, yh + S(0.1), hz - S(0.02), S(0.011), S(0.014), S(0.014), head));
+    else out.push(el(0, yh + S(0.105), hz - S(0.01), S(0.018), S(0.024), S(0.028), head));
     // уши: круглые или острые, как у эльфов
     if (o.ears === 'gob') for (const sd of [-1, 1]) { out.push(el(sd * S(0.12), yh - S(0.01), hz + S(0.02), S(0.05), S(0.012), S(0.03), head), el(sd * S(0.17), yh - S(0.015), hz + S(0.04), S(0.04), S(0.01), S(0.02), head), sph(sd * S(0.205), yh - S(0.02), hz + S(0.05), pmin(P, S(0.01)), head)); }
     else if (o.ears === 'cat') for (const sd of [-1, 1]) { out.push(cone(sd * S(0.06), yh - S(0.01), hz + S(0.09), pmin(P, S(0.034)), S(0.085), o.hair || head), cone(sd * S(0.06), yh + S(0.004), hz + S(0.1), pmin(P, S(0.018)), S(0.055), mat('#e8a8a8', 'skin'))); }
@@ -474,6 +485,15 @@
       out.push(el(0, yh - S(0.022), hz + S(0.055), S(0.104), S(0.11), S(0.085), o.hair));
       out.push(el(0, yh - S(0.06), hz - S(0.008), S(0.1), S(0.068), S(0.096), o.hair));
       if (o.long) out.push(el(0, yh - S(0.07), hz - S(0.14), S(0.096), S(0.05), S(0.16), o.hair));
+      // «ангельское кольцо» — блик по волосам
+      if (o.shine) out.push(el(0, yh - S(0.024), hz + S(0.112), S(0.08), S(0.085), S(0.006), o.shine));
+      // чёлка: ровная, набок, на пробор
+      const fr = o.fringe;
+      if (fr === 1) for (let q = -2; q <= 2; q++) out.push(el(S(q * 0.03), yh + S(0.068 - Math.abs(q) * 0.012), hz + S(0.078 - Math.abs(q) * 0.008), S(0.024), S(0.024), S(0.03), o.hair));
+      else if (fr === 2) for (let q = 0; q < 5; q++) out.push(el(S(-0.06 + q * 0.03), yh + S(0.066 - Math.abs(q - 1) * 0.01), hz + S(0.085 - q * 0.009), S(0.026), S(0.024), S(0.026), o.hair));
+      else if (fr === 3) for (const sd of [-1, 1]) for (let q = 0; q < 2; q++) out.push(el(sd * S(0.022 + q * 0.03), yh + S(0.066 - q * 0.012), hz + S(0.08 - q * 0.012), S(0.024), S(0.022), S(0.028), o.hair));
+      // пряди у лица (у длинных волос)
+      if (o.locks) for (const sd of [-1, 1]) out.push(el(sd * S(0.086), yh + S(0.03), hz - S(0.03), S(0.022), S(0.03), S(0.085), o.hair), el(sd * S(0.084), yh + S(0.04), hz - S(0.11), S(0.016), S(0.022), S(0.03), o.hair));
       if (o.bun) out.push(sph(0, yh - S(0.085), hz + S(0.1), S(0.05), o.hair));
       if (o.braid) for (let q = 0; q < 4; q++) out.push(sph(0, yh - S(0.1) - S(q * 0.008), hz - S(0.06) - S(q * 0.06), S(0.03 - q * 0.003), o.hair));
       if (o.beard) { out.push(el(0, yh + S(0.06), hz - S(0.085), S(0.064), S(0.055), S(0.064), o.hair)); if (o.longBeard) out.push(el(0, yh + S(0.075), hz - S(0.17), S(0.05), S(0.04), S(0.08), o.hair)); }
@@ -506,37 +526,53 @@
   // u — удивление, c — хитрость, l — нежность, z — сон
   const LIP = mat('#7a2a2a', 'dark'), BROW = mat('#2a1a10', 'dark');
   const BROWS = { n: [0.046, 0.046], h: [0.05, 0.044], a: [0.032, 0.056], s: [0.058, 0.04], f: [0.06, 0.044], u: [0.064, 0.062], c: [0.04, 0.056], l: [0.052, 0.046], z: [0.044, 0.044] };
+  const WHITE = mat('#f6f2ec', 'cloth', { em: 0.55 }), SHINE = mat('#ffffff', 'glow', { em: 0.9 }), PUPIL = mat('#140c10', 'dark');
   function face(out, P, o, S, yh, hz, head) {
     const md = o.mood || 'n', eye = o.eyes || EYE, fy = yh + S(0.097);
-    // глаза
+    const cute = o.cute, iris = o.iris || eye, fem = !!o.lash;
+    // глаза: белок, радужка, зрачок и блик (у «милых» — крупные, как у кукол), над ними — тёмная линия века
     for (const sd of [-1, 1]) {
-      const ex = sd * S(0.036), ez = hz + S(0.018);
-      if (md === 'z') out.push(el(ex, fy - S(0.003), ez - S(0.003), S(0.016), S(0.006), pmin(P, S(0.003)), BROW));
-      else if (md === 'h' || md === 'l') out.push(el(ex, fy - S(0.004), ez, S(0.015), S(0.01), S(0.008), eye));
-      else if (md === 'a') out.push(el(ex, fy - S(0.004), ez - S(0.002), S(0.015), S(0.01), S(0.009), eye));
-      else if (md === 'u' || md === 'f') { out.push(sph(ex, fy - S(0.006), ez, S(0.018), mat('#f0ece0', 'cloth'))); out.push(sph(ex, fy - S(0.002), ez, S(0.01), eye)); }
+      const ex = sd * S(0.037), ez = hz + S(cute ? 0.01 : 0.016);
+      if (md === 'z') { out.push(el(ex, fy - S(0.003), ez - S(0.003), S(0.017), S(0.006), pmin(P, S(0.0035)), BROW)); if (fem) out.push(el(ex + sd * S(0.012), fy - S(0.004), ez - S(0.007), S(0.006), S(0.004), pmin(P, S(0.003)), BROW)); continue; }
+      if (cute && md !== 'a' && md !== 'h' && md !== 'l') {
+        const k = md === 'u' || md === 'f' ? 1.12 : 1, sq = md === 'c' && sd > 0 ? 0.55 : 1;
+        out.push(el(ex, fy - S(0.008), ez, S(0.02 * k), S(0.008), S(0.019 * k * sq), WHITE));
+        out.push(el(ex - sd * S(0.002), fy - S(0.004), ez - S(0.002), S(0.0135 * k), S(0.008), S(0.0175 * k * sq), iris));
+        out.push(el(ex - sd * S(0.002), fy - S(0.001), ez - S(0.002), S(0.006), S(0.006), S(0.009 * sq), PUPIL));
+        out.push(sph(ex - S(0.006), fy + S(0.003), ez + S(0.007 * sq), pmin(P, S(0.0055)), SHINE));
+        out.push(sph(ex + S(0.006), fy + S(0.002), ez - S(0.01 * sq), pmin(P, S(0.003)), SHINE));
+        // веко и ресницы
+        out.push(el(ex, fy - S(0.002), ez + S(0.018 * k * sq), S(0.022), S(0.006), pmin(P, S(fem ? 0.0045 : 0.003)), BROW));
+        if (fem) out.push(el(ex + sd * S(0.02), fy - S(0.004), ez + S(0.02 * sq), S(0.007), S(0.005), pmin(P, S(0.004)), BROW));
+      } else if (md === 'h' || md === 'l') {
+        // улыбка глазами: дужки
+        out.push(el(ex, fy - S(0.004), ez, S(0.017), S(0.008), S(0.009), cute ? iris : eye));
+        out.push(el(ex, fy - S(0.003), ez - S(0.005), S(0.019), S(0.008), S(0.007), head));
+        if (fem) out.push(el(ex + sd * S(0.018), fy - S(0.004), ez + S(0.004), S(0.006), S(0.005), pmin(P, S(0.004)), BROW));
+      } else if (md === 'a') { out.push(el(ex, fy - S(0.004), ez - S(0.002), S(0.016), S(0.01), S(0.009), cute ? iris : eye)); out.push(sph(ex - S(0.004), fy + S(0.003), ez, pmin(P, S(0.004)), SHINE)); }
+      else if (md === 'u' || md === 'f') { out.push(sph(ex, fy - S(0.006), ez, S(0.018), WHITE)); out.push(sph(ex, fy - S(0.002), ez, S(0.01), eye)); }
       else if (md === 'c') out.push(el(ex, fy - S(0.004), ez + (sd < 0 ? S(0.002) : -S(0.002)), S(0.015), S(0.01), sd < 0 ? S(0.012) : S(0.008), eye));
-      else { out.push(sph(ex, fy - S(0.004), ez, S(o.bigEyes ? 0.017 : 0.014), eye)); if (o.bigEyes) out.push(sph(ex - S(0.005), fy + S(0.006), ez + S(0.006), pmin(P, S(0.005)), mat('#ffffff', 'glow', { em: 0.8 }))); }
-      if (o.lash && md !== 'z') out.push(el(ex + sd * S(0.006), fy - S(0.002), ez + S(0.014), S(0.016), S(0.006), pmin(P, S(0.003)), BROW));
+      else { out.push(sph(ex, fy - S(0.004), ez, S(0.015), eye)); out.push(sph(ex - S(0.005), fy + S(0.006), ez + S(0.006), pmin(P, S(0.0045)), SHINE)); }
+      if (o.lash && !cute && md !== 'h' && md !== 'l') out.push(el(ex + sd * S(0.006), fy - S(0.002), ez + S(0.014), S(0.017), S(0.006), pmin(P, S(0.003)), BROW));
     }
-    // брови: от переносицы к виску
-    const b = BROWS[md] || BROWS.n, bm = o.brow || BROW;
+    // брови: от переносицы к виску (у женщин — тоньше)
+    const b = BROWS[md] || BROWS.n, bm = o.brow || BROW, br = fem ? 0.0065 : 0.008, bz = cute ? 0.006 : 0;
     for (const sd of [-1, 1]) {
       let bi = b[0], bo = b[1];
       if (md === 'c' && sd > 0) { bi = 0.06; bo = 0.064; }
-      for (let q = 0; q < 3; q++) { const t = q / 2; out.push(sph(sd * S(0.02 + t * 0.034), fy - S(0.004 + t * 0.006), hz + S(bi + (bo - bi) * t), pmin(P, S(0.008)), bm)); }
+      for (let q = 0; q < 3; q++) { const t = q / 2; out.push(sph(sd * S(0.02 + t * 0.034), fy - S(0.004 + t * 0.006), hz + S(bi + bz + (bo - bi) * t), pmin(P, S(br)), bm)); }
     }
-    // рот
-    const mz = hz - S(0.05), lip = o.lip || LIP;
-    if (md === 'u' || md === 'f') out.push(el(0, fy + S(0.002), mz - S(0.002), S(md === 'u' ? 0.012 : 0.016), S(0.008), S(md === 'u' ? 0.014 : 0.007), mat('#2a0e0e', 'dark')));
-    else if (md === 'h' || md === 'l') { out.push(el(0, fy + S(0.002), mz - S(0.003), S(0.026), S(0.008), S(0.007), mat('#3a1010', 'dark'))); for (const sd of [-1, 1]) out.push(sph(sd * S(0.026), fy - S(0.002), mz + S(0.006), pmin(P, S(0.007)), lip)); }
-    else if (md === 's') { out.push(el(0, fy + S(0.002), mz, S(0.02), S(0.008), S(0.005), lip)); for (const sd of [-1, 1]) out.push(sph(sd * S(0.022), fy - S(0.002), mz - S(0.009), pmin(P, S(0.007)), lip)); }
-    else if (md === 'a') { out.push(el(0, fy + S(0.002), mz, S(0.024), S(0.008), S(0.004), mat('#2a0e0e', 'dark'))); out.push(el(0, fy + S(0.004), mz + S(0.002), S(0.016), S(0.004), pmin(P, S(0.003)), mat('#e8e0d0', 'bone'))); }
-    else if (md === 'c') { out.push(el(S(0.006), fy + S(0.002), mz, S(0.02), S(0.008), S(0.005), lip)); out.push(sph(S(0.026), fy - S(0.002), mz + S(0.008), pmin(P, S(0.007)), lip)); }
-    else if (md === 'z') out.push(el(0, fy + S(0.002), mz, S(0.012), S(0.008), S(0.005), lip));
-    else out.push(el(0, fy + S(0.002), mz, S(0.02), S(0.008), S(0.005), lip));
-    // румянец
-    if (md === 'l' || o.blush) for (const sd of [-1, 1]) out.push(el(sd * S(0.058), fy - S(0.012), hz - S(0.016), S(0.016), S(0.008), S(0.011), mat('#e07a8a', 'skin')));
+    // рот (у милых — поменьше)
+    const mz = hz - S(cute ? 0.046 : 0.05), lip = o.lip || LIP, mw = cute ? 0.78 : 1;
+    if (md === 'u' || md === 'f') out.push(el(0, fy + S(0.002), mz - S(0.002), S((md === 'u' ? 0.012 : 0.016) * mw), S(0.008), S(md === 'u' ? 0.014 : 0.007), mat('#2a0e0e', 'dark')));
+    else if (md === 'h' || md === 'l') { out.push(el(0, fy + S(0.002), mz - S(0.003), S(0.026 * mw), S(0.008), S(0.007), mat('#3a1010', 'dark'))); if (cute) out.push(el(0, fy + S(0.004), mz - S(0.006), S(0.012), S(0.005), S(0.004), mat('#e07080', 'skin'))); for (const sd of [-1, 1]) out.push(sph(sd * S(0.026 * mw), fy - S(0.002), mz + S(0.006), pmin(P, S(0.007)), lip)); }
+    else if (md === 's') { out.push(el(0, fy + S(0.002), mz, S(0.02 * mw), S(0.008), S(0.005), lip)); for (const sd of [-1, 1]) out.push(sph(sd * S(0.022 * mw), fy - S(0.002), mz - S(0.009), pmin(P, S(0.007)), lip)); }
+    else if (md === 'a') { out.push(el(0, fy + S(0.002), mz, S(0.024 * mw), S(0.008), S(0.004), mat('#2a0e0e', 'dark'))); out.push(el(0, fy + S(0.004), mz + S(0.002), S(0.016 * mw), S(0.004), pmin(P, S(0.003)), mat('#e8e0d0', 'bone'))); }
+    else if (md === 'c') { out.push(el(S(0.006), fy + S(0.002), mz, S(0.02 * mw), S(0.008), S(0.005), lip)); out.push(sph(S(0.026 * mw), fy - S(0.002), mz + S(0.008), pmin(P, S(0.007)), lip)); }
+    else if (md === 'z') out.push(el(0, fy + S(0.002), mz, S(0.012 * mw), S(0.008), S(0.005), lip));
+    else out.push(el(0, fy + S(0.002), mz, S(0.02 * mw), S(0.008), S(0.005), lip));
+    // румянец: у влюблённых — всегда, у милых — лёгкий
+    if (md === 'l' || o.blush || o.cheeks) { const bc = o.cheeks && md !== 'l' && !o.blush ? o.cheeks : mat('#e07a8a', 'skin'); for (const sd of [-1, 1]) out.push(el(sd * S(0.06), fy - S(0.014), hz - S(0.02), S(0.018), S(0.008), S(0.01), bc)); }
   }
   HF.human = human;
   function faceOf(m) { return m; }
@@ -672,6 +708,20 @@
       };
       // фигура, наряд и поза: у каждого жителя своё (по его «почерку» k); откровенное — только у взрослых
       dress(look, { V, j, fem, soft, age, covered, cc, skinC, style, idle: !o.moving && o.f >= 4 ? o.f % 2 : -1, key });
+      // милые лица: крупные глаза с бликом, румянец, чёлка, блик на волосах, отделка одежды
+      if (V) {
+        const kk2 = (style * 3 + V.r.charCodeAt(0)) % 10;
+        look.cute = age !== 'o' && (soft || age === 'c' || age === 't' || age === 'p' || kk2 % 3 !== 0);
+        look.iris = mat(rv && rv.eyes ? rv.eyes : IRIS[(style + kk2) % IRIS.length], 'eye', { em: 0.6 });
+        if (soft && age !== 'o') look.cheeks = mat(mixC(C(skinC), C('#f08090'), 0.32), 'skin');
+        if (look.hair) { look.shine = mat(mixC(C(hairC), [1, 1, 1], 0.36), 'hair'); look.fringe = fem ? [1, 2, 3, 1, 2, 0][kk2 % 6] : [0, 3, 2, 0, 2, 1][kk2 % 6]; look.locks = !!look.long && fem && kk2 % 3 !== 2; }
+        if (!ARMORED(j, key)) {
+          const cb = C(cc), lt = cb[0] * 0.3 + cb[1] * 0.55 + cb[2] * 0.15;
+          const TR = lt > 0.5 ? ['#3a2a3a', '#8a2a2a', '#2a4a6a', '#5a3a1a'] : ['#f0e6d0', '#d8b048', '#c84a4a', '#e8d8b8'];
+          look.trim = mat(mixC(cb, C(TR[kk2 % TR.length]), 0.62), 'cloth');
+          look.buttons = kk2 % 2 ? mat('#d8b048', 'metal', { sp: 0.8 }) : mat('#e8dcc8', 'bone');
+        }
+      }
       if (rv && rv.eyes) look.eyes = mat(rv.eyes, 'eye', { em: 0.6 });
       if (rv && rv.bald) { look.hair = null; look.snout = mat(hairC, 'skin'); look.head = mat(skinC, 'scale', { tex: scaleTex }); }
       if (rv && rv.whisk) look.whisk = 1;
