@@ -28,10 +28,12 @@ precision mediump float;
   // kind: 0 земля и стены, 1 вода, 2…9 мягкий край соседней земли, 20 дальняя земля
   const VS_WORLD = `
 attribute vec3 aPos; attribute vec2 aLoc; attribute vec2 aTile; attribute vec3 aN; attribute float aSky; attribute float aKind; attribute vec3 aTint;
-uniform mat4 uVP; uniform vec3 uOff; uniform vec4 uNear; uniform mat4 uSM; uniform vec4 uHide; uniform float uThird; uniform float uWT;
+uniform mat4 uVP; uniform vec3 uOff; uniform vec4 uNear; uniform mat4 uSM; uniform vec4 uHide; uniform float uThird; uniform float uWT; uniform mat3 uRot; uniform float uSkyOff;
 varying vec2 vLoc; varying vec2 vTile; varying vec3 vN; varying vec3 vW; varying float vSky; varying float vKind; varying vec3 vTint; varying vec4 vLS;
 void main(){
-  vec3 p = aPos + uOff;
+  // uRot — поворот и размер сетки (у мира — единичный; у руки от первого лица — свой каждый кадр)
+  vec3 p = uRot*aPos + uOff;
+  vec3 nn = uRot*aN;
   // дальняя земля уходит вниз там, где лежат подробные куски
   // а горы дальней земли вырастают постепенно, с расстоянием от подробных кусков: у дальней земли в aSky —
   // высота гор над долиной (иначе рядом с тобой в небе повисли бы склоны, которых на подробной карте нет)
@@ -45,8 +47,8 @@ void main(){
   if ((aKind > 9.5 && aKind < 10.5 && inH) || (aKind > 10.5 && aKind < 11.5 && (!inH || uThird > 0.5)) || (aKind > 11.5 && aKind < 12.5 && uThird > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // травинки качает ветер (верх сильнее низа)
   if (aKind > 13.5 && aKind < 14.5) { float k = aLoc.y*aLoc.y; p.x += sin(uWT*1.7 + p.x*0.9 + p.z*0.6)*0.07*k; p.z += cos(uWT*1.3 + p.x*0.5 - p.z*0.8)*0.05*k; }
-  vLoc=aLoc; vTile=aTile; vN=aN; vW=p; vSky=(aKind > 19.5 && aKind < 20.5) ? 1.0 : aSky; vKind=aKind; vTint=aTint;
-  vLS = uSM * vec4(p + aN*0.05, 1.0);
+  vLoc=aLoc; vTile=aTile; vN=nn; vW=p; vSky=(aKind > 19.5 && aKind < 20.5) ? 1.0 : max(aSky - uSkyOff, 0.0); vKind=aKind; vTint=aTint;
+  vLS = uSM * vec4(p + normalize(nn)*0.05, 1.0);
   gl_Position = uVP*vec4(p,1.0);
 }`;
   const LIGHT_FN = `
@@ -187,6 +189,26 @@ void main(){
       glint = max(glint, sp*att*uLC[i].a);
     }
     glint = clamp(max(glint, max(sg, mg)*0.9), 0.0, 1.0);
+  }
+  // рука и то, что в ней: блик от солнца и огней, отражение неба в металле, мягкий край против света
+  if (vKind > 16.5 && vKind < 19.5) {
+    float met = vKind > 17.5 ? 1.0 : 0.0;
+    vec3 v = normalize(uCam - vW);
+    float pw = mix(14.0, 48.0, met), ks = mix(0.1, 0.85, met);
+    vec3 hs = normalize(uSunDir + v);
+    vec3 spec = uSun*pow(max(dot(n, hs), 0.0), pw)*ks*sh*vSky;
+    for (int i=0;i<__NL__;i++){
+      if (i>=uNL) break;
+      vec3 Ld = uLP[i].xyz - vW; float dl = length(Ld);
+      float att = clamp(1.0 - dl/uLP[i].w, 0.0, 1.0);
+      spec += uLC[i].rgb*uLC[i].a*att*att*pow(max(dot(n, normalize(Ld/max(dl, 0.001) + v)), 0.0), pw)*ks*1.4;
+    }
+    vec3 rr = reflect(-v, n);
+    c = c*(1.0 - met*0.35) + skyCol(rr)*met*0.22*(0.25 + 0.75*vSky)*(1.0 - uNight*0.7) + spec;
+    float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    c += (uAmb*0.6*vSky + vec3(0.02, 0.02, 0.03))*rim*mix(0.7, 1.0, met);
+    // кристалл: светится сам, грани к глазу — ярче
+    if (vKind > 18.5) c = mix(c, vTint*(0.45 + 0.7*pow(max(dot(n, v), 0.0), 1.5)), 0.8) + spec*0.5;
   }
   if (t.a < 0.6) { float em = t.a > 0.4 ? 1.0 : uNight; c = mix(c, t.rgb*1.3, em); }
   // белые точки в траве светятся сами; травинки ночью чуть видны и без огня
@@ -872,6 +894,7 @@ void main(){
   //      dyn: bmesh (спрайты этого кадра), near: [x0,z0,x1,z1], wx, shadow: {center:[x,y,z], size} | null }
   const mat = new Float32Array(16), smat = new Float32Array(16), lmat = new Float32Array(16);
   const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const I3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   function mul4(out, A, B) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += A[k * 4 + j] * B[i * 4 + k]; out[i * 4 + j] = s; } }
   function bindWorld(L, h, off) {
     gl.bindBuffer(gl.ARRAY_BUFFER, h.buf);
@@ -1026,6 +1049,7 @@ void main(){
     gl.uniform4f(L.u.uHide, hd[0], hd[1], hd[2], hd[3]);
     if (L.u.uThird) gl.uniform1f(L.u.uThird, f.third ? 1 : 0);
     if (L.u.uWT) gl.uniform1f(L.u.uWT, f.time % 1000);
+    if (L.u.uRot) gl.uniformMatrix3fv(L.u.uRot, false, I3);
     for (const m of meshes) { if (!m.h) continue; bindWorld(L, m.h, m.off); gl.drawArrays(gl.TRIANGLES, 0, m.h.n); }
     if (f.far && f.far.h) { bindWorld(L, f.far.h, f.far.off); gl.drawArrays(gl.TRIANGLES, 0, f.far.h.n); }
     unbind(L);
@@ -1042,6 +1066,26 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, f.dyn.n);
     }
     unbind(L);
+    // ---------- рука от первого лица: поверх мира — у неё своя тонкая полоска глубины ----------
+    if ((f.hand && f.hand.length) || (f.handDyn && f.handDyn.n)) {
+      gl.depthRange(0, 0.012);
+      L = S.world; gl.useProgram(L.p); setLight(L);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atex); gl.uniform1i(L.u.uTex, 0); gl.uniform1f(L.u.uTS, P3.TS);
+      gl.uniform4f(L.u.uHide, 1e9, 1e9, -1e9, -1e9);
+      if (L.u.uThird) gl.uniform1f(L.u.uThird, 0);
+      if (L.u.uSkyOff) gl.uniform1f(L.u.uSkyOff, f.handSkyOff || 0);
+      for (const m of f.hand || []) { if (!m.h) continue; gl.uniformMatrix3fv(L.u.uRot, false, m.rot || I3); bindWorld(L, m.h, m.off || [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, m.h.n); }
+      if (f.handDyn && f.handDyn.n) {
+        gl.uniformMatrix3fv(L.u.uRot, false, I3);
+        gl.bindBuffer(gl.ARRAY_BUFFER, S.handBuf || (S.handBuf = gl.createBuffer()));
+        gl.bufferData(gl.ARRAY_BUFFER, f.handDyn.a instanceof Float32Array ? f.handDyn.a : new Float32Array(f.handDyn.a), gl.DYNAMIC_DRAW);
+        bindWorld(L, { buf: S.handBuf }, [0, 0, 0]); gl.drawArrays(gl.TRIANGLES, 0, f.handDyn.n);
+      }
+      gl.uniformMatrix3fv(L.u.uRot, false, I3);
+      if (L.u.uSkyOff) gl.uniform1f(L.u.uSkyOff, 0);
+      unbind(L);
+      gl.depthRange(0, 1);
+    }
     // ---------- погода — тихая, поверх всего ----------
     if (f.wx) {
       gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);

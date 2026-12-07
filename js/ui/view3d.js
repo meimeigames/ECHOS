@@ -1233,9 +1233,11 @@
     lights.sort((a, b) => a.d - b.d);
     lights.length = Math.min(lights.length, (P3.NL || 8) - 1);
     const dark = !m.outdoor || m.dimName ? 1 : Math.max(0, 1 - Time.light(G.S.time) * 1.4);
+    // факел — в той руке, что его держит: в главной (если он там) или во второй
+    const torchSide = (P.eq.hand && /torch/.test(P.eq.hand.b || '') ? 1 : -1) * (P.hand === 'L' ? -1 : 1);
     const LL = E.Gm.lanternLight ? E.Gm.lanternLight() : E.Gm.lanternHeld && E.Gm.lanternHeld() ? { r: 7, col: [1, 0.82, 0.55], i: 1.25 } : null;
     if (LL && !(P.light > 0)) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25, y: eye.y + 0.05, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25, r: LL.r, col: LL.col, i: LL.i });
-    else if (P.light > 0) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25, y: eye.y + 0.1, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25, r: 7.5, col: [1, 0.66, 0.36], i: 1.4 * (0.9 + 0.1 * Math.sin(now / 70)) });
+    else if (P.light > 0) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25 * torchSide, y: eye.y + 0.1, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25 * torchSide, r: 7.5, col: [1, 0.66, 0.36], i: 1.4 * (0.9 + 0.1 * Math.sin(now / 70)) });
     else if (dark > 0.15) lights.unshift({ x: eye.x, y: eye.y + (THIRD ? 1.2 : 0.3), z: eye.z, r: THIRD ? 6.5 : 5, col: [0.5, 0.55, 0.78], i: 0.6 * dark });
     // спрайты этого кадра
     const PX = Gfx.PX, dyn = P3.bmesh();
@@ -1366,8 +1368,12 @@
     if (over && !m.dimName && !V3.noFarWood) for (const b of farForest(now, meshes, gx, gz)) bills.push(b);
     // дом, где ты: крыша прячется, потолок видно (крыши и потолки — особые вершины в сетке)
     const hide = inside ? [gox + inside.rect.x - RO[0] - 0.6, goz + inside.rect.y - RO[1] - 0.6, gox + inside.rect.x + inside.rect.w - RO[0] + 0.6, goz + inside.rect.y + inside.rect.h - RO[1] + 0.6] : null;
+    // рука от первого лица — объёмная, стоит в самом кадре (js/ui/hand_gl.js)
+    const HG = !THIRD && FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
+    UI.handGLOn = !!HG;
     const frame = {
       w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide,
+      hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0,
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,
       shadow: m.outdoor && !m.dimName ? { center: THIRD ? [eye.x + fx * 6, V3.camY, eye.z + fz * 6] : [cam.x + fx * 18, V3.camY, cam.z + fz * 18], size: THIRD ? 34 : 46, k: inside ? 1 : 1 } : null,

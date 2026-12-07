@@ -223,7 +223,8 @@
   UI.drawHand3D = function (ctx, v) {
     const P = G.P;
     if (!P || P.dead) return;
-    if (!ready) { if (drawHand0) drawHand0(ctx, v); return; }
+    const glOn = !!UI.handGLOn;
+    if (!ready && !glOn) { if (drawHand0) drawHand0(ctx, v); return; }
     const fw = v.fw, fh = v.fh;
     const RT = E.RT;
     const swM = UI.HAND_SW != null ? UI.HAND_SW : RT ? (v.now - (RT.swing || 0)) / 420 : 9;
@@ -304,13 +305,19 @@
       anchors.push({ x: ex + (mirror ? -1 : 1) * (mo.dx + tx * ca - ty * sa), y: ey + mo.dy + tx * sa + ty * ca, it, cp: !!cp });
     };
     const anchors = [];
-    // вторая рука: вещь, факел — слева (у левши — справа), чуть меньше
-    const offIt = P.eq.off;
-    const torch = !offIt && P.light > 0 ? { b: 'torch' } : null;
-    const offShow = offIt || torch || (swO >= 0 && swO < 1 && !(E.Gm.twoHanded && E.Gm.twoHanded(P.eq.hand)));
-    if (CP) one(CP.it, -1, !left, 0.97, 0.95, CP);
-    else if (offShow) one(offIt || torch, swO, !left, 0.97, 0.9);
-    one(P.eq.hand, swM, left, 0.99, 1);
+    if (glOn) {
+      // рука уже в 3D-кадре: здесь — только крошки и капли из её вещи
+      const P3 = E.Gfx.P3;
+      for (const a of UI.handGLAnchors || []) { const p = P3.project(a.w[0], a.w[1], a.w[2]); if (p) anchors.push({ x: p[0], y: p[1], it: a.it, cp: a.cp }); }
+    } else {
+      // вторая рука: вещь, факел — слева (у левши — справа), чуть меньше
+      const offIt = P.eq.off;
+      const torch = !offIt && P.light > 0 ? { b: 'torch' } : null;
+      const offShow = offIt || torch || (swO >= 0 && swO < 1 && !(E.Gm.twoHanded && E.Gm.twoHanded(P.eq.hand)));
+      if (CP) one(CP.it, -1, !left, 0.97, 0.95, CP);
+      else if (offShow) one(offIt || torch, swO, !left, 0.97, 0.9);
+      one(P.eq.hand, swM, left, 0.99, 1);
+    }
     // крошки и капли: падают из руки
     if (HO && HO.emitQ.length) {
       const a = anchors.find((x) => x.cp) || anchors.find((x) => x.it && (HO.dry(x.it) || x.it.cont || (D.items[x.it.b] || {}).drink)) || anchors[0];
