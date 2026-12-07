@@ -256,18 +256,19 @@
     armParts(L, skin, out, id + 1);
   }
   // предплечье: кожа у запястья, манжета (у женских рубах — кружево), рукав, наруч или латы
-  function armParts(L, skin, out, id0) {
+  // geo — для руки из модели (js/ui/hand_real.js): своя ось предплечья и толщина, голую кожу не строим
+  function armParts(L, skin, out, id0, geo) {
     let id = id0;
-    const A0 = WRIST, A1 = [0.9, -4.2, 4.6];
+    const A0 = geo ? geo.A0 : WRIST, A1 = geo ? geo.A1 : [0.9, -4.2, 4.6];
     const ax = [A1[0] - A0[0], A1[1] - A0[1], A1[2] - A0[2]];
     const P3 = (t) => [A0[0] + ax[0] * t, A0[1] + ax[1] * t, A0[2] + ax[2] * t];
-    const ar = (t) => (0.39 + 0.47 * t) * L.arm;
+    const ar = geo ? geo.ar : (t) => (0.39 + 0.47 * t) * L.arm;
     const add = (f, mat, box, ex) => out.push(Object.assign({ f, mat, id: id++, g: 'arm', box, axis: [A0, A1] }, ex || {}));
     const cap = (t0, t1, r0, r1, mat, ex) => add(capsule(P3(t0), P3(t1), r0, r1), mat, boxOfCapsule(P3(t0), P3(t1), Math.max(r0, r1)), ex);
     const sl = L.sl;
-    if (!sl) { cap(0, 1, ar(0), ar(1), skin, { pat: L.hairy ? 'hair' : null }); return; }
+    if (!sl) { if (!(geo && geo.skinless)) cap(0, 1, ar(0), ar(1), skin, { pat: L.hairy ? 'hair' : null }); return; }
     const pad = sl.wide ? 0.16 : sl.fur ? 0.12 : 0.06;
-    cap(0, 0.12, ar(0), ar(0.12), skin, { pat: L.hairy ? 'hair' : null });
+    if (!(geo && geo.skinless)) cap(0, 0.12, ar(0), ar(0.12), skin, { pat: L.hairy ? 'hair' : null });
     // рукав
     cap(0.1, 1, ar(0.1) + pad, ar(1) + pad, sl.mail ? 'mail' : sl.plate ? 'gauntlet' : 'sleeve', { pat: sl.mail ? 'mail' : sl.quilt ? 'quilt' : sl.fur ? 'fur' : sl.plate ? 'plate' : 'cloth', torn: sl.torn });
     // манжета: рубаха из-под рукава
