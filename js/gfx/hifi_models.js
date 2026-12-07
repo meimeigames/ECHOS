@@ -498,6 +498,11 @@
       if (o.braid) for (let q = 0; q < 4; q++) out.push(sph(0, yh - S(0.1) - S(q * 0.008), hz - S(0.06) - S(q * 0.06), S(0.03 - q * 0.003), o.hair));
       if (o.beard) { out.push(el(0, yh + S(0.06), hz - S(0.085), S(0.064), S(0.055), S(0.064), o.hair)); if (o.longBeard) out.push(el(0, yh + S(0.075), hz - S(0.17), S(0.05), S(0.04), S(0.08), o.hair)); }
     }
+    // по погоде: шарф, меховая шапка, соломенная шляпа; на празднике — венок
+    if (o.scarf) { out.push(el(0, yh * 0.7, S(1.115), S(0.08) * (o.bulky || 1), S(0.076), S(0.038), o.scarf), el(0, yh * 0.7, S(1.085), S(0.066) * (o.bulky || 1), S(0.062), S(0.02), o.scarf2 || o.scarf)); out.push(el(S(0.035), yh + S(0.07), S(0.99), S(0.024), S(0.014), S(0.075), o.scarf), el(S(0.035), yh + S(0.075), S(0.915), S(0.026), S(0.016), S(0.012), o.scarf2 || o.scarf)); }
+    if (o.furHat) { out.push(el(0, yh - S(0.012), hz + S(0.082), S(0.114), S(0.12), S(0.07), o.furHat), el(0, yh - S(0.012), hz + S(0.045), S(0.118), S(0.124), S(0.03), o.furHat2 || o.furHat)); if (o.pompom) out.push(sph(0, yh - S(0.012), hz + S(0.16), pmin(P, S(0.03)), o.pompom)); }
+    if (o.straw) { out.push(el(0, yh - S(0.01), hz + S(0.085), S(0.2), S(0.2), S(0.012), o.straw), el(0, yh - S(0.012), hz + S(0.12), S(0.088), S(0.094), S(0.048), o.straw)); if (o.band) out.push(el(0, yh - S(0.012), hz + S(0.1), S(0.091), S(0.097), S(0.012), o.band)); }
+    if (o.wreath) for (let q = 0; q < 12; q++) { const a = q / 12 * Math.PI * 2; out.push(sph(Math.cos(a) * S(0.098), yh - S(0.015) + Math.sin(a) * S(0.104), hz + S(0.085) + (q % 2) * S(0.006), pmin(P, S(q % 2 ? 0.017 : 0.02)), q % 2 ? o.wreathLeaf : o.wreath[q / 2 % o.wreath.length | 0])); }
     // ящеролюды: вытянутая морда, гребень, чешуйки на щеках
     if (o.snout) { out.push(el(0, yh + S(0.1), hz - S(0.04), S(0.05), S(0.08), S(0.04), head), sph(0, yh + S(0.17), hz - S(0.03), pmin(P, S(0.022)), head)); for (let q = 0; q < 5; q++) out.push(cone(0, yh - S(0.03 + q * 0.04), hz + S(0.1 - q * 0.03), pmin(P, S(0.016)), S(0.05 - q * 0.006), o.snout)); }
     if (o.whisk) for (const sd of [-1, 1]) for (const dz of [0, 0.012]) out.push(box(sd * S(0.03), yh + S(0.11), hz - S(0.03) + S(dz), sd * S(0.09), yh + S(0.112), hz - S(0.028) + S(dz) + S(0.004), mat('#f0f0e0', 'cloth')));
@@ -645,7 +650,7 @@
   HF.RACEV = RACEV;
   function parseV(v) {
     if (!v) return null;
-    return { r: RACEV[v[0]] ? v[0] : 'h', sex: v[1] === 'f' ? 'f' : 'm', fb: v[2] === '1', mood: v[3] || 'n', k: +(v[4] || 0), age: v[5] || 'a' };
+    return { r: RACEV[v[0]] ? v[0] : 'h', sex: v[1] === 'f' ? 'f' : 'm', fb: v[2] === '1', mood: v[3] || 'n', k: +(v[4] || 0), age: v[5] || 'a', out: v[6] || 'n' };
   }
   // наряды взрослых: корсаж с открытыми плечами, короткая юбка (и чулки), топ с открытым животом, платье с открытыми
   // плечами; у мужчин — рубаха нараспашку, без рукавов, закатанные рукава. Ничего, кроме этого, — без наготы.
@@ -685,6 +690,44 @@
       else if (o === 3) look.rolled = true;
     }
   }
+  // наряд по погоде: s — жара, w — холод, r — дождь, f — праздник
+  const SCARF = ['#c83a3a', '#3a6ab0', '#e0c040', '#3a8a5a', '#a04ab0', '#f0f0f0', '#e07030'];
+  const FLOW = [['#f0a0c0', '#ffffff', '#f0d040'], ['#c0a0f0', '#f0f0f0', '#f08080'], ['#f0e060', '#f09040', '#ffffff'], ['#80c0f0', '#f0a0c0', '#ffffff']];
+  function outfit(look, a) {
+    const { V, j, fem, age, covered, style, key } = a;
+    const hatted = covered || (j.gear && (j.gear.includes('hat') || j.gear.includes('crown') || j.gear.includes('helm') || j.gear.includes('hood')));
+    const kk = (style * 5 + V.r.charCodeAt(0)) % 10, armored = ARMORED(j, key);
+    if (V.out === 'w') {
+      look.scarf = mat(SCARF[kk % SCARF.length], 'cloth', { tex: clothTex }); look.scarf2 = mat(shadeC(C(SCARF[kk % SCARF.length]), 0.8), 'cloth');
+      if (!hatted && kk % 3 !== 2) { look.furHat = mat(['#6a4a2e', '#e8e0d0', '#3a2a22', '#8a6a4a'][kk % 4], 'fur', { tex: furTex }); if (kk % 2) { look.furHat2 = mat('#f0e8e0', 'fur', { tex: furTex }); look.pompom = mat('#f8f4f0', 'fur'); } }
+      if (!armored) { look.bareArms = false; look.bareShoulders = false; look.midriff = false; look.rolled = false; look.neckline = null; if (look.skirtLen === 'short') look.skirtLen = 'long'; look.legSkin = null; }
+    } else if (V.out === 's') {
+      if (!hatted && kk % 3 === 0) { look.straw = mat('#e0c070', 'cloth', { tex: clothTex }); look.band = mat(['#c83a3a', '#3a6ab0', '#f0a0c0', '#3a8a5a'][kk % 4], 'cloth'); }
+      if (!armored && (age === 'a' || age === 't')) {
+        look.rolled = true;
+        if (age === 'a') {
+          if (fem && !V.fb) { if (kk % 2 === 0) { look.bareShoulders = true; look.neckline = look.neckline || 'shallow'; } if (kk % 4 === 1 && !look.robe) { look.skirtLen = 'short'; look.legSkin = look.skin; } }
+          else if (kk % 2 === 0 && !look.robe) { look.bareArms = true; look.neckline = look.neckline || 'shallow'; }
+        }
+      }
+    } else if (V.out === 'r') {
+      if (!hatted) { a.extra('hood'); look.hair = look.long ? look.hair : null; look.hoodM = mat(['#5a4a3a', '#3a4a5a', '#4a5a3a', '#5a3a3a'][kk % 4], 'cloth', { tex: clothTex }); look.fringe = 0; look.shine = null; }
+      if (!armored) { look.bareArms = false; look.bareShoulders = false; look.midriff = false; }
+    } else if (V.out === 'b' && age === 'a') {
+      // баня: полотенце от груди до середины бедра (у мужчин — банный халат), босиком, волосы — в пучок
+      const towel = mat(['#f4f0e8', '#e8d8e8', '#d8e8f0', '#f0e0c8'][kk % 4], 'cloth', { tex: clothTex });
+      look.cloth = towel; look.sleeve = towel; look.boots = look.skin; look.bodice = null; look.belt = mat('#d8c8b8', 'cloth');
+      if (fem && !V.fb) { look.robe = false; look.bareShoulders = true; look.bareArms = true; look.neckline = null; look.midriff = false; look.skirt = towel; look.skirtLen = 'short'; look.legSkin = look.skin; look.legLow = look.skin; look.pants = towel; look.long = false; look.bun = !!look.hair; look.locks = false; }
+      else { look.robe = true; look.bareArms = false; look.rolled = true; look.neckline = 'deep'; look.cloth = towel; }
+      look.trim = null; look.buttons = null; look.cheeks = mat('#f09098', 'skin'); look.blush = true;
+      look.xgear = null;
+    } else if (V.out === 'f') {
+      if (!hatted) { const fl = FLOW[kk % FLOW.length]; look.wreath = fl.map((c) => mat(c, 'cloth')); look.wreathLeaf = mat('#4a9a3a', 'leaf'); }
+      if (!armored && age === 'a' && fem && !V.fb && kk % 3 === 0) { look.bareShoulders = true; look.neckline = look.neckline || 'shallow'; }
+      look.cheeks = look.cheeks || mat('#f0a0a8', 'skin');
+      if (look.mood === 'n' && kk % 2) look.mood = 'h';
+    }
+  }
   for (const key in JOBGEAR) {
     MD[key] = (o, P) => {
       const j = JOBGEAR[key], V = parseV(o.v), rv = V ? RACEV[V.r] : null;
@@ -722,6 +765,7 @@
           look.buttons = kk2 % 2 ? mat('#d8b048', 'metal', { sp: 0.8 }) : mat('#e8dcc8', 'bone');
         }
       }
+      if (V && V.out !== 'n') outfit(look, { V, j, fem, soft, age, covered, cc, style, key, extra: (g) => (look.xgear = look.xgear || []).push(g) });
       if (rv && rv.eyes) look.eyes = mat(rv.eyes, 'eye', { em: 0.6 });
       if (rv && rv.bald) { look.hair = null; look.snout = mat(hairC, 'skin'); look.head = mat(skinC, 'scale', { tex: scaleTex }); }
       if (rv && rv.whisk) look.whisk = 1;
@@ -740,6 +784,7 @@
       const prims = human(look, P, s);
       if (j.apron) prims.push(el(0, S1(0.07), 0.66 * s, 0.12 * s, 0.05 * s, 0.24 * s, mat('#6a4a30', 'cloth', { tex: texNoise(0.1, 0.3, 14, 105) })));
       for (const g of j.gear || []) gear(prims, P, g, s, { m: mat(shadeC(C(cc), 0.8), 'cloth', { tex: clothTex }), f: o.f });
+      if (look.xgear) for (const g of look.xgear) gear(prims, P, g, s, { m: look.hoodM || mat(shadeC(C(cc), 0.7), 'cloth', { tex: clothTex }), f: o.f });
       return wrap(key + '|' + cc + '|' + (o.v || '') + '|' + (o.moving ? o.f % 4 : o.f >= 4 ? 'i' + (o.f % 2) : 0) + (key === 'npc_bard' ? '|' + (o.f % 8) : ''), prims, o);
     };
   }

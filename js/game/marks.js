@@ -120,6 +120,12 @@
     if (lost > 0 && lost < 15 && hm !== 1) P.hunger = U.clamp(P.hunger + lost * (1 - hm), 0, 100);
     const th = sum('thirst');
     if (th && P.thirst != null) P.thirst = U.clamp(P.thirst + th, 0, 100);
+    // полнолуние будит лунный серп, солнцестояние — солнечное пятно
+    try {
+      const T = E.Time, d = Math.floor(G.S.time / 1440);
+      if (P.mark === 'moon' && T.fullMoon(G.S.time) && Gm.night() && P.flags.moonGlow !== d) { P.flags.moonGlow = d; Gm.fx('blessed', 300); Gm.msg('Серп на запястье светится серебром. Луна смотрит на тебя — и ты чувствуешь удачу.', '#d0e0ff'); }
+      if (P.mark === 'sun' && T.month(G.S.time) === 5 && T.dom(G.S.time) === 15 && !Gm.night() && P.flags.sunGlow !== d) { P.flags.sunGlow = d; Gm.fx('blessed', 600); Gm.msg('Солнцестояние. Пятно на плече горячее, как уголёк, — день на твоей стороне.', '#ffe0a0'); }
+    } catch (err) { /* */ }
     return r;
   };
   const cl0 = Gm.coldLevel;
