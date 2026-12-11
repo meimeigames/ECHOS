@@ -93,8 +93,9 @@
     const detach = () => { window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); window.removeEventListener('pointerdown', pd, true); window.removeEventListener('pointerup', pu, true); window.removeEventListener('pointercancel', pu, true); };
     // ---- рисунок ----
     const s = {
-      name: 'minigame', full: false,
+      name: 'minigame', full: !!(UI.MG3 && UI.MG3.has(o)),
       draw(t) {
+        if (UI.MG3 && UI.MG3.has(o)) { s.full = true; UI.MG3.draw(t, o, st, () => holding, { press, arrow }); return; }
         const sceneOn = UI.MGS && UI.MGS.has(o);
         const W = Math.min(t.cols - 4, sceneOn ? 66 : 56), H = Math.min(t.rows - 2, sceneOn ? 22 : 15);
         const x0 = Math.floor((t.cols - W) / 2), y0 = Math.max(1, Math.floor((t.rows - H) / 2));

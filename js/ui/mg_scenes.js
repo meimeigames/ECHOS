@@ -669,6 +669,7 @@
   }
 
   UI.MGS = {
+    lib: { at, TOOLS, THINGS, NOTES, rune, RUNE_COL },
     has: (o) => !!(o && o.scene && (SC[o.scene] || HOLD[o.scene] || RHY[o.scene] || ARC[o.scene] || o.scene === 'runes')),
     rune(c, kind, cx, cy, s, lit) { at(c, cx, cy, s, 0, (c2) => rune(c2, kind, RUNE_COL[kind] || '#c0b0ff', lit)); },
     draw(ctx, x, y, w, h, o, st, now, holding) {
