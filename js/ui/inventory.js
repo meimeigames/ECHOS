@@ -54,6 +54,21 @@
     return g ? g[1] : '#b0b0c0';
   }
   const icache = new Map();
+  // цвет ореола вещи в ячейке: [«r,g,b», сила]
+  UI.itemAura = function (it) {
+    const d = E.D.items[it.b] || {}, t = it.t || d.t, b = it.b || '';
+    if (it.art || /^a_/.test(b)) return ['220,170,255', 0.42];
+    if (it.fine) return ['255,214,120', 0.34];
+    if (it.ench) return [{ fire: '255,130,60', ice: '150,220,255', holy: '255,240,170', storm: '190,190,255', void: '180,130,240' }[it.ench.el] || '200,200,255', 0.4];
+    if (t === 'potion' || /^p_/.test(b)) return ['140,220,255', 0.26];
+    if (t === 'weapon') return ['190,205,230', 0.16];
+    if (t === 'armor' || d.s === 'body' || d.s === 'head') return ['230,190,130', 0.15];
+    if (t === 'food' || b === 'dish') return ['255,180,90', 0.2];
+    if (d.herb) return ['150,230,120', 0.2];
+    if (t === 'mat') return ['200,180,150', 0.13];
+    if (t === 'ring' || t === 'amulet' || /ring|amulet|pendant|talisman/.test(b)) return ['255,220,140', 0.3];
+    return ['230,210,180', 0.12];
+  };
   UI.itemIcon = function (it) {
     // своя нарисованная картинка у каждой вещи (item_art.js); старый рисунок по виду — запасной
     const art = UI.itemArt && UI.itemArt(it);
@@ -430,6 +445,10 @@
             const ix = cx + cs / 2 - isz / 2, iy = cy + cs / 2 - isz / 2 - lift;
             // тень под выдвинутой вещью
             if (hv > 0.02) { ctx.fillStyle = 'rgba(0,0,0,' + (0.45 * hv) + ')'; ctx.beginPath(); ctx.ellipse(cx + cs / 2, cy + cs - pad * 1.6, isz * 0.38, isz * 0.08, 0, 0, Math.PI * 2); ctx.fill(); }
+            // свечение за вещью: цвет по роду, у особых — ярче и дышит
+            { const au = UI.itemAura(it), gx = cx + cs / 2, gy = cy + cs / 2 - lift * 0.5, gr = qs * 0.62, a = au[1] * (1 + hv * 0.6) * (it.art ? 0.8 + 0.2 * Math.sin(performance.now() / 420) : 1);
+              const ag = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr); ag.addColorStop(0, 'rgba(' + au[0] + ',' + a + ')'); ag.addColorStop(0.6, 'rgba(' + au[0] + ',' + a * 0.35 + ')'); ag.addColorStop(1, 'rgba(' + au[0] + ',0)');
+              ctx.fillStyle = ag; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); }
             ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(UI.itemIcon(it), ix, iy, isz, isz);
             if (it.q > 1) { ctx.font = 'bold ' + Math.max(10, Math.round(cs * 0.2)) + 'px ' + t.family; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#000'; ctx.fillText('×' + it.q, cx + cs - pad - 1, cy + cs - pad + 1); ctx.fillStyle = '#f0e0b0'; ctx.fillText('×' + it.q, cx + cs - pad - 2, cy + cs - pad); }

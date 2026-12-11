@@ -160,6 +160,133 @@
     if (kinds.has('dairy')) return 'Молочное';
     return 'Варево';
   }
+  // ---------- имена своих блюд: «Брусничный компот с мятой», «Мясное рагу с грибами на меду» ----------
+  // ингредиент → [основа прилагательного, тип окончания, творительный падеж «с …»]
+  // тип: h — -ый/-ая/-ое/-ые, s — -ой/-ая/-ое/-ые (ударное), j — рачий/рачья/рачье/рачьи
+  const ADJ = {
+    meat: ['мясн', 's', 'мясом'], jerky: ['вялен', 'h', 'вяленым мясом'], stew: ['мясн', 's', 'тушёнкой'],
+    fish: ['рыбн', 'h', 'рыбой'], fish_big: ['рыбн', 'h', 'рыбой'], smoked_fish: ['копчён', 'h', 'копчёной рыбой'], eel: ['угрев', 'h', 'угрём'], crayfish: ['рач', 'j', 'раками'],
+    bread: ['хлебн', 'h', 'хлебом'], rusk: ['сухарн', 'h', 'сухарями'], rye: ['ржан', 's', 'рожью'], pie: ['слоён', 'h', 'пирогом'],
+    turnip: ['репн', 'h', 'репой'], cabbage: ['капустн', 'h', 'капустой'], wild_onion: ['луков', 'h', 'луком'], cattail: ['рогозов', 'h', 'корнем рогоза'], seaweed: ['морск', 's', 'морской капустой'],
+    berries: ['ягодн', 'h', 'ягодами'], apple: ['яблочн', 'h', 'яблоками'], lingonberry: ['брусничн', 'h', 'брусникой'], blueberry: ['черничн', 'h', 'черникой'], cloudberry: ['морошков', 'h', 'морошкой'],
+    dates: ['фиников', 'h', 'финиками'], cactus_fruit: ['кактусов', 'h', 'плодами кактуса'], hazelnut: ['орехов', 'h', 'орехами'],
+    honey: ['медов', 'h', 'мёдом'], star_jelly: ['звёздн', 'h', 'звёздным студнем'], cheese: ['сырн', 'h', 'сыром'], milk: ['молочн', 'h', 'молоком'],
+    mushrooms: ['грибн', 's', 'грибами'], mushroom_white: ['боровиков', 'h', 'боровиками'], mushroom_fly: ['мухоморн', 'h', 'мухоморами'], spores: ['споров', 'h', 'спорами'],
+    ale: ['пивн', 'h', 'элем'], kvass: ['квасн', 's', 'квасом'],
+    h_plantain: ['подорожников', 'h', 'подорожником'], h_sage: ['шалфейн', 'h', 'шалфеем'], h_wormwood: ['полынн', 'h', 'полынью'], h_bloodroot: ['кровян', 's', 'кровянкой'],
+    h_moonwort: ['лунн', 'h', 'лунником'], h_mandrake: ['мандрагоров', 'h', 'мандрагорой'], h_ashbloom: ['огнецветн', 'h', 'огнецветом'], h_frost: ['ледян', 's', 'морозником'],
+    h_saltmoss: ['солян', 's', 'солемхом'], h_sundew: ['росянков', 'h', 'росянкой'], h_chamomile: ['ромашков', 'h', 'ромашкой'], h_mint: ['мятн', 'h', 'мятой'],
+    h_nettle: ['крапивн', 'h', 'крапивой'], h_thyme: ['чабрецов', 'h', 'чабрецом'], h_garlic: ['черемшов', 'h', 'черемшой'], h_rosehip: ['шиповников', 'h', 'шиповником'],
+    h_yarrow: ['тысячелистников', 'h', 'тысячелистником'], h_stjohn: ['зверобойн', 'h', 'зверобоем'], h_lavender: ['лавандов', 'h', 'лавандой'], h_lichen: ['мшан', 'h', 'мхом'],
+    spice: ['прян', 'h', 'пряностями'],
+  };
+  const KADJ = { meat: 'meat', fish: 'fish', grain: 'bread', veg: ['овощн', 'h', 'овощами'], fruit: 'berries', nut: 'hazelnut', sweet: 'honey', dairy: 'milk', mush: 'mushrooms', drink: ['хмельн', 's', 'брагой'], herb: ['травян', 's', 'травами'], spice: 'spice', misc: ['домашн', 'n', 'чем-то ещё'] };
+  const END = { h: ['ый', 'ая', 'ое', 'ые'], s: ['ой', 'ая', 'ое', 'ые'], j: ['ий', 'ья', 'ье', 'ьи'], n: ['ий', 'яя', 'ее', 'ие'] };
+  const GI = { m: 0, f: 1, n: 2, p: 3 };
+  const normB = (b) => b.replace(/_(raw|cooked|fried|boiled|baked)$/, '').replace(/^mushroom_fried$/, 'mushroom_white');
+  const adjOf = (b, k) => { let a = ADJ[normB(b)] || ADJ[b]; if (!a) { const v = KADJ[k] || KADJ.misc; a = typeof v === 'string' ? ADJ[v] : v; } return a; };
+  const adjF = (a, g) => a[0] + END[a[1]][GI[g]];
+  // главный вид блюда → варианты существительного [слово, род]
+  const NOUN = {
+    soup: [['Похлёбка', 'f'], ['Суп', 'm'], ['Юшка', 'f'], ['Варево', 'n']],
+    fishsoup: [['Похлёбка', 'f'], ['Юшка', 'f'], ['Суп', 'm']],
+    roast: [['Жаркое', 'n'], ['Рагу', 'n'], ['Гуляш', 'm'], ['Жарёха', 'f']],
+    fish: [['Жарёха', 'f'], ['Рагу', 'n'], ['Котлеты', 'p'], ['Жаркое', 'n']],
+    mush: [['Жарёха', 'f'], ['Рагу', 'n'], ['Солянка', 'f']],
+    veg: [['Рагу', 'n'], ['Солянка', 'f'], ['Пюре', 'n']],
+    salad: [['Салат', 'm'], ['Закуска', 'f']],
+    porridge: [['Каша', 'f']],
+    flat: [['Лепёшки', 'p'], ['Оладьи', 'p'], ['Блины', 'p']],
+    pie: [['Пирог', 'm'], ['Кулебяка', 'f'], ['Расстегай', 'm']],
+    sweetpie: [['Пирог', 'm'], ['Ватрушка', 'f'], ['Пирожки', 'p']],
+    loaf: [['Каравай', 'm'], ['Хлеб', 'm']],
+    compote: [['Компот', 'm'], ['Морс', 'm'], ['Кисель', 'm'], ['Взвар', 'm']],
+    sweets: [['Пастила', 'f'], ['Сладости', 'p'], ['Цукаты', 'p'], ['Лакомство', 'n']],
+    tea: [['Чай', 'm'], ['Отвар', 'm'], ['Настой', 'm']],
+    milkdrink: [['Напиток', 'm'], ['Коктейль', 'm']],
+    curd: [['Творожник', 'm'], ['Сырники', 'p']],
+    brew: [['Брага', 'f'], ['Пунш', 'm']],
+    mess: [['Варево', 'n'], ['Похлёбка', 'f']],
+  };
+  // по видам — какой это род блюда (тот же порядок, что и в картинке)
+  function styleKey(kinds, oven, wet) {
+    const has = (k) => kinds.has(k);
+    if (oven && has('grain')) return has('fruit') || has('sweet') || has('dairy') || has('nut') ? 'sweetpie' : has('meat') || has('fish') || has('veg') || has('mush') ? 'pie' : 'loaf';
+    if (has('fish')) return wet ? 'fishsoup' : 'fish';
+    if (has('meat')) return wet ? 'soup' : 'roast';
+    if (has('mush')) return wet ? 'soup' : 'mush';
+    if (has('veg')) return wet ? 'soup' : has('herb') || has('fruit') ? 'salad' : 'veg';
+    if (has('grain')) return wet || has('dairy') ? 'porridge' : 'flat';
+    if (has('fruit') || has('sweet') || has('nut')) return wet ? 'compote' : 'sweets';
+    if (has('herb')) return wet ? 'tea' : 'salad';
+    if (has('dairy')) return wet ? 'milkdrink' : 'curd';
+    if (has('drink')) return 'brew';
+    return 'mess';
+  }
+  const PRI = ['meat', 'fish', 'mush', 'veg', 'fruit', 'grain', 'nut', 'sweet', 'dairy', 'herb', 'drink', 'spice', 'misc'];
+  const KIND_IN_NOUN = { fishsoup: 'fish', fish: 'fish', porridge: 'grain', flat: 'grain', loaf: 'grain', pie: 'grain', sweetpie: 'grain', tea: 'herb', milkdrink: 'dairy', curd: 'dairy', brew: 'drink' };
+  CK.dishName = function (list, oven) {
+    const items = list.filter((b) => b !== 'water' && b !== 'salt').map((b) => ({ b, k: CK.tag(b).k }));
+    const kinds = new Set(list.map((b) => CK.tag(b).k)), wet = kinds.has('water') || kinds.has('drink') || list.some((b) => /^milk/.test(b));
+    const sk = styleKey(kinds, oven, wet), vs = NOUN[sk], h = list.join('|').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const [noun, g] = vs[h % vs.length];
+    // что пойдёт в прилагательное: самое «главное», но не то, что уже сказано словом (каша — уже про крупу)
+    items.sort((a, b) => PRI.indexOf(a.k) - PRI.indexOf(b.k));
+    const skip = KIND_IN_NOUN[sk];
+    let main = items.find((t) => t.k !== skip && t.b !== 'honey' && !/^milk/.test(t.b)) || items[0];
+    if (sk === 'porridge' || sk === 'flat' || sk === 'loaf') main = items.find((t) => t.k === 'grain') || main; // ржаная каша, хлебные оладьи
+    if (sk === 'fish' || sk === 'fishsoup') main = items.find((t) => t.k === 'fish') || main;
+    let s = main ? adjF(adjOf(main.b, main.k), g) + ' ' + noun.toLowerCase() : noun;
+    const used = new Set(main ? [main.b] : []), withs = [], tails = [];
+    const seen = new Set();
+    for (const t of items) {
+      if (used.has(t.b)) continue;
+      if (t.b === 'honey') { tails.push('на меду'); continue; }
+      if (/^milk/.test(t.b)) { tails.push('на молоке'); continue; }
+      if (t.b === 'ale') { tails.push('на эле'); continue; }
+      if (t.b === 'kvass') { tails.push('на квасе'); continue; }
+      const w = adjOf(t.b, t.k)[2];
+      if (seen.has(w) || (main && w === adjOf(main.b, main.k)[2])) continue;
+      seen.add(w); withs.push(w);
+    }
+    const so = (w) => (/^([сзшжщ][^аеёиоуыэюя]|мн|вс)/i.test(w) ? 'со ' : 'с ') + w;
+    if (withs.length) s += ' ' + so(withs[0]) + (withs[1] ? ' и ' + withs[1] : '');
+    if (tails.length && s.length < 34) s += ' ' + tails[0];
+    if (s.length > 44 && withs.length > 1) return CK.dishName(list.slice(0, Math.max(2, list.length - 1)), oven);
+    return s[0].toUpperCase() + s.slice(1);
+  };
+  CK.styleKey = styleKey;
+  // какая картинка у блюда: по имени (для узнаваемых) или по видам
+  CK.dishStyle = function (name, list, oven, drink, generic) {
+    const n = ' ' + (name || '').toLowerCase().replace(/[(),.]/g, ' ') + ' ', kinds = new Set(list.map((b) => CK.tag(b).k));
+    const wet = kinds.has('water') || kinds.has('drink') || list.some((b) => /^milk/.test(b));
+    if (generic) { const k = styleKey(kinds, oven, wet), w2 = n.trim().split(' ')[1] || '';
+      if (/котлет/.test(w2)) return 'cutlets'; if (/пирожки/.test(w2)) return 'pies'; if (/ватрушк/.test(w2)) return 'sweetpie'; if (/кисель/.test(w2)) return 'compote';
+      return { soup: 'soup', fishsoup: 'fishsoup', roast: 'roast', fish: 'fish', mush: 'pan', veg: 'stew', salad: 'salad', porridge: 'porridge', flat: 'flat', pie: 'pie', sweetpie: 'sweetpie', loaf: 'loaf', compote: 'compote', sweets: 'sweets', tea: 'tea', milkdrink: 'milkdrink', curd: 'flat', brew: 'compote', mess: 'soup' }[k]; }
+    if (/чай|отвар|настой/.test(n)) return 'tea';
+    if (/компот| морс |кисель|взвар|брага|пунш/.test(n)) return 'compote';
+    if (/молоко с|напиток|коктейль|финики в молоке/.test(n)) return 'milkdrink';
+    if (/варенье|в меду|лавандовый мёд/.test(n)) return 'jar';
+    if (/ уха |рыбн.*(похл|юшк|суп)|юшка/.test(n)) return 'fishsoup';
+    if (/ щи |похлёбк| суп|юшк|варево/.test(n)) return 'soup';
+    if (/каша/.test(n)) return 'porridge';
+    if (/пирожки/.test(n)) return 'pies';
+    if (/ватрушк/.test(n)) return 'sweetpie';
+    if (/пирог с ягод|пирог с мёд|сладк.*пирог|ягодн.*пирог|медов.*пирог/.test(n)) return 'sweetpie';
+    if (/пирог|рыбник|кулебяк|расстегай/.test(n)) return 'pie';
+    if (/хлеб|каравай/.test(n)) return 'loaf';
+    if (/лепёшк|оладь|блин|сырник|творожник/.test(n)) return 'flat';
+    if (/салат|закуск|квашен/.test(n)) return 'salad';
+    if (/козинак|пастил|сладост|цукат|лакомств/.test(n)) return 'sweets';
+    if (/раки/.test(n)) return 'crayfish';
+    if (/котлет/.test(n)) return 'cutlets';
+    if (/рыб/.test(n) && !wet) return 'fish';
+    if (/гриб|жарёх|солянк/.test(n) && kinds.has('mush')) return 'pan';
+    if (/рагу|пюре|солянк|репа/.test(n)) return 'stew';
+    if (/жаркое|гуляш|мясо|жарёх/.test(n)) return 'roast';
+    const k = styleKey(kinds, oven, wet);
+    return { soup: 'soup', fishsoup: 'fishsoup', roast: 'roast', fish: 'fish', mush: 'pan', veg: 'stew', salad: 'salad', porridge: 'porridge', flat: 'flat', pie: 'pie', sweetpie: 'sweetpie', loaf: 'loaf', compote: 'compote', sweets: 'sweets', tea: 'tea', milkdrink: 'milkdrink', curd: 'flat', brew: 'compote', mess: drink ? 'compote' : 'soup' }[k] || 'roast';
+  };
   const shortN = (b) => nm(b).toLowerCase().replace(/^(сырое|сырая|жареное|жареная|варёные|запечённая|копчёная) /, '');
   // посчитать блюдо (без мини-игры: q — качество 0…1)
   CK.make = function (list, opt) {
@@ -185,13 +312,13 @@
       food += (c.food || 0) * k; hp += (c.hp || 0) * k; mp += (c.mp || 0) * k; th += (c.th || 0) * k; addFx(c.fx, k);
     }
     const generic = !name;
-    name = name || baseName(kinds, opt.oven);
+    name = name || CK.dishName(list, opt.oven) || baseName(kinds, opt.oven);
     const q = opt.q == null ? 0.6 : opt.q, mul = 0.8 + 0.4 * q;
     food *= mul; hp *= mul; mp *= mul;
     for (const k in fx) fx[k] = Math.round(fx[k] * mul);
     const solid = ['meat', 'fish', 'grain', 'veg', 'mush', 'nut'].some((k) => kinds.has(k)) || ids.has('cheese');
     const wet = kinds.has('water') || kinds.has('drink') || list.some((b) => /^milk/.test(b));
-    return { name, generic, food, hp, mp, th, fx, cures: [...cures], bad, drink: wet && !solid, hits, list: list.slice() };
+    return { name, generic, food, hp, mp, th, fx, cures: [...cures], bad, drink: wet && !solid, hits, list: list.slice(), oven: !!opt.oven };
   };
   // готовое блюдо → миски
   function bowls(r, burnt) {
@@ -199,14 +326,15 @@
     const out = [];
     const ingr = r.list.map(shortN).join(', ');
     const fxl = Object.keys(r.fx).map((k) => [k, r.fx[k]]);
-    const n = burnt ? r.name + ' (подгорело)' : r.generic ? r.name + ' (' + ingr + ')' : r.name;
+    const n = burnt ? r.name + ' (подгорело)' : r.name;
+    const dv = { s: CK.dishStyle(r.name, r.list, r.oven, r.drink, r.generic), burnt: burnt ? 1 : 0 };
     for (let i = 0; i < servings; i++) {
       const it = Items.make('dish');
       const food = Math.max(3, Math.round(r.food / servings * (burnt ? 0.5 : 1)));
       const hp = Math.round((r.hp / servings + 2) * (burnt ? 0.3 : 1));
       const mp = Math.round(r.mp / servings * (burnt ? 0.3 : 1));
       Object.assign(it, {
-        n, food, heal: hp, mp, thirst: Math.round(r.th / Math.max(1, servings * 0.6)), fx: burnt ? [] : fxl, cures: burnt ? [] : r.cures, bad: r.bad + (burnt ? 1 : 0), drink: r.drink ? 1 : 0, ing: r.list,
+        n, food, heal: hp, mp, thirst: Math.round(r.th / Math.max(1, servings * 0.6)), fx: burnt ? [] : fxl, cures: burnt ? [] : r.cures, bad: r.bad + (burnt ? 1 : 0), drink: r.drink ? 1 : 0, ing: r.list, dv,
         v: Math.round(4 + food / 4 + hp + mp + fxl.length * 6),
       });
       const parts = ['Сытость +' + food];

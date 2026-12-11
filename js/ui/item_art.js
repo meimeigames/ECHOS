@@ -716,16 +716,190 @@
   A.jerky = () => { shadow(32, 54, 24, 3); for (const [a, r] of [[-8, -0.2], [0, 0.05], [8, 0.25]]) rot(32 + a, 34, r, () => blob([[-4, -20], [3, -21], [5, 0], [3, 20], [-3, 21], [-5, 0]], LG(-5, 0, 5, 0, '#8a3a1a', '#5a1a08', '#3a1004'), 1.6)); ln(16, 34, 48, 34, '#c8a870', 2, 1.4); };
   A.stew = () => bowl('#8a5a2a', { steam: true, spoon: true, inner: () => { for (const [a, b, c] of [[24, 29, '#e07a20'], [36, 31, '#f0e0b0'], [30, 27, '#6aa040'], [42, 28, '#a85a3a']]) ell(a, b, 3, 2, c, 0.8); } });
   const ICOL = (b) => (/meat|jerky/.test(b) ? '#a8523a' : /fish|eel|cray/.test(b) ? '#f0c8a0' : /blue/.test(b) ? '#3a3a8a' : /cloud/.test(b) ? '#f8a030' : /berr|lingon/.test(b) ? '#c02848' : /mush/.test(b) ? '#a8703a' : /cabbage|seaweed|^h_|herb|onion/.test(b) ? '#6ab048' : /turnip/.test(b) ? '#efe4e8' : /bread|rusk|crumb|rice|rye/.test(b) ? '#e8c070' : /honey|dates/.test(b) ? '#e8a020' : /milk/.test(b) ? '#f8f4ec' : /cheese/.test(b) ? '#f0c840' : /apple|cactus/.test(b) ? '#d83a2a' : /nut/.test(b) ? '#9a5a28' : /egg/.test(b) ? '#f8d040' : /water/.test(b) ? '#a8c8e0' : '#c89a5a');
+  // своё блюдо: картинка по роду (it.dv.s), цвета и кусочки — по тому, из чего сварено
+  const DISH_STYLE = (it) => {
+    if (it.dv && it.dv.s) return it.dv.s;
+    const n = (it.n || '').toLowerCase(), ing = it.ing || [];
+    if (E.Cook && E.Cook.dishStyle && ing.length) return E.Cook.dishStyle(it.n, ing, false, it.drink);
+    return it.drink ? 'compote' : ing.includes('water') || /суп|похл|уха|щи|каш/.test(n) ? 'soup' : 'roast';
+  };
   A.dish = (it) => {
-    const ing = ((it && it.ing) || []).filter((b) => b !== 'water'), nm = (it && it.n) || '', R = rng(hash(nm || 'dish'));
+    it = it || {};
+    const all = it.ing || [], ing = all.filter((b) => b !== 'water' && b !== 'salt'), nm = it.n || '', R = rng(hash(nm + all.join()));
+    const burnt = /подгор/.test(nm) || (it.dv && it.dv.burnt);
     const cols = ing.length ? ing.map(ICOL) : ['#c88a3a', '#6ab048', '#e8c070'];
-    const burnt = /подгор/.test(nm);
-    if (it && it.drink) { mug(burnt ? '#3a2a1a' : cols[0], { m: 'lwood', steam: true }); return; }
-    const soup = ((it && it.ing) || []).includes('water') || /суп|похл|уха|щи|отвар|каш|варев|бульон/i.test(nm);
-    if (soup) { bowl(burnt ? '#3a2a1a' : tone(cols[0], -0.2), { steam: !burnt, spoon: true, m: R() < 0.5 ? 'lwood' : '#e8e4dc', band: R() < 0.5 ? '#3a6ab0' : null, inner: () => { for (let i = 0; i < 9; i++) ell(14 + R() * 36, 26 + R() * 7, 1.8 + R() * 1.6, 1.2 + R(), cols[i % cols.length], 0.7); } }); return; }
-    plate();
-    for (let i = 0; i < 11; i++) { const c = cols[i % cols.length], a = 18 + R() * 28, b = 34 + R() * 10 - (i > 6 ? 4 : 0); blob([[a - 4, b + 2], [a - 3, b - 3], [a + 2, b - 4], [a + 4, b + 1], [a, b + 3]], burnt ? '#2a2420' : SH(c, a, b, 4), 1.1); }
-    if (!burnt) { for (let i = 0; i < 3; i++) ell(20 + R() * 24, 30 + R() * 6, 2.4, 1.2, '#5aa040', 0.6, R() * 3); steam(32, 22); } else { x.save(); x.globalAlpha = 0.5; steam(32, 22); x.restore(); }
+    const kind = (b) => (E.Cook && E.Cook.tag ? E.Cook.tag(b).k : '');
+    const ofK = (...ks) => ing.filter((b) => ks.includes(kind(b)));
+    const main = cols[0], C = (i) => (burnt ? ['#2a2420', '#3a2e24', '#1e1814'][i % 3] : cols[i % cols.length]);
+    const herbs = ofK('herb', 'veg').map(ICOL), fruit = ofK('fruit').map(ICOL);
+    const greens = () => { if (burnt) return; for (let i = 0; i < 4; i++) { const a = 18 + R() * 28, b = 28 + R() * 10; rot(a, b, R() * 3, () => blob([[0, 2.4], [-3.4, 0], [0, -2.4], [3.4, 0]], LG(-3, -2, 3, 2, '#9ae070', '#3a8a2a'), 0.7)); } };
+    const smoke = () => { if (burnt) { x.save(); x.globalAlpha = 0.6; steam(32, 20); x.restore(); } else steam(32, 20); };
+    // кусочки в жидкости или на тарелке: мясо — кубики, рыба — ломтики, овощи — полукружья, ягоды — шарики
+    const bit = (b, a, c, s) => {
+      const k = kind(b), col = burnt ? '#2a2420' : ICOL(b);
+      if (k === 'meat') rr(a - 3 * s, c - 2.4 * s, 6 * s, 4.8 * s, 1.4 * s, SH(col, a, c, 4 * s), 0.9);
+      else if (k === 'fish') { ell(a, c, 4 * s, 2.4 * s, SH(col, a, c, 4 * s), 0.9, R() - 0.5); ln(a - 2 * s, c, a + 2 * s, c, 'rgba(200,120,80,0.6)', 0.6, 0); }
+      else if (k === 'fruit') circ(a, c, 2 * s, SH(col, a, c, 2 * s), 0.8);
+      else if (k === 'mush') { ell(a, c - 0.6 * s, 3.4 * s, 2 * s, SH(col, a, c, 3 * s), 0.8); rr(a - 1 * s, c, 2 * s, 2.4 * s, 0.6, '#efe2c8', 0.6); }
+      else if (k === 'herb') rot(a, c, R() * 3, () => blob([[0, 2 * s], [-3 * s, 0], [0, -2 * s], [3 * s, 0]], LG(-3, -2, 3, 2, '#9ae070', '#3a8a2a'), 0.6));
+      else if (k === 'grain') rr(a - 2.6 * s, c - 2 * s, 5.2 * s, 4 * s, 1 * s, SH(col, a, c, 3 * s), 0.8);
+      else ell(a, c, 3 * s, 2 * s, SH(col, a, c, 3 * s), 0.8, R() * 3);
+    };
+    const pieces = (n, x0, y0, w, h, s) => { const src = ing.length ? ing : ['meat']; for (let i = 0; i < n; i++) bit(src[i % src.length], x0 + R() * w, y0 + R() * h, s || 1); };
+    const liquid = (k) => { const L = ofK(k); return L.length ? ICOL(L[0]) : null; };
+    const st = DISH_STYLE(it);
+    switch (st) {
+      case 'fishsoup': case 'soup': {
+        const broth = burnt ? '#3a2a1a' : st === 'fishsoup' ? '#e8c890' : nm.match(/щи/i) ? '#c88a4a' : ofK('mush').length ? '#a87a48' : ofK('meat').length ? '#b86a3a' : ofK('veg').length ? '#d0a050' : tone(main, -0.1);
+        bowl(broth, { steam: !burnt, spoon: true, m: R() < 0.5 ? 'lwood' : '#e8e4dc', band: R() < 0.5 ? (R() < 0.5 ? '#3a6ab0' : '#b83a2a') : null, inner: () => {
+          for (let i = 0; i < 14; i++) ell(12 + R() * 40, 25 + R() * 9, 1 + R(), 0.6, 'rgba(255,230,150,0.45)', 0);
+          pieces(7, 14, 26, 34, 6, 0.9); greens();
+          if (st === 'fishsoup' && !burnt) for (let i = 0; i < 3; i++) circ(20 + i * 10, 28 + R() * 3, 1.2, '#f08030', 0.4);
+        } });
+        if (burnt) { x.save(); x.globalAlpha = 0.6; steam(32, 22); x.restore(); }
+        return;
+      }
+      case 'porridge': {
+        const base = burnt ? '#4a3a2a' : ofK('dairy').length ? '#f4ead0' : /ржан|rye/.test(nm + all.join()) ? '#a87a50' : '#e0c080';
+        bowl(base, { steam: !burnt, spoon: true, m: '#d8c8a8', band: '#a03030', inner: () => {
+          for (let i = 0; i < 40; i++) circ(12 + R() * 40, 25 + R() * 9, 0.7, tone(base, R() < 0.5 ? 0.3 : -0.2), 0);
+          ell(32, 28, 6, 2.6, burnt ? '#3a2a1a' : '#f8d860', 0.6); spot(30, 27.4, 2.6, 0.8, 0.7); // масло
+          if (fruit.length) for (let i = 0; i < 6; i++) circ(18 + R() * 28, 26 + R() * 6, 1.6, SH(fruit[i % fruit.length], 0, 0, 2), 0.6);
+          if (ing.includes('honey')) curve([[18, 27], [26, 30], [36, 27], [44, 30]], 'rgba(240,170,40,0.85)', 1.6, 0);
+        } });
+        return;
+      }
+      case 'tea': {
+        const herb = herbs[0] || '#6ab048', t = burnt ? '#2a1a10' : ing.includes('milk') ? '#d8c8a0' : tone(herb, -0.1);
+        cup(LG(14, 26, 50, 34, tone(t, 0.35), t, tone(t, -0.4)), { steam: true, pat: '#3a6ab0' });
+        if (!burnt) { for (const [a, b, r] of [[22, 29, -0.4], [40, 30.5, 0.5]]) rot(a, b, r, () => blob([[0, 2], [-4, 0], [0, -2], [4, 0]], LG(-4, -2, 4, 2, tone(herb, 0.4), tone(herb, -0.3)), 0.6)); if (ing.includes('honey')) { haft(46, 46, 58, 34, 'lwood', 1.8); ell(58, 33, 3, 2, '#e8a020', 0.8); } }
+        return;
+      }
+      case 'compote': case 'milkdrink': {
+        const liq = burnt ? '#2a1a10' : st === 'milkdrink' ? (ing.includes('honey') ? '#f4dca0' : '#f6f0e4') : /кисель/i.test(nm) ? tone(fruit[0] || main, -0.2) : fruit[0] ? tone(fruit[0], 0.1) : ing.includes('kvass') ? '#6a3a14' : ing.includes('ale') ? '#d89a30' : '#d89a50';
+        if (R() < 0.5 || st === 'milkdrink') jug(liq, { body: st === 'milkdrink' ? '#e0d4c0' : '#c87a48', band: '#7a3a20' });
+        else { goblet(liq, { m: 'lwood' }); }
+        if (!burnt && fruit.length) { for (let i = 0; i < 4; i++) { const a = 44 + (i % 2) * 6, b = 50 + Math.floor(i / 2) * 5; circ(a, b, 2.6, SH(fruit[i % fruit.length], a, b, 2.6), 0.9); } }
+        if (!burnt && herbs.length) rot(16, 50, -0.4, () => blob([[0, 3], [-6, 0], [0, -3], [6, 0]], LG(-6, -3, 6, 3, '#9ae070', '#3a8a2a'), 0.9));
+        return;
+      }
+      case 'jar': {
+        const j = burnt ? '#2a1a10' : tone(fruit[0] || (ing.includes('honey') ? '#e8a020' : main), -0.1);
+        shadow(32, 58, 18, 3);
+        x.beginPath(); x.moveTo(17, 18); x.lineTo(47, 18); x.bezierCurveTo(54, 24, 54, 52, 46, 57); x.lineTo(18, 57); x.bezierCurveTo(10, 52, 10, 24, 17, 18); x.closePath(); fs(RG(28, 38, 2, 26, tone(j, 0.4), j, tone(j, -0.55)), 2);
+        for (let i = 0; i < 9; i++) circ(18 + R() * 28, 26 + R() * 26, 1.8 + R(), rgba('#000000', 0.18), 0);
+        x.beginPath(); x.moveTo(13, 18); x.quadraticCurveTo(20, 8, 32, 7); x.quadraticCurveTo(44, 8, 51, 18); x.closePath(); fs(LG(0, 7, 0, 18, '#f4ecd8', '#c8b090'), 1.6);
+        for (let i = 0; i < 6; i++) circ(17 + i * 6, 15 + (i % 2), 1, '#c83030', 0);
+        ln(13, 19, 51, 19, '#a01818', 2, 1.2); rr(20, 34, 24, 10, 2, '#f4ecd8', 1.2); ln(24, 39, 40, 39, 'rgba(80,50,30,0.6)', 1, 0);
+        spot(19, 30, 2.6, 8, 0.45);
+        return;
+      }
+      case 'pie': case 'sweetpie': {
+        shadow(32, 54, 26, 3.4); ell(32, 40, 27, 12, mat('#b8b0a8', 5, 28, 59, 52), 1.8);
+        const crust = burnt ? '#3a2a1a' : '#e0a050';
+        ell(32, 36, 24, 10, LG(0, 26, 0, 46, tone(crust, 0.35), crust, tone(crust, -0.3)), 1.8);
+        if (st === 'sweetpie') {
+          const f = burnt ? '#1e1410' : fruit[0] ? tone(fruit[0], -0.15) : ing.includes('honey') ? '#e8a020' : '#f4ead0';
+          x.save(); x.beginPath(); x.ellipse(32, 35, 20, 7.8, 0, 0, TAU); x.clip(); x.fillStyle = RG(30, 34, 1, 20, tone(f, 0.3), f, tone(f, -0.4)); x.fillRect(0, 0, 64, 64);
+          for (let i = 0; i < 10; i++) circ(14 + R() * 36, 29 + R() * 12, 1.6, tone(f, 0.4), 0);
+          for (let i = -2; i <= 2; i++) { ln(32 + i * 9 - 5, 26, 32 + i * 9 + 5, 44, tone(crust, 0.2), 2.6, 1); ln(32 + i * 9 + 5, 26, 32 + i * 9 - 5, 44, tone(crust, 0.2), 2.6, 1); }
+          x.restore();
+        } else {
+          // закрытый пирог: купол, надрезы и косичка, из среза видна начинка
+          blob([[9, 38], [12, 26], [24, 17], [40, 17], [52, 26], [55, 38], [32, 44]], LG(0, 16, 0, 44, tone(crust, 0.5), crust, tone(crust, -0.3)), 1.8);
+          curve([[12, 34], [22, 38], [32, 39], [42, 38], [52, 34]], tone(crust, 0.25), 2.4, 1);
+          for (let i = -1; i <= 1; i++) { ln(28 + i * 9, 23, 33 + i * 9, 30, tone(crust, -0.55), 1.6, 0); }
+          for (const [a2, b2] of [[22, 22], [40, 22]]) rot(a2, b2, 0.4, () => blob([[0, 2.4], [-5, 0], [0, -2.4], [5, 0]], LG(-5, -2, 5, 2, tone(crust, 0.5), tone(crust, -0.2)), 0.8));
+          poly([[32, 36], [52, 31], [54, 40]], LG(32, 30, 54, 40, tone(C(0), 0.2), tone(C(0), -0.3)), 1.4);
+          for (let i = 0; i < 4; i++) bit(ing[i % Math.max(1, ing.length)] || 'meat', 44 + i * 2.2, 35 + (i % 2) * 2, 0.5);
+        }
+        for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; circ(32 + Math.cos(a) * 23, 36 + Math.sin(a) * 9.6, 1.9, tone(crust, -0.05), 0.7); }
+        spot(22, 30, 6, 1.6, 0.4);
+        if (!burnt && st === 'pie') greens(); smoke();
+        return;
+      }
+      case 'pies': {
+        board();
+        for (const [a, b] of [[20, 38], [36, 36], [28, 30], [44, 30]]) { blob([[a - 9, b + 2], [a - 6, b - 5], [a + 6, b - 5], [a + 9, b + 2], [a, b + 4]], LG(0, b - 5, 0, b + 4, burnt ? '#4a3020' : '#f0b860', burnt ? '#2a1a10' : '#b86a28'), 1.4); for (let k = -2; k <= 2; k++) ln(a + k * 2.6, b - 4.6, a + k * 2.6 + 1, b - 2, 'rgba(120,60,20,0.6)', 0.8, 0); spot(a - 3, b - 3, 3, 1, 0.4); }
+        smoke(); return;
+      }
+      case 'loaf': {
+        const rye = /ржан|rye/.test(nm + all.join());
+        loaf(rye ? { top: '#8a5a38', mid: '#6a3a1c', bot: '#3a1e0a', slash: '#c89a6a' } : burnt ? { top: '#3a2a1a', mid: '#2a1a10', bot: '#140a04', slash: '#4a3a2a' } : { flour: true });
+        if (!burnt && herbs.length) for (let i = 0; i < 6; i++) circ(14 + R() * 36, 20 + R() * 16, 1, '#4a8a2a', 0);
+        return;
+      }
+      case 'flat': {
+        plate();
+        const fc = burnt ? '#3a2a1a' : /блин/i.test(nm) ? '#f0c060' : /сырник|творож/i.test(nm) ? '#e8b060' : '#e0b060';
+        for (let i = 0; i < 4; i++) { const b = 42 - i * 3.2; ell(32, b, 20 - i * 0.5, 6.4, LG(0, b - 6, 0, b + 6, tone(fc, 0.3), fc, tone(fc, -0.35)), 1.4); for (let k = 0; k < 6; k++) circ(18 + R() * 28, b - 2 + R() * 3, 0.9, tone(fc, -0.4), 0); }
+        const top = fruit[0] || (ing.includes('honey') ? '#e8a020' : ofK('dairy').length ? '#fff8ec' : herbs[0] || null);
+        if (top && !burnt) { blob([[24, 31], [30, 28], [40, 29], [42, 32], [32, 34]], LG(0, 28, 0, 34, tone(top, 0.35), top), 1); if (fruit.length) for (let i = 0; i < 4; i++) circ(26 + i * 4, 30 + (i % 2), 1.8, SH(fruit[0], 0, 0, 2), 0.6); }
+        smoke(); return;
+      }
+      case 'salad': {
+        bowl(burnt ? '#2a2420' : '#5a9a3a', { m: R() < 0.5 ? 'lwood' : '#e8e4dc', inner: () => {
+          for (let i = 0; i < 12; i++) { const a = 12 + R() * 40, b = 22 + R() * 10; rot(a, b, R() * 3, () => blob([[0, 4], [-6, 0], [0, -4], [6, 0]], LG(-6, -4, 6, 4, burnt ? '#3a3020' : tone(herbs[i % Math.max(1, herbs.length)] || '#6ab048', 0.35), burnt ? '#1a1410' : tone(herbs[i % Math.max(1, herbs.length)] || '#6ab048', -0.3)), 0.8)); }
+          pieces(6, 16, 23, 30, 6, 0.8);
+        } });
+        if (!burnt) for (let i = 0; i < 5; i++) { const a = 16 + R() * 32, b = 18 + R() * 8; rot(a, b, R() * 3, () => blob([[0, 4], [-6, 0], [0, -4], [6, 0]], LG(-6, -4, 6, 4, '#9ae070', '#3a8a2a'), 1)); }
+        return;
+      }
+      case 'sweets': {
+        board();
+        const sc = fruit.length ? fruit : ing.includes('honey') ? ['#e8a020'] : ofK('nut').length ? ['#9a5a28'] : [main];
+        if (/козинак|орех/i.test(nm) || ofK('nut').length) { for (let i = 0; i < 3; i++) { const a = 14 + i * 13; rr(a, 30 - i * 2, 12, 9, 2, LG(0, 28, 0, 40, '#f0b850', '#b8701c'), 1.3); for (let k = 0; k < 6; k++) ell(a + 2 + R() * 8, 32 - i * 2 + R() * 5, 1.4, 1, '#7a4418', 0); spot(a + 3, 31 - i * 2, 3, 1, 0.5); } }
+        else { for (let i = 0; i < 6; i++) { const c = burnt ? '#2a1a10' : sc[i % sc.length], a = 14 + (i % 3) * 13, b = 34 - Math.floor(i / 3) * 8; rr(a, b, 11, 8, 2, LG(a, b, a + 11, b + 8, tone(c, 0.45), c, tone(c, -0.4)), 1.3); for (let k = 0; k < 5; k++) circ(a + 2 + R() * 7, b + 1.6 + R() * 4, 0.5, 'rgba(255,255,255,0.8)', 0); spot(a + 3, b + 2, 3, 1, 0.5); } }
+        return;
+      }
+      case 'crayfish': {
+        plate(); x.save(); x.translate(10, 12); x.scale(0.68, 0.68);
+        for (let i = 0; i < 4; i++) { ln(28 - i * 3, 38, 18 - i * 4, 48 + i, '#e04020', 1.2, 1); ln(36 + i * 3, 38, 46 + i * 4, 48 + i, '#e04020', 1.2, 1); }
+        for (let i = 0; i < 5; i++) ell(32, 28 + i * 5, 7 - i * 0.6, 3.4, SH('#e04020', 32, 28 + i * 5, 7), 1.4);
+        ell(32, 22, 7, 6, SH('#e04020', 32, 22, 7), 1.6); x.restore();
+        mug('#d89a30', { m: 'lwood', foam: true }); return;
+      }
+      case 'cutlets': {
+        plate();
+        const cc = burnt ? '#2a1a10' : ofK('fish').length ? '#d8a060' : '#9a5a2a';
+        for (const [a, b] of [[22, 40], [38, 41], [30, 34]]) { ell(a, b, 9, 5.4, SH(cc, a, b, 9), 1.6); for (let k = 0; k < 8; k++) circ(a - 6 + R() * 12, b - 3 + R() * 5, 0.7, tone(cc, 0.4), 0); spot(a - 3, b - 2.4, 3, 1, 0.4); }
+        greens(); smoke(); return;
+      }
+      case 'fish': {
+        plate();
+        const fc = burnt ? '#2a1a10' : '#c88040';
+        x.save(); x.translate(32, 40); x.scale(0.95, 0.95); x.translate(-32, -40);
+        fishShape(30, 40, 0.9, { back: tone(fc, -0.35), side: fc, belly: tone(fc, 0.4), fin: tone(fc, -0.2), grill: true, cooked: true });
+        x.restore();
+        for (let i = 0; i < 3; i++) { const a = 44 + i * 4, b = 46 - i * 2; ell(a, b, 3, 1.4, '#f8e060', 0.8, 0.4); }
+        greens(); if (ing.length > 1) pieces(4, 14, 44, 10, 4, 0.7); smoke(); return;
+      }
+      case 'pan': {
+        shadow(32, 54, 26, 3); ln(46, 40, 62, 48, '#3a2a1a', 4);
+        ell(28, 42, 24, 10, LG(0, 32, 0, 52, '#4a4a52', '#1a1a20'), 2); ell(28, 40, 20, 7, '#2a2a30', 0);
+        x.save(); x.beginPath(); x.ellipse(28, 40, 20, 7, 0, 0, TAU); x.clip(); x.fillStyle = RG(28, 40, 1, 20, burnt ? '#2a2018' : '#8a5a2a', burnt ? '#14100c' : '#4a2a14'); x.fillRect(0, 30, 64, 20);
+        const ms = ofK('mush'); for (let i = 0; i < 7; i++) { const a = 13 + R() * 30, b = 36 + R() * 7; const c = burnt ? '#2a2018' : tone(ms[i % Math.max(1, ms.length)] ? ICOL(ms[i % ms.length]) : '#a8703a', 0.15); ell(a, b, 5.2, 3.2, SH(c, a, b, 4.6), 1.1); ell(a, b + 1, 1.2, 1.4, burnt ? '#3a2a1a' : '#e8d0a0', 0); }
+        pieces(4, 14, 36, 28, 6, 0.7); x.restore(); greens(); smoke(); return;
+      }
+      case 'stew': {
+        x.save(); plate({ m: '#d8c8a8' }); x.restore();
+        const sc = burnt ? '#3a2a1a' : herbs[0] ? tone(herbs[0], -0.1) : '#c88a3a';
+        blob([[12, 42], [16, 34], [30, 30], [46, 32], [52, 40], [44, 48], [22, 48]], RG(30, 38, 2, 22, tone(sc, 0.3), sc, tone(sc, -0.35)), 1.4);
+        pieces(9, 16, 33, 32, 11, 0.9); greens(); smoke(); return;
+      }
+      default: { // жаркое: в горшочке или на тарелке
+        if (R() < 0.5) {
+          shadow(32, 58, 22, 3.4);
+          x.beginPath(); x.moveTo(10, 28); x.bezierCurveTo(8, 50, 20, 58, 32, 58); x.bezierCurveTo(44, 58, 56, 50, 54, 28); x.closePath(); fs(SH('#b05a2a', 28, 40, 26), 2);
+          ln(9, 34, 55, 34, '#7a3414', 2, 0); for (let i = 0; i < 6; i++) circ(16 + i * 6.4, 44, 1.2, '#f0c890', 0);
+          ell(32, 28, 22, 6, '#6a2a10', 1.8);
+          x.save(); x.beginPath(); x.ellipse(32, 28, 20, 4.8, 0, 0, TAU); x.clip(); x.fillStyle = burnt ? '#2a1a10' : '#8a4a20'; x.fillRect(0, 20, 64, 20); pieces(8, 14, 24, 36, 6, 0.9); x.restore();
+          greens(); steam(32, 20);
+        } else {
+          plate(); pieces(12, 16, 32, 32, 12, 1.2); greens(); smoke();
+        }
+      }
+    }
   };
   A.burnt = () => { shadow(32, 54, 22, 3); blob([[12, 44], [16, 28], [30, 22], [48, 26], [52, 42], [36, 50]], SH('#2a2420', 32, 38, 20), 2); for (let i = 0; i < 6; i++) ln(18 + i * 5, 30 + (i % 2) * 4, 22 + i * 5, 40, '#4a3a30', 1, 0); x.save(); x.globalAlpha = 0.5; steam(32, 20); x.restore(); };
   A.mushroom_fried = () => { shadow(32, 54, 26, 3); ln(46, 38, 62, 46, '#3a2a1a', 4); ell(28, 40, 24, 10, LG(0, 30, 0, 50, '#4a4a52', '#1a1a20'), 2); ell(28, 38, 20, 7, '#2a2a30', 0); for (const [a, b] of [[20, 36], [30, 34], [38, 38], [26, 40]]) { ell(a, b, 5, 3, SH('#a8703a', a, b, 5), 1.2); ell(a, b + 1, 1.4, 1.6, '#e8d0a0', 0); } for (const [a, b] of [[34, 40], [18, 39]]) ell(a, b, 2, 1, '#6aa040', 0); };
@@ -938,21 +1112,90 @@
   // Кеш и вход
   // ============================================================
   const cache = new Map();
+  // ---------- живописная обработка поверх рисунка ----------
+  // Как у нарисованных вручную иконок RPG: объём светом слева сверху, тёплый контровой свет по краю,
+  // тень по нижней кромке своего же цвета, одна звёздочка-блик на металле и стекле, зерно краски,
+  // чуть сочнее цвет. Тень под вещью — мягче. Всё — составными режимами холста, один раз на рисунок.
+  let grainCv = null;
+  function grainOf() {
+    if (grainCv) return grainCv;
+    grainCv = document.createElement('canvas'); grainCv.width = grainCv.height = SZ;
+    const g = grainCv.getContext('2d'), im = g.createImageData(SZ, SZ), R = rng(77);
+    for (let i = 0; i < SZ * SZ; i++) { const v = R(), l = v > 0.5 ? 255 : 0; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = l; im.data[i * 4 + 3] = Math.abs(v - 0.5) * 70; }
+    g.putImageData(im, 0, 0);
+    return grainCv;
+  }
+  const SHINY = /sword|dagger|knife|axe|mace|spear|pick|shovel|hammer|blade|helm|plate|chain|scale|gauntlet|ring|amulet|pendant|crown|shield|crystal|shard|gem|pearl|p_|potion|bottle|flask|holy|coin|ingot|nugget|lantern|mirror|star/;
+  function polish(c, it) {
+    const W = c.width, H = c.height;
+    const src = document.createElement('canvas'); src.width = W; src.height = H;
+    const s = src.getContext('2d');
+    // сочнее и чуть контрастнее
+    try { s.filter = 'saturate(1.18) contrast(1.07)'; } catch (e) { /* */ }
+    s.drawImage(c, 0, 0); s.filter = 'none';
+    // маска силуэта
+    const mk = (dx, dy) => { const m = document.createElement('canvas'); m.width = W; m.height = H; const g = m.getContext('2d'); g.drawImage(c, dx, dy); return m; };
+    const band = (dx, dy, col) => {
+      // кромка: силуэт минус силуэт, сдвинутый внутрь
+      const m = mk(0, 0), g = m.getContext('2d');
+      g.globalCompositeOperation = 'destination-out'; g.drawImage(c, dx, dy);
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, W, H);
+      return m;
+    };
+    // объём: свет слева сверху, сумрак справа снизу
+    s.save(); s.globalCompositeOperation = 'source-atop';
+    const g1 = s.createLinearGradient(0, 0, W, H);
+    g1.addColorStop(0, 'rgba(255,244,220,0.20)'); g1.addColorStop(0.45, 'rgba(255,244,220,0)'); g1.addColorStop(0.62, 'rgba(30,16,40,0)'); g1.addColorStop(1, 'rgba(30,16,40,0.30)');
+    s.fillStyle = g1; s.fillRect(0, 0, W, H);
+    // зерно краски
+    s.globalAlpha = 0.5; s.globalCompositeOperation = 'source-atop'; s.drawImage(grainOf(), 0, 0); s.globalAlpha = 1;
+    s.restore();
+    // тень по нижней правой кромке и тёплый контровой свет по верхней левой
+    s.save(); s.globalAlpha = 0.55; s.drawImage(band(-3, -3, 'rgb(28,14,30)'), 0, 0); s.restore();
+    s.save(); s.globalCompositeOperation = 'lighter'; s.globalAlpha = 0.5; s.drawImage(band(3, 3, 'rgb(255,226,170)'), 0, 0); s.restore();
+    // рамка-ореол: мягкая тёмная обводка снаружи, чтобы вещь читалась на любом фоне
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const o = out.getContext('2d');
+    o.save(); o.shadowColor = 'rgba(0,0,0,0.75)'; o.shadowBlur = 5; o.shadowOffsetY = 2; o.drawImage(src, 0, 0); o.restore();
+    o.drawImage(src, 0, 0);
+    // блик-звёздочка на блестящем: в самой светлой точке верхней левой части
+    const b = it && it.b ? it.b : '';
+    if (SHINY.test(b) || it.art) {
+      const d = s.getImageData(0, 0, W, H).data;
+      let best = -1, bx = 0, by = 0;
+      for (let y = 4; y < H * 0.7; y += 2) for (let xx = 4; xx < W * 0.75; xx += 2) {
+        const i = (y * W + xx) * 4; if (d[i + 3] < 250) continue;
+        const l = d[i] + d[i + 1] + d[i + 2] - (xx + y) * 1.2;
+        if (l > best) { best = l; bx = xx; by = y; }
+      }
+      if (best > 480) {
+        o.save(); o.globalCompositeOperation = 'lighter';
+        const r = W * 0.075, gg = o.createRadialGradient(bx, by, 0, bx, by, r);
+        gg.addColorStop(0, 'rgba(255,255,240,0.9)'); gg.addColorStop(1, 'rgba(255,255,240,0)');
+        o.fillStyle = gg; o.fillRect(bx - r, by - r, r * 2, r * 2);
+        o.fillStyle = 'rgba(255,255,250,0.95)';
+        for (const [w, h] of [[r * 1.3, 1.6], [1.6, r * 1.3]]) { o.beginPath(); o.ellipse(bx, by, w, h, 0, 0, TAU); o.fill(); }
+        o.restore();
+      }
+    }
+    const cg = c.getContext('2d'); cg.clearRect(0, 0, W, H); cg.drawImage(out, 0, 0);
+  }
   UI.itemArtHas = (it) => !!(it && A[it.b]);
   UI.itemArt = function (it) {
     if (!it) return null;
     const f = A[it.b];
     if (!f) return null;
-    const key = it.b + (it.b === 'dish' ? '|' + (it.n || '') : '') + (it.art ? '|a' : '');
+    const key = it.b + (it.b === 'dish' ? '|' + (it.n || '') + '|' + (it.dv ? it.dv.s : '') + '|' + (it.ing || []).join() : '') + (it.art ? '|a' : '');
     let c = cache.get(key);
     if (c) return c;
-    if (cache.size > 260) cache.clear();
+    if (cache.size > 700) cache.clear();
     c = document.createElement('canvas'); c.width = c.height = SZ;
     x = c.getContext('2d'); x.save(); x.scale(K, K); x.lineJoin = 'round'; x.lineCap = 'round';
     try { f(it); } catch (e) { x.restore(); x = null; if (window.console) console.warn('itemArt', it.b, e); return null; }
     x.restore();
     if (it.art) { x.save(); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, SZ, SZ); g.addColorStop(0.25, 'rgba(255,220,255,0)'); g.addColorStop(0.5, 'rgba(255,220,255,0.28)'); g.addColorStop(0.75, 'rgba(255,220,255,0)'); x.fillStyle = g; x.fillRect(0, 0, SZ, SZ); x.restore(); }
     x = null;
+    if (!UI.ICON_FLAT) { try { polish(c, it); } catch (e) { /* без обработки */ } }
     cache.set(key, c);
     return c;
   };
