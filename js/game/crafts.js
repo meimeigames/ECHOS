@@ -48,7 +48,14 @@
     const [out, q, need, hrs, o] = r;
     if (o && o.once && G.S.taken[out]) { Gm.msg('Такую вещь в мире уже сделали. Второй не будет.'); return; }
     if (!have(need)) { Gm.msg('Не хватает: ' + needStr(need) + '.', '#c0a080'); return; }
-    play(st, r, (res) => {
+    play(st, r, (res) => CR.apply(st, r, res));
+  }
+  CR.have = have; CR.needStr = needStr; CR.nm = nm;
+  CR.canMake = (r) => { const o = r[4]; return !(o && o.once && G.S.taken[r[0]]) && have(r[2]); };
+  // итог работы у станции: res = { ok, q } — из мини-игры (окна или верстака в 3D)
+  CR.apply = function (st, r, res) {
+    const [out, q, need, hrs, o] = r;
+    {
       if (!have(need)) return;
       if (!res || !res.ok) {
         // не вышло: пропадает часть первого материала, полдела времени
@@ -82,8 +89,9 @@
       if (st === 'ANVIL') Gm.cnt('forged');
       Gm.xp(3 + hrs * 2 + (fine ? 5 : 0));
       Gm.endTurn(Math.max(1, hrs) * 6);
-    });
-  }
+    }
+  };
+  CR.repairList = () => repairList(); CR.repair = (it) => repair(it);
   // починка у наковальни
   function repairList() {
     const P = G.P;
@@ -176,6 +184,7 @@
     }
     const def = R[st];
     if (!def) return;
+    if (UI.craft3d && !UI.CRAFT_LIST) { UI.craft3d(st, def); return; }
     const items = () => {
       const out = def.list.map((r) => {
         const [o, q, need, hrs, op] = r;
