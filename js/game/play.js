@@ -523,7 +523,7 @@
     Ent.hourly();
     dynamicTiles(m);
     // ночные земли исчезают на рассвете
-    if (m.nightland && !Gm.night()) { Gm.msg('Туман рассеивается — и вместе с ним уходит земля под ногами. Ты стоишь там, откуда пришёл[|а].', '#a0b0ff'); Gm.expel(); return; }
+    if (m.nightland && !Gm.night()) { Gm.msg('Туман рассеивается — и вместе с ним уходит земля под ногами. Ты стоишь там, откуда приш[ёл|ла].', '#a0b0ff'); Gm.expel(); return; }
     if (m.kind === 'over' && m.rid != null && m.key.endsWith(':c') && E.Sim.variant(m.rid) !== 'c') { Gm.msg('Остров тихо уходит под воду. Туман смыкается.', '#a0b0ff'); Gm.expel(); return; }
     if (m.kind === 'over' && m.rid != null && m.key.endsWith(':i') && E.Sim.variant(m.rid) !== 'i') { Gm.msg('Остров погружается в море.', '#a0b0ff'); Gm.expel(); return; }
     // события вокруг

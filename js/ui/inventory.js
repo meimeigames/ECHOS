@@ -474,7 +474,10 @@
         if (cur) {
           const tip = UI.itemTip(cur);
           if (!narrow) {
-            const ix = x0 + W - IW - 1, iy = y0 + 3, big = Math.min(IW * t.cw - 16, 9 * t.ch);
+            const ix = x0 + W - IW - 1, iy = y0 + 3;
+            // картинка уступает место описанию на низком экране: под ней — имя и хотя бы несколько строк текста
+            const need = Math.min(6, U.wrap(tip.slice(1).join(' · '), IW - 2).length);
+            const big = Math.max(3 * t.ch, Math.min(IW * t.cw - 16, 9 * t.ch, (y0 + H - 3 - iy - 2 - need) * t.ch));
             t.post.push((ctx) => {
               const bx = ix * t.cw + (IW * t.cw - big) / 2, by = iy * t.ch;
               drawPlate(ctx, bx - 8, by - 4, big + 16, big + 8, cur.art);

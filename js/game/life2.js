@@ -150,7 +150,7 @@
       const tr = n.traits || [];
       if (!daily('compl')) return 'Ты сегодня уже говорил[|а] мне приятное. Не перехвали.';
       cnt('compliments');
-      if (rnd() < 0.6 + (G.P.st.luck || 0) * 0.02 - (tr.includes('proud') ? 0.2 : 0)) { Gm.op(id, 4); return pick(['*краснеет* Да ну тебя…', 'Ох. Спасибо. Мне давно такого не говорили.', '*улыбается* Льстец[|льстица]. Но приятный.', 'Ещё скажи — и я поверю.']); }
+      if (rnd() < 0.6 + (G.P.st.luck || 0) * 0.02 - (tr.includes('proud') ? 0.2 : 0)) { Gm.op(id, 4); return pick(['*краснеет* Да ну тебя…', 'Ох. Спасибо. Мне давно такого не говорили.', '*улыбается* [Льстец|Льстица]. Но приятный.', 'Ещё скажи — и я поверю.']); }
       Gm.op(id, -1); return pick(['Это ты всем так говоришь?', 'Хм. Чего тебе надо?', '*закатывает глаза*']);
     } });
     const k = opts.findIndex((o) => /^Подарить/.test(o.t));
@@ -178,7 +178,7 @@
     const me = cheat ? 7 + Math.floor(rnd() * 6) : 2 + Math.floor(rnd() * 6) + Math.floor(rnd() * 6);
     const he = 2 + Math.floor(rnd() * 6) + Math.floor(rnd() * 6);
     cnt('dice_games');
-    if (cheat && rnd() < 0.12) { P.gold -= 3; Gm.op(e.npc, -20); Life.remember(e.npc, 'жульничал[|а] со мной в кости', -5); return 'Стоп! *хватает тебя за руку* Кости-то с грузом! Жулик[|жульница]! Монеты — мне, и чтоб духу твоего тут не было!'; }
+    if (cheat && rnd() < 0.12) { P.gold -= 3; Gm.op(e.npc, -20); Life.remember(e.npc, 'жульничал[|а] со мной в кости', -5); return 'Стоп! *хватает тебя за руку* Кости-то с грузом! [Жулик|Жульница]! Монеты — мне, и чтоб духу твоего тут не было!'; }
     Gm.msg('Ты выбрасываешь ' + me + ', ' + (n.first || 'соперник') + ' — ' + he + '.', '#c0c0a0');
     if (me > he) { Gm.give('gold', 3, true); Gm.msg('+3 монеты', '#e8c860'); return pick(['Тьфу! Везёт же некоторым.', 'Ладно, твоя взяла. Ещё кон?', '*ворчит* Кости у тебя заговорённые.']); }
     if (me < he) { P.gold -= 3; return pick(['Ха! Моя! Ещё сыграем?', 'Кости любят меня. Не обижайся.', '*сгребает монеты* Спасибо за угощение!']); }
@@ -552,7 +552,7 @@
     const P = G.P, m = G.map, s = S(), L = Life.mk({});
     // карта сокровищ
     const tm = P.inv.find((i) => i.b === 'treasure_map' && i.tgt != null);
-    if (tm && m.kind === 'over' && m.rid === tm.tgt) { Gm.removeItem(tm); Gm.give('gold', 60 + Math.floor(rnd() * 90)); Gm.give(Life.curio('rare')); Gm.give(Life.curio('rare')); E.UI.popup('Клад!', 'Река, три холма, крестик… Здесь! Ты копаешь руками, ножом, чем придётся — и упираешься в крышку сундучка. Монеты, вещицы, истлевшая записка: «Тому, кто дошёл». Ты дошёл[|ла].'); cnt('secrets'); cnt('treasures'); Gm.endTurn(40); return; }
+    if (tm && m.kind === 'over' && m.rid === tm.tgt) { Gm.removeItem(tm); Gm.give('gold', 60 + Math.floor(rnd() * 90)); Gm.give(Life.curio('rare')); Gm.give(Life.curio('rare')); E.UI.popup('Клад!', 'Река, три холма, крестик… Здесь! Ты копаешь руками, ножом, чем придётся — и упираешься в крышку сундучка. Монеты, вещицы, истлевшая записка: «Тому, кто дошёл». Ты дош[ёл|ла].'); cnt('secrets'); cnt('treasures'); Gm.endTurn(40); return; }
     // слух про яблоню
     if (L.flag('apple_tree_cache') && w.outside) { for (const [dx, dy] of U.DIR8) { const t = m.tiles[(P.y + dy) * m.w + P.x + dx]; if (t === T.TREE) { L.flag('apple_tree_cache', 0); Gm.give('gold', 20 + Math.floor(rnd() * 30)); Gm.give('silver_ring'); msg('Под корнями старого дерева — холщовый мешочек. Сон того мужика не врал: монеты и серебряное колечко.', '#ffe0a0'); cnt('secrets'); Gm.endTurn(15); return; } } }
     const k = m.key + ':' + day();

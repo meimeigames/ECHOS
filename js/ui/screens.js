@@ -46,7 +46,7 @@
           if (isSel) s.selY = y;
           y++;
         }
-        if (items.length > listH) t.text(x0 + W - 8, y0 + H - 1, ' ' + (s.sel + 1) + '/' + items.length + ' ', COL.dim, COL.panel);
+        if (items.length > listH) { const pg = ' ' + (s.sel + 1) + '/' + items.length + ' '; t.text(x0 + W - pg.length - 4, y0 + H - 1, pg, COL.dim, COL.panel); } // не на завитке угла
         if (!items.length) t.text(x0 + 2, y, o.empty || '(пусто)', COL.dim, COL.panel);
         if (o.footer) t.text(x0 + 2, y0 + H - 2, fmt(typeof o.footer === 'function' ? o.footer(items[s.sel]) : o.footer), COL.dim, COL.panel, W - 4);
         // описание выбранного — сбоку, если мышь не наведена и есть место (клавиатура)
@@ -91,7 +91,7 @@
         const vis = H - 4;
         s.max = Math.max(0, lines.length - vis);
         for (let k = 0; k < vis + 1 && k + s.scroll < lines.length; k++) t.rich(x0 + 2, y0 + 1 + k, lines[k + s.scroll], COL.text, W - 4);
-        t.text(x0 + W - 12, y0 + H - 1, ' [дальше] ', COL.dim, COL.panel);
+        t.text(x0 + W - 14, y0 + H - 1, ' [дальше] ', COL.dim, COL.panel);
         t.hot(0, 0, t.cols, t.rows, () => { UI.pop(); if (o && o.then) o.then(); });
       },
       key(c) {

@@ -191,6 +191,54 @@ window.EOF = window.EOF || {};
     w[0] = r;
     return w.join(' ');
   };
+  // Полное имя жителя в падеже: имя — как выше, фамилия/прозвище — по своему окончанию
+  // (Голованов → Голованова/Голованову/Головановым; Гвоздова → Гвоздовой; Сырная Корка → Сырной Корки).
+  // Слова после строчного («с Тёплого Луга», «из Дома Пепла») не трогаются.
+  const SFN = { gen: U.gen, dat: U.dat, acc: U.acc, ins: U.ins };
+  const surCase = function (w, sex, c, after) {
+    const lw = w.toLowerCase(), l2 = lw.slice(-2), l3 = lw.slice(-3), l1 = lw.slice(-1), p = lw.slice(-2, -1);
+    const st = (n) => w.slice(0, w.length - n);
+    if (sex !== 'f' && lw.length >= 5 && /(ов|ев|ёв|ин|ын)$/.test(lw)) return w + { gen: 'а', dat: 'у', acc: 'а', ins: 'ым' }[c];
+    if (sex === 'f' && lw.length >= 6 && /(ова|ева|ёва|ина|ына)$/.test(lw)) return st(1) + { gen: 'ой', dat: 'ой', acc: 'у', ins: 'ой' }[c];
+    if (l2 === 'ая') return st(2) + ('жшчщ'.includes(lw.slice(-3, -2)) ? { gen: 'ей', dat: 'ей', acc: 'ую', ins: 'ей' } : { gen: 'ой', dat: 'ой', acc: 'ую', ins: 'ой' })[c];
+    if (l2 === 'ое') return st(2) + { gen: 'ого', dat: 'ому', acc: 'ое', ins: 'ым' }[c];
+    if (l2 === 'ее') return st(2) + { gen: 'его', dat: 'ему', acc: 'ее', ins: 'им' }[c];
+    // существительное среднего рода — только после прилагательного («Каменное Сердце» → «Каменного Сердца»)
+    if (after && l1 === 'о') return st(1) + { gen: 'а', dat: 'у', acc: 'о', ins: 'ом' }[c];
+    if (after && l1 === 'е') { const hard = 'цшжчщ'.includes(p); return st(1) + { gen: hard ? 'а' : 'я', dat: hard ? 'у' : 'ю', acc: 'е', ins: 'ем' }[c]; }
+    if (l2 === 'яя') return st(2) + { gen: 'ей', dat: 'ей', acc: 'юю', ins: 'ей' }[c];
+    if (sex !== 'f' && (l2 === 'ый' || l2 === 'ой')) return st(2) + { gen: 'ого', dat: 'ому', acc: 'ого', ins: 'ым' }[c];
+    if (sex !== 'f' && l2 === 'ий') return st(2) + ('гкхжшчщ'.includes(lw.slice(-3, -2)) ? { gen: 'ого', dat: 'ому', acc: 'ого', ins: 'им' } : { gen: 'его', dat: 'ему', acc: 'его', ins: 'им' })[c];
+    if (l1 === 'а') return st(1) + { gen: (VEL + 'ц').includes(p) ? (p === 'ц' ? 'ы' : 'и') : 'ы', dat: 'е', acc: 'у', ins: 'жшчщц'.includes(p) ? 'ей' : 'ой' }[c];
+    if (l1 === 'я') return st(1) + { gen: 'и', dat: 'е', acc: 'ю', ins: 'ей' }[c];
+    if (sex === 'f') return w;
+    if (after && /[^аеёиоуыэюя]ей$/.test(lw)) return st(2) + 'ь' + { gen: 'я', dat: 'ю', acc: 'я', ins: 'ём' }[c];
+    if (after && /[^аеёиоуыэюя]оть$/.test(lw)) return st(3) + 'т' + { gen: 'я', dat: 'ю', acc: 'я', ins: 'ем' }[c];
+    if (l1 === 'й' || l1 === 'ь') return st(1) + { gen: 'я', dat: 'ю', acc: 'я', ins: 'ем' }[c];
+    if ('бвгджзклмнпрстфхцчшщ'.includes(l1)) {
+      let b = w;
+      if (lw.length > 4 && /[чшжщ]ок$/.test(lw)) b = st(2) + 'к';
+      if (l3 === 'нёк') b = st(2) + 'ьк';
+      return b + { gen: 'а', dat: 'у', acc: 'а', ins: 'жшчщц'.includes(b.slice(-1)) ? 'ем' : 'ом' }[c];
+    }
+    return w;
+  };
+  U.nameCase = function (name, sex, c) {
+    if (!name || !SFN[c]) return name;
+    const w = String(name).split(' '), w0 = w.slice();
+    w[0] = SFN[c](w[0], sex).split(' ')[0];
+    const PREP = /^(без|из|с|со|у|от|под|над|за|при|до|в|во|на)$/i;
+    const ADJ = /(ая|яя|ый|ий|ой|ое|ее)$/i;
+    for (let i = 1; i < w.length; i++) {
+      if (!w[i] || w[i][0] === w[i][0].toLowerCase() || PREP.test(w[i])) break;
+      // третье слово и дальше — только после прилагательного («Сырная Корка»), а «Сын Пепла» не трогаем
+      if (i >= 2 && !ADJ.test(w0[i - 1])) break;
+      // прозвище из двух слов («Горный Ручей») склоняется само по себе, по своему роду, а не по полу носителя
+      const phrase = i >= 2 || (ADJ.test(w0[i]) && w0.length > i + 1 && !PREP.test(w0[i + 1]));
+      w[i] = surCase(w[i], phrase ? 'x' : sex, c, i >= 2);
+    }
+    return w.join(' ');
+  };
   // Прилагательное по роду из мужской формы
   U.adj = function (m, g) {
     if (!g || g === 'm') return m;

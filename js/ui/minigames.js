@@ -107,7 +107,7 @@
         lines.forEach((l, i) => t.text(x0 + 2, y0 + 1 + i, l, COL.dim, COL.panel, W - 4));
         const left = o.type === 'hold' ? '' : o.type === 'seq' ? 'Верно: ' + st.i + ' / ' + st.seq.length : 'Попаданий: ' + st.good + ' / ' + o.need;
         t.text(x0 + 2, y0 + H - 2, left + (o.tries < 99 && o.type !== 'hold' ? '   Промахов: ' + st.bad + ' / ' + o.tries : '') + (st.msg ? '   ' + st.msg : ''), st.msg ? COL.accent : COL.text, COL.panel, W - 4);
-        t.text(x0 + W - 15, y0 + H - 1, ' Esc — бросить ', COL.faint, COL.panel);
+        t.text(x0 + W - 19, y0 + H - 1, ' Esc — бросить ', COL.faint, COL.panel);
         t.hot(0, 0, t.cols, t.rows, () => { if (o.type === 'hold') return; if (o.type === 'seq') return; press(); });
         // «повтори знаки»: четыре кнопки — касанием или мышью (на телефоне стрелок нет)
         if (o.type === 'seq') {

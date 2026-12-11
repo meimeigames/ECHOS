@@ -120,7 +120,14 @@
     const gap = fpx * 0.35, total = cells.reduce((s, c) => s + c.w + gap, 0) + fpx * 0.8;
     let x = v.vx0 + v.vw / 2 - total / 2;
     // над панелью 1–0 (на телефоне), иначе — у нижнего края
-    const y = v.vy0 + v.vh - fpx * ((E.UI.phone && E.UI.phone.on) ? 6.2 : 2.6), h = fpx * 1.6;
+    let y = v.vy0 + v.vh - fpx * ((E.UI.phone && E.UI.phone.on) ? 6.2 : 2.6);
+    const h = fpx * 1.6;
+    // памятка управления в левом нижнем углу: полоска сдвигается вправо, а если не влезает — встаёт над ней
+    const mb = UI.memoBox;
+    if (mb && x < mb.x1 + gap && y + h > mb.y0 - fpx) {
+      if (mb.x1 + fpx + total <= v.vx0 + v.vw - 4) x = mb.x1 + fpx;
+      else y = mb.y0 - h * 1.6;
+    }
     const cur = P.eq.hand || null;
     cells.forEach((c, i) => {
       // разделители: пояс | спина

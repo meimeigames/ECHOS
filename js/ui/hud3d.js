@@ -118,11 +118,13 @@
         if (r.ic && UI.drawFxIcon) { const isz = Math.round(lh * 0.92); ctx.save(); if (r.dim) ctx.globalAlpha = 0.45; UI.drawFxIcon(ctx, r.ic, x0 + 2 + ctx.measureText(r.t.split(' ')[0] + ' ').width, y - isz / 2, isz, true); ctx.restore(); }
       });
     }
+    UI.memoBox = null;
     if (lines.length) {
       ctx.font = fpx * 0.9 + 'px ' + t.family; ctx.textAlign = 'left';
       const lh = fpx * 1.25, w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + fpx;
       const x0 = phone ? v.vx0 + (v.vw - w) / 2 : v.vx0 + 10, y0 = phone ? v.vy0 + v.vh * 0.3 : v.vy0 + v.vh - 12 - lines.length * lh;
       ctx.fillStyle = 'rgba(10,8,6,0.55)'; ctx.fillRect(x0 - 4, y0 - 4, w, lines.length * lh + 6);
+      UI.memoBox = { x0: x0 - 4, y0: y0 - 4, x1: x0 - 4 + w, y1: y0 + lines.length * lh + 2 }; // полоска пояса обходит памятку
       ctx.fillStyle = '#d8cca8';
       lines.forEach((l, i) => ctx.fillText(l, x0 + fpx * 0.3, y0 + lh * (i + 0.5)));
     }

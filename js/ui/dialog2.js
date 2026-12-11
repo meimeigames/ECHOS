@@ -150,7 +150,14 @@
         const look = n ? (Gm.knows(e.npc) ? U.cap(n.look) : '') : '';
         const tags = n && SO ? SO.tags(e.npc) : [];
         const mood = n && UI.moodWord ? UI.moodWord(e) : '';
-        const head = [look, tags.length ? Gm.fmt(tags.join(' · '), n) : '', mood ? '(' + mood + ')' : ''].filter(Boolean).join('   ');
+        const parts = [look, tags.length ? Gm.fmt(tags.join(' · '), n) : '', mood ? '(' + mood + ')' : ''].filter(Boolean);
+        // не влезает — сжимаем промежутки, потом укорачиваем облик (настроение и черты важнее), а не режем на полуслове
+        let head = parts.join('   ');
+        if (head.length > W - 4) head = parts.join('  ');
+        if (head.length > W - 4 && look && parts.length > 1) {
+          const rest = parts.slice(1).join('  '), room = W - 4 - rest.length - 3;
+          head = room >= 8 ? look.slice(0, room - 1).replace(/[\s,]+\S*$/, '') + '…  ' + rest : rest;
+        }
         t.text(x0 + 2, y, head.slice(0, W - 4), '#a89cb8', COL.panel);
         y++;
         if (n && SO) {
