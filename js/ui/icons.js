@@ -147,7 +147,7 @@
   function icon(id, px, bg) {
     px = Math.max(8, Math.round(px));
     const dpr = Math.min(3, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), S2 = Math.round(px * dpr);
-    const key = id + '|' + S2 + '|' + (bg ? 1 : 0);
+    const key = id + '|' + S2 + '|' + (bg ? 1 : 0) + (E.Pixel && E.Pixel.on() ? 'p' : '');
     let cv = cache.get(key);
     if (cv) return cv;
     const [pn, col] = pick(id), fn = GL[pn] || GL.dot;
@@ -165,13 +165,22 @@
       g.fillStyle = gl; g.fillRect(0, 0, 64, 64);
       g.save(); g.translate(32, 32); g.scale(0.86, 0.86); g.translate(-32, -32); fn(g, col); g.restore();
     }
+    if (E.Pixel && E.Pixel.on()) {
+      // пиксель-арт: сетка до 32 точек, крупнее — целым множителем, чтобы точки были ровные
+      try {
+        const k = Math.max(1, Math.round(S2 / 32)), N = Math.max(10, Math.floor(S2 / k));
+        const pc = E.Pixel.make(cv, N, { colors: bg ? 11 : 8, pad: bg ? 0 : 1, shadow: false, alpha: bg ? 120 : 140, sat: 1.1 });
+        const u = E.Pixel.up(pc, S2); u.css = px; cv = u;
+      } catch (e) { /* останется рисунок */ }
+    }
     if (cache.size > 600) cache.clear();
     cache.set(key, cv);
     return cv;
   }
   UI.fxIcon = (id, px) => icon(id, px, true);
   UI.fxIconBare = (id, px) => icon(id, px, false);
-  UI.drawFxIcon = (ctx, id, x, y, px, bare) => { const c = icon(id, px, !bare); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c, Math.round(x), Math.round(y), c.css, c.css); };
+  UI.drawFxIcon = (ctx, id, x, y, px, bare) => { const c = icon(id, px, !bare); ctx.save(); ctx.imageSmoothingEnabled = !c.pixel; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c, Math.round(x), Math.round(y), c.css, c.css); ctx.restore(); };
+  UI.fxIconReset = () => cache.clear();
   UI.fxGlyphs = () => Object.keys(GL);
   UI.fxColor = (id) => pick(id)[1];
   // значок заклинания по стихии (или по школе)

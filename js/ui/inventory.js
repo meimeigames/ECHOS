@@ -383,7 +383,7 @@
           tabs.push({ y: ty, on, hands: c.k === 'hands' });
           t.fill(x0 + 1, ty, TW, 2, ' ', COL.text, PB);
           const ic = c.bag ? UI.itemIcon(c.bag) : null, yy = ty;
-          if (ic) t.post.push((ctx) => { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, (x0 + 1.4) * t.cw, (yy + 0.15) * t.ch, t.ch * 1.7, t.ch * 1.7); });
+          if (ic) t.post.push((ctx) => { ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, (x0 + 1.4) * t.cw, (yy + 0.15) * t.ch, t.ch * 1.7, t.ch * 1.7); });
           t.text(x0 + 2 + (ic ? 3 : 0), ty, c.n.slice(0, TW - 4 - (ic ? 3 : 0)), on ? '#f0d890' : c.k === 'hands' ? '#e08070' : COL.text, PB);
           t.text(x0 + 2 + (ic ? 3 : 0), ty + 1, c.items.length + (c.k === 'hands' ? '' : '/' + c.cap), c.items.length >= c.cap && c.k !== 'hands' ? '#e0a070' : COL.dim, PB);
           const ii = i;
@@ -394,7 +394,7 @@
         ty = Math.max(ty, y0 + H - 7);
         t.text(x0 + 2, ty, 'В руках:', COL.dim, PB); ty++;
         const held = [P.eq.hand, P.eq.off].filter(Boolean);
-        held.forEach((it, i) => { const ic = UI.itemIcon(it), yy = ty, xx = x0 + 2 + i * 5; t.post.push((ctx) => { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, xx * t.cw, yy * t.ch, t.ch * 2, t.ch * 2); }); t.hot(xx, yy, 4, 2, (h, cx, cy, btn, px, py) => { s.wheel = mkWheel(it, px, py); UI.render(); }, { tip: () => UI.itemTip(it) }); });
+        held.forEach((it, i) => { const ic = UI.itemIcon(it), yy = ty, xx = x0 + 2 + i * 5; t.post.push((ctx) => { ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, xx * t.cw, yy * t.ch, t.ch * 2, t.ch * 2); }); t.hot(xx, yy, 4, 2, (h, cx, cy, btn, px, py) => { s.wheel = mkWheel(it, px, py); UI.render(); }, { tip: () => UI.itemTip(it) }); });
         if (!held.length) t.text(x0 + 2, ty, 'пусто', COL.faint, PB);
         t.text(x0 + 2, y0 + H - 3, 'O — одежда', COL.dim, PB);
         t.hot(x0 + 2, y0 + H - 3, 11, 1, () => { UI.outfit(); });
@@ -441,7 +441,8 @@
             if (!it) continue;
             const hv = s.hv[i] || 0;
             const lift = hv * cs * 0.16, sc = 1 + hv * 0.1;
-            const isz = (cs - pad * 2) * 0.8 * sc;
+            let isz = (cs - pad * 2) * 0.8 * sc;
+            if (UI.iconPx() && hv < 0.02) isz = Math.max(32, Math.round(isz / 16) * 16); // ровные точки: размер кратен сетке
             const ix = cx + cs / 2 - isz / 2, iy = cy + cs / 2 - isz / 2 - lift;
             // тень под выдвинутой вещью
             if (hv > 0.02) { ctx.fillStyle = 'rgba(0,0,0,' + (0.45 * hv) + ')'; ctx.beginPath(); ctx.ellipse(cx + cs / 2, cy + cs - pad * 1.6, isz * 0.38, isz * 0.08, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -449,7 +450,7 @@
             { const au = UI.itemAura(it), gx = cx + cs / 2, gy = cy + cs / 2 - lift * 0.5, gr = qs * 0.62, a = au[1] * (1 + hv * 0.6) * (it.art ? 0.8 + 0.2 * Math.sin(performance.now() / 420) : 1);
               const ag = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr); ag.addColorStop(0, 'rgba(' + au[0] + ',' + a + ')'); ag.addColorStop(0.6, 'rgba(' + au[0] + ',' + a * 0.35 + ')'); ag.addColorStop(1, 'rgba(' + au[0] + ',0)');
               ctx.fillStyle = ag; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); }
-            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(UI.itemIcon(it), ix, iy, isz, isz);
             if (it.q > 1) { ctx.font = 'bold ' + Math.max(10, Math.round(cs * 0.2)) + 'px ' + t.family; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#000'; ctx.fillText('×' + it.q, cx + cs - pad - 1, cy + cs - pad + 1); ctx.fillStyle = '#f0e0b0'; ctx.fillText('×' + it.q, cx + cs - pad - 2, cy + cs - pad); }
             if (it.mw) { const k = U.clamp(it.wr / it.mw, 0, 1); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(cx + pad + 3, cy + cs - pad - 4, cs - pad * 2 - 6, 3); ctx.fillStyle = k > 0.5 ? '#7ac060' : k > 0.2 ? '#d8b040' : '#d05040'; ctx.fillRect(cx + pad + 3, cy + cs - pad - 4, (cs - pad * 2 - 6) * k, 3); }
@@ -477,7 +478,7 @@
             t.post.push((ctx) => {
               const bx = ix * t.cw + (IW * t.cw - big) / 2, by = iy * t.ch;
               drawPlate(ctx, bx - 8, by - 4, big + 16, big + 8, cur.art);
-              ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(UI.itemIcon(cur), bx + big * 0.1, by + big * 0.05, big * 0.8, big * 0.8);
+              ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(UI.itemIcon(cur), bx + big * 0.1, by + big * 0.05, big * 0.8, big * 0.8);
             });
             let yy = iy + Math.ceil(big / t.ch) + 1;
             t.text(ix + 1, yy++, Items.name(cur).slice(0, IW - 2), cur.art ? '#e0b0ff' : '#f0d890', PB);
@@ -574,7 +575,7 @@
         ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(230,200,140,0.5)'; ctx.beginPath(); ctx.arc(W.cx, W.cy, R + 13 * k, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(W.cx, W.cy, R - 13 * k, 0, Math.PI * 2); ctx.stroke();
         // вещь в центре
         const isz = 56 * k; ctx.fillStyle = 'rgba(20,14,8,0.9)'; ctx.beginPath(); ctx.arc(W.cx, W.cy, isz * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(240,210,140,0.8)'; ctx.stroke();
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(UI.itemIcon(W.it), W.cx - isz / 2, W.cy - isz / 2, isz, isz);
+        ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(UI.itemIcon(W.it), W.cx - isz / 2, W.cy - isz / 2, isz, isz);
         ctx.font = Math.round(t.ch * 0.82) + 'px ' + t.family; ctx.textBaseline = 'middle';
         W.opts.forEach((o, i) => {
           const a = -Math.PI / 2 + i * (Math.PI * 2 / n), ox = W.cx + Math.cos(a) * R, oy = W.cy + Math.sin(a) * R;

@@ -354,7 +354,8 @@
     if (o.steam) steam(29, 10);
     hl([[16, 22], [16, 52]], 0.35, 2);
   }
-  function steam(cx, cy) { for (let i = -1; i <= 1; i++) { x.beginPath(); x.moveTo(cx + i * 6, cy); x.bezierCurveTo(cx + i * 6 - 4, cy - 4, cx + i * 6 + 4, cy - 7, cx + i * 6, cy - 11); x.lineWidth = 2.4; x.strokeStyle = 'rgba(255,255,255,0.55)'; x.stroke(); } }
+  let PXM = false; // рисуем для пиксельного значка — пар крупнее и проще
+  function steam(cx, cy) { if (PXM) { for (const i of [-1, 1]) { x.beginPath(); x.moveTo(cx + i * 5, cy + 1); x.bezierCurveTo(cx + i * 5 - 5, cy - 4, cx + i * 5 + 5, cy - 8, cx + i * 5, cy - 14); x.lineWidth = 4.4; x.strokeStyle = 'rgba(255,255,255,0.62)'; x.stroke(); } return; } for (let i = -1; i <= 1; i++) { x.beginPath(); x.moveTo(cx + i * 6, cy); x.bezierCurveTo(cx + i * 6 - 4, cy - 4, cx + i * 6 + 4, cy - 7, cx + i * 6, cy - 11); x.lineWidth = 2.4; x.strokeStyle = 'rgba(255,255,255,0.55)'; x.stroke(); } }
   function jug(liq, o) {
     o = o || {};
     shadow(32, 60, 18, 3);
@@ -1181,6 +1182,8 @@
     const cg = c.getContext('2d'); cg.clearRect(0, 0, W, H); cg.drawImage(out, 0, 0);
   }
   UI.itemArtHas = (it) => !!(it && A[it.b]);
+  UI.itemArtReset = () => cache.clear();
+  UI.iconPx = () => !!(E.Pixel && E.Pixel.on());
   UI.itemArt = function (it) {
     if (!it) return null;
     const f = A[it.b];
@@ -1191,11 +1194,15 @@
     if (cache.size > 700) cache.clear();
     c = document.createElement('canvas'); c.width = c.height = SZ;
     x = c.getContext('2d'); x.save(); x.scale(K, K); x.lineJoin = 'round'; x.lineCap = 'round';
+    PXM = !!(E.Pixel && E.Pixel.on());
     try { f(it); } catch (e) { x.restore(); x = null; if (window.console) console.warn('itemArt', it.b, e); return null; }
     x.restore();
     if (it.art) { x.save(); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, SZ, SZ); g.addColorStop(0.25, 'rgba(255,220,255,0)'); g.addColorStop(0.5, 'rgba(255,220,255,0.28)'); g.addColorStop(0.75, 'rgba(255,220,255,0)'); x.fillStyle = g; x.fillRect(0, 0, SZ, SZ); x.restore(); }
     x = null;
-    if (!UI.ICON_FLAT) { try { polish(c, it); } catch (e) { /* без обработки */ } }
+    if (E.Pixel && E.Pixel.on()) {
+      // пиксель-арт 32×32: из рисунка — сетка, палитра, контур, свет по краю; показывается крупно, без размытия
+      try { c = E.Pixel.up(E.Pixel.make(c, 32, { colors: it.art ? 14 : 12, shine: SHINY.test(it.b) || !!it.art || /potion|gem|ring|amulet/.test(it.b) }), 128); } catch (e) { /* останется рисунок */ }
+    } else if (!UI.ICON_FLAT) { try { polish(c, it); } catch (e) { /* без обработки */ } }
     cache.set(key, c);
     return c;
   };

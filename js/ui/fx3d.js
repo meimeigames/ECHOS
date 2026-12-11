@@ -45,9 +45,10 @@
     { id: 'bob', n: 'Покачивание', r: [0, 1.5, 0.1], d3: 1, fp: 1 },
     { id: 'hand', n: 'Рука на экране', v: [0, 1, 3, 2], f: (v) => (v === 1 ? 'объёмная' : v === 3 ? '2.5D (пиксельный спрайт)' : v === 2 ? 'рисунок' : 'нет'), d3: 1, fp: 1 },
     { id: 'body', n: 'Своё тело (взгляд вниз)', v: [0, 1], f: (v) => (v ? 'видно' : 'нет'), d3: 1, fp: 1 },
+    { id: 'icons', n: 'Значки вещей и эффектов', v: [1, 0], f: (v) => (v ? 'пиксели 32×32' : 'живопись') },
     { id: 'reset', n: 'Сбросить всё', act: 1 },
   ];
-  const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, body: 1, grass: 1 }, P3 ? P3.FX0 : {});
+  const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, body: 1, grass: 1, icons: 1 }, P3 ? P3.FX0 : {});
   const PRESETS = [
     ['Ночная долина', { ql: 0, dith: 0, temp: -0.35, sat: 0.85, con: 1.12, bri: 0.9, vig: 0.65, bloom: 0.45, bth: 0.65 }],
     ['Мрачная гравюра', {}],
@@ -106,6 +107,7 @@
     else if (r.v) { const i = r.v.indexOf(FX[r.id]); FX[r.id] = r.v[U.clamp((i < 0 ? 0 : i) + d, 0, r.v.length - 1)]; }
     else { const [a, b, st] = r.r; FX[r.id] = Math.round(U.clamp((+FX[r.id] || 0) + d * st, a, b) / st) * st; FX[r.id] = +FX[r.id].toFixed(3); }
     UI.fx3Apply(); save();
+    if (r.id === 'icons' || r.act || r.id === 'preset') { if (UI.itemArtReset) UI.itemArtReset(); if (UI.fxIconReset) UI.fxIconReset(); }
     UI.animUntil = performance.now() + 200;
   }
   // ползунок

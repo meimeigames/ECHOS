@@ -321,7 +321,7 @@
             t.text(5, y + 1, done ? 'уже есть в мире' : r[3] + ' ч · ' + Object.keys(r[2]).map((b) => nm(b).toLowerCase()).join(', '), COL.dim, bg, LW - 7);
           }
           const ic = UI.itemIcon(R.repair || { b: R.r[0] });
-          t.post.push((ctx) => { ctx.imageSmoothingEnabled = true; ctx.drawImage(ic, 1.4 * cw, y * ch + ch * 0.05, ch * 1.9, ch * 1.9); });
+          t.post.push((ctx) => { ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.drawImage(ic, 1.4 * cw, y * ch + ch * 0.05, ch * 1.9, ch * 1.9); });
           t.hot(1, y, LW - 2, per, () => { if (s.phase !== 'pick') return; if (s.sel !== i) { s.sel = i; setSlots(); } else s.key({ k: 'enter' }); UI.render(); });
         }
         // что нужно для выбранного
@@ -417,7 +417,7 @@
           const p = cursor(), z = ch * 3.2, a = Math.sin(now / 160) * 0.08;
           ctx.save(); ctx.translate(p[0], p[1]);
           ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(z * 0.15, z * 0.55, z * 0.4, z * 0.14, 0, 0, TAU); ctx.fill();
-          ctx.rotate(a); ctx.imageSmoothingEnabled = true; ctx.drawImage(ic, -z / 2, -z / 2 - z * 0.15, z, z); ctx.restore();
+          ctx.rotate(a); ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.drawImage(ic, -z / 2, -z / 2 - z * 0.15, z, z); ctx.restore();
         };
       }
     };
@@ -488,7 +488,7 @@
           if (nd && !inUse) { const pul = 0.25 + 0.2 * Math.sin(now / 260); glow(ctx, cx1, cy1, sz * 0.75, ok ? '#ffd070' : '#ff6040', pul); }
           ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(cx1, cy1 + sz * 0.36, sz * 0.32, sz * 0.09, 0, 0, TAU); ctx.fill();
           ctx.globalAlpha = inUse || (s._drag && s._drag.b === o.b) ? 0.35 : 1;
-          ctx.imageSmoothingEnabled = true; ctx.drawImage(UI.itemIcon(o.it), cx1 - sz / 2, cy1 - sz / 2 - sz * 0.06, sz, sz);
+          ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.drawImage(UI.itemIcon(o.it), cx1 - sz / 2, cy1 - sz / 2 - sz * 0.06, sz, sz);
           ctx.globalAlpha = 1;
           if (o.q > 1 || nd) {
             const lab = nd ? o.q + '/' + nd : '×' + o.q;
@@ -555,7 +555,7 @@
         const ha = clamp(1 - k.y / 3, 0.15, 1);
         c.fillStyle = 'rgba(0,0,0,' + (0.45 * ha) + ')'; c.beginPath(); c.ellipse(base[0], base[1], sz * 0.36 * (1.2 - ha * 0.2), sz * 0.11, 0, 0, TAU); c.fill();
         const ic = UI.itemIcon({ b: k.b }), n = Math.min(3, k.q);
-        c.save(); c.translate(p[0], p[1]); c.rotate(k.rot * (k.state === 'rest' ? 0.3 : 1)); c.imageSmoothingEnabled = true;
+        c.save(); c.translate(p[0], p[1]); c.rotate(k.rot * (k.state === 'rest' ? 0.3 : 1)); c.imageSmoothingEnabled = !UI.iconPx();
         for (let i = n - 1; i >= 0; i--) c.drawImage(ic, -sz / 2 + i * sz * 0.08, -sz * 0.92 - i * sz * 0.06, sz, sz);
         c.restore();
         if (k.q > 1 && k.state === 'rest') { c.font = '700 ' + Math.round(sz * 0.24) + 'px ' + UI.t.family; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#120a04'; c.strokeText('×' + k.q, p[0] + sz * 0.32, p[1] - sz * 0.05); c.fillStyle = '#f8e8c8'; c.fillText('×' + k.q, p[0] + sz * 0.32, p[1] - sz * 0.05); }
@@ -577,7 +577,7 @@
         c.restore(); c.globalCompositeOperation = 'source-over';
         glow(c, p[0], p[1], sz, cfg.col, 0.45);
         const sp = Math.cos(now / 260);
-        c.save(); c.translate(p[0], p[1]); c.scale(Math.max(0.08, Math.abs(sp)), 1); c.imageSmoothingEnabled = true; c.drawImage(UI.itemIcon({ b: s.out }), -sz / 2, -sz / 2, sz, sz); c.restore();
+        c.save(); c.translate(p[0], p[1]); c.scale(Math.max(0.08, Math.abs(sp)), 1); c.imageSmoothingEnabled = !UI.iconPx(); c.drawImage(UI.itemIcon({ b: s.out }), -sz / 2, -sz / 2, sz, sz); c.restore();
       }
       // виньетка и лёгкий тёплый тон
       const vg = c.createRadialGradient((tx0 + tx1) / 2, Hp * 0.55, Hp * 0.25, (tx0 + tx1) / 2, Hp * 0.55, Hp * 0.95);
