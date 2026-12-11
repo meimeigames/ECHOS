@@ -230,7 +230,8 @@
       t.text(X + 2, y++, U.cap(TH.seasonN) + ' · ' + wn + ' · ' + S.dayWord(G.S.time), COL.text, COL.panel, IW - 2);
       const cold = Gm1.coldLevel ? Gm1.coldLevel() : 0;
       const lightW = m.outdoor ? (Gm1.night() ? 'ночь, темно' : 'светло') : (m.kind === 'dun' ? 'под землёй, темно' : 'под крышей');
-      t.text(X, y++, U.cap(lightW) + (cold >= 2 ? ' · лютый холод' : cold >= 1 ? ' · холодно' : ''), cold >= 1 ? '#a8c8f0' : COL.dim, COL.panel, IW);
+      const wetL = Gm1.wetLevel ? Gm1.wetLevel() : 0;
+      t.text(X, y++, U.cap(lightW) + (cold >= 2 ? ' · лютый холод' : cold >= 1 ? ' · холодно' : cold > 0 ? ' · зябко' : '') + (wetL > 60 ? ' · мокро насквозь' : wetL > 20 ? ' · мокро' : ''), cold > 0 || wetL > 20 ? '#a8c8f0' : COL.dim, COL.panel, IW);
       const land = E.Realms && E.Realms.landOfMap ? E.Realms.landOfMap(m) : null;
       if (land) t.text(X, y++, land.name, COL.dim, COL.panel, IW);
       const wt = whereTo();

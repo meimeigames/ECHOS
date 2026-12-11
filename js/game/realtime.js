@@ -59,7 +59,7 @@
     let v = RT.WALK * U.clamp((P.st.speed || 10) / 10, 0.5, 2);
     if (RT.run) v *= RT.RUN;
     const t = TL[m.tiles[U.clamp(P.y, 0, m.h - 1) * m.w + U.clamp(P.x, 0, m.w - 1)]];
-    if (t && t.cost > 1) v /= Math.min(3, t.cost);
+    if (t && t.cost > 1 && !(RT.jy > 0.02 || RT.jv > 0)) v /= Math.min(3, t.cost); // в прыжке вода и топь не держат
     if (Gm.hasFx('webbed')) v *= 0.35;
     if (Gm.hasFx('chafed')) v *= 0.85;
     return v;
@@ -267,6 +267,9 @@
     RT.syncPos();
     return true;
   };
+  const wetT = (x, y) => { const m = G.map; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return false; const t = TL[m.tiles[y * m.w + x]]; return !!t && !!t.water && !t.bridge && !t.boat; };
+  const dryOk = (x, y) => { const m = G.map; if (x < 0 || y < 0 || x >= m.w || y >= m.h || wetT(x, y) || RT.blockedFull(x, y)) return false; const t = TL[m.tiles[y * m.w + x]]; return !!t && t.walk && !t.lava && !t.fall; };
+  RT.wetTile = wetT;
   RT.move3D = function (dt) {
     const P = G.P, V3 = E.UI.V3;
     RT.syncPos();
@@ -302,6 +305,20 @@
     const v = RT.speed() * dt / len;
     const sy = Math.sin(V3.yaw), cy = Math.cos(V3.yaw);
     const mx = (sy * fwd + cy * str) * v, mz = (-cy * fwd + sy * str) * v;
+    // узкая вода (в одну клетку) с сушей за ней: тело само переступает — короткий шаг-прыжок, ноги сухие
+    if (RT.jy <= 0 && !RT.jv && !G.map.underwater && !wetT(P.x, P.y)) {
+      const dl = Math.hypot(mx, mz);
+      if (dl > 0) {
+        const ux = mx / dl, uz = mz / dl, ax = Math.floor(P.posX + ux * 0.32), az = Math.floor(P.posY + uz * 0.32);
+        if ((ax !== P.x || az !== P.y) && wetT(ax, az)) {
+          const bx = Math.floor(P.posX + ux * 1.38), bz = Math.floor(P.posY + uz * 1.38);
+          if ((bx !== ax || bz !== az) && dryOk(bx, bz)) {
+            RT.jv = 3.9; RT.airV = [fwd, str];
+            if (performance.now() - (RT.stepMsg || -1e9) > 30000) { RT.stepMsg = performance.now(); Gm.msg('Ты переступаешь через воду.', '#a0c8e0'); }
+          }
+        }
+      }
+    }
     const ox = P.posX, oz = P.posY;
     let [x, z] = collide(ox + mx, oz, ox, oz);
     [x, z] = collide(x, oz + mz, x, oz);
