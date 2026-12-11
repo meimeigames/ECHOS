@@ -406,6 +406,7 @@
         case 'act': E.Gm.interact(); break;
         case 'jump': if (E.RT) E.RT.jump(); break;
         case 'inv': UI.inventory(); break;
+        case 'life': UI.lifeMenu && UI.lifeMenu(); break;
         case 'char': UI.character(); break;
         case 'body': UI.body(); break;
         case 'outfit': UI.outfit(); break;

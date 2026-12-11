@@ -1186,7 +1186,7 @@
   UI.iconPx = () => !!(E.Pixel && E.Pixel.on());
   UI.itemArt = function (it) {
     if (!it) return null;
-    const f = A[it.b];
+    const f = A[it.b] || (D.items[it.b] && D.items[it.b].look && A[D.items[it.b].look]);
     if (!f) return null;
     const key = it.b + (it.b === 'dish' ? '|' + (it.n || '') + '|' + (it.dv ? it.dv.s : '') + '|' + (it.ing || []).join() : '') + (it.art ? '|a' : '');
     let c = cache.get(key);
