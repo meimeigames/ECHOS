@@ -675,7 +675,7 @@
       }),
       tip: (it) => {
         const id = it.id, n = Gm.npc(id), q = st(id), sid = E.Sim.settOf(id);
-        const out = [n.first + (n.sur ? ' ' + n.sur : ''), U.cap(R.raceName(R.raceOf(n), n.sex)) + (sid >= 0 ? ', ' + G.W.settlements[sid].name : '') + (SO.temper(id) === 'flirty' ? ' · кокетлив{ый|ая}' : SO.temper(id) === 'sly' ? ' · хитр{ый|ая}' : '')];
+        const out = [n.first + (n.sur ? ' ' + n.sur : ''), U.cap(R.raceName(R.raceOf(n), n.sex)) + (sid >= 0 ? ', ' + (G.W.settlements[sid].nom || G.W.settlements[sid].name || '') : '') + (SO.temper(id) === 'flirty' ? ' · кокетлив{ый|ая}' : SO.temper(id) === 'sly' ? ' · хитр{ый|ая}' : '')];
         out[1] = Gm.fmt(out[1], n);
         for (const [nm, val, lo] of SO.bars(id)) out.push(nm.padEnd(9) + bar(val, lo) + ' ' + val);
         for (const m of (q.pm || []).slice().reverse()) out.push('• ' + Gm.fmt(m.s, n));

@@ -67,7 +67,7 @@
     else if (Math.random() < 0.01) catchB = 'unique';
     else if (Math.random() < 0.18) { catchB = 'fish_big'; title = 'Тяжело тянет — крупная!'; speed = 1.35; zone = 0.25; }
     else if ((m.biome === 'swamp' || t.bog || m.biome === 'coast') && Math.random() < 0.3) { catchB = Math.random() < 0.5 ? 'eel' : 'crayfish'; speed = 1.15; }
-    play({ type: 'hold', title, hint: 'Держи — леска натягивается, отпусти — даёт слабину. Веди рыбу в окошке, пока не вытащишь.', scene: 'fish', col: '#9cc8e8', zone, speed, rate: 1.1 }, 'fish', (r) => {
+    play({ type: 'hold', play: 'reel', zone0: zone, title, hint: 'Держи — леска натягивается, отпусти — даёт слабину. Веди рыбу в окошке, пока не вытащишь.', scene: 'fish', col: '#9cc8e8', zone, speed, rate: 1.1 }, 'fish', (r) => {
       if (!r.ok) { Gm.msg(catchB === 'fish_gold' ? 'Золотой блеск уходит в глубину. Может, ещё вернётся.' : 'Сорвалась! Только круги по воде.', '#a0b0c0'); Gm.endTurn(1); return; }
       if (catchB === 'fish_gold') { G.S.flags.goldCaught = 1; Gm.give('fish_gold'); Gm.msg('На крючке бьётся что-то золотое!', '#ffe060'); }
       else if (catchB === 'unique') Gm.give(Gm.randomUnique(3));
@@ -82,7 +82,7 @@
   const chop0 = Gm.chop;
   Gm.chop = function (x, y) {
     const self = this;
-    play({ type: 'timing', title: 'Рубка', hint: 'Бей, когда топор над зарубкой. Три точных удара — и дерево твоё.', need: 3, tries: 3, speed: 1.05, zone: 0.2, col: '#d8b070', scene: 'chop' }, 'chop', (r) => {
+    play({ type: 'timing', play: 'chop', zone0: 0.2, title: 'Рубка', hint: 'Бей, когда топор над зарубкой. Три точных удара — и дерево твоё.', need: 3, tries: 3, speed: 1.05, zone: 0.2, col: '#d8b070', scene: 'chop' }, 'chop', (r) => {
       if (!r.ok) { Gm.msg('Топор вязнет в коре и соскальзывает. Дерево стоит.', '#c0a080'); Gm.endTurn(4); return; }
       chop0.call(self, x, y);
       Gm.cnt('chop');
@@ -95,7 +95,7 @@
   const mine0 = Gm.mine;
   Gm.mine = function (x, y) {
     const self = this;
-    play({ type: 'timing', title: 'Кирка', hint: 'Бей по трещине в породе — когда кирка над светлой жилой.', need: 3, tries: 3, speed: 1.15, zone: 0.17, col: '#c0c8d0', scene: 'mine' }, 'mined', (r) => {
+    play({ type: 'timing', play: 'vein', zone0: 0.17, title: 'Кирка', hint: 'Бей по трещине в породе — когда кирка над светлой жилой.', need: 3, tries: 3, speed: 1.15, zone: 0.17, col: '#c0c8d0', scene: 'mine' }, 'mined', (r) => {
       if (!r.ok) {
         Gm.msg('Кирка звенит о камень и отскакивает. Жила цела.', '#c0a080');
         // звон слышно далеко
@@ -114,7 +114,7 @@
   const ga0 = Gm.gather;
   Gm.gather = function (x, y) {
     const self = this, P = G.P;
-    play({ type: 'timing', title: 'Сбор трав', hint: 'Тяни, когда стебель поддаётся — бережно, с корнем.', need: 2, tries: 2, speed: 0.9, zone: 0.24, col: '#90d080', scene: 'herb' }, 'herbs', (r) => {
+    play({ type: 'timing', play: 'dig', zone0: 0.24, title: 'Сбор трав', hint: 'Тяни, когда стебель поддаётся — бережно, с корнем.', need: 2, tries: 2, speed: 0.9, zone: 0.24, col: '#90d080', scene: 'herb' }, 'herbs', (r) => {
       if (!r.ok) { Gm.msg('Стебель рвётся, корень остаётся в земле.', '#a0a080'); Gm.setTile(x, y, G.map.biome === 'swamp' ? T.SWAMP : T.GRASS); Gm.endTurn(2); return; }
       const before = counts(), l0 = P.st.luck;
       P.st.luck = Math.max(l0, 20); // бережно сорванное не пропадает

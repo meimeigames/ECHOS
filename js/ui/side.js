@@ -71,6 +71,15 @@
     return 'n';
   }
   UI.heroFace = (ctx, x, y, w, h) => drawFace(ctx, x, y, w, h);
+  // ключ и цвет модели героя — для портрета на панели и фигуры в полный рост (экран «Я»)
+  UI.heroKey = function (mood) {
+    const P = G.P;
+    const code = RC()[P.race || 'human'] || 'h', fb = P.race === 'femboy' ? '1' : '0';
+    const key = (P.sex === 'f' ? 'npc_f' : 'npc_m') + '~' + code + (P.sex === 'f' ? 'f' : 'm') + fb + (mood || moodP(P)) + ((P.skin || 0) % 10) + 'p';
+    const cls = UI.mvTiles && UI.mvTiles.CLS ? UI.mvTiles.CLS[P.cls || 'wanderer'] : null;
+    return { key, c: cls || '#b09060', code };
+  };
+  UI.heroMood = () => moodP(G.P);
   function drawFace(ctx, x, y, w, h) {
     const P = G.P, Gfx = E.Gfx;
     if (!Gfx || !Gfx.PX) return;
