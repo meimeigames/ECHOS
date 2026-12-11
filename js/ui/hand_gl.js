@@ -539,8 +539,56 @@
   const nrm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const orth = (a, n) => { const d = a[0] * n[0] + a[1] * n[1] + a[2] * n[2]; return nrm([a[0] - n[0] * d, a[1] - n[1] * d, a[2] - n[2] * d]); };
+  // хват: у каждого вида и у отдельных вещей — свой; slide — где по рукояти лежит кулак (+ — ближе к концу)
+  const GRIP = {
+    sword: { up: [-0.3, 0.9, -0.3], roll: -0.6 },
+    longsword: { fa: [0.5, -0.55, 0.65], up: [-0.45, 0.85, -0.22], roll: -0.75, slide: 0.35 },
+    knife: { up: [-0.25, 0.78, -0.55], roll: -0.45 },
+    dagger: { up: [-0.22, 0.75, -0.6], roll: -0.45 },
+    axe: { up: [-0.42, 0.85, -0.3], roll: -0.7, slide: 0.95 },
+    waraxe: { up: [-0.45, 0.85, -0.25], roll: -0.8, slide: 0.9 },
+    hammer: { up: [-0.35, 0.88, -0.3], roll: -0.5, slide: 0.85 },
+    mace: { up: [-0.35, 0.88, -0.3], roll: -0.5, slide: 0.75 },
+    club: { up: [-0.38, 0.86, -0.3], roll: -0.4, slide: 0.8 },
+    flail: { up: [-0.3, 0.9, -0.25], roll: -0.4, slide: 0.6 },
+    pick: { up: [-0.45, 0.82, -0.32], roll: -0.75, slide: 0.95 },
+    shovel: { up: [-0.3, 0.88, -0.35], roll: -0.3, slide: 0.4 },
+    spear: { up: [-0.32, 0.62, -0.72], roll: -0.3, slide: -1.7 },
+    trident: { up: [-0.3, 0.64, -0.7], roll: -0.3, slide: -1.6 },
+    staff: { up: [-0.12, 1, -0.18], roll: -0.2, slide: -1.0 },
+    scythe: { up: [-0.5, 0.82, -0.25], roll: -0.9, slide: -1.2 },
+    sickle: { up: [-0.25, 0.75, -0.6], roll: -0.3 },
+    bow: { up: [-0.22, 0.97, -0.08], roll: 0.2 },
+    crossbow: { up: [-0.12, 0.45, -0.88], roll: 0.1 },
+    rod: { up: [-0.35, 0.72, -0.6], roll: -0.3, slide: 0.6 },
+    torch: { up: [-0.18, 0.95, -0.25], roll: -0.2 },
+    wand: { up: [-0.25, 0.6, -0.76], roll: -0.2 },
+    key: { up: [-0.2, 0.62, -0.76], roll: 0 },
+    lute: { up: [-0.75, 0.6, -0.15], roll: 0.3, slide: 0.2 },
+    flute: { fa: [0.5, -0.4, 0.75], up: [-0.95, 0.2, -0.22], roll: 0.4 },
+    oar: { up: [-0.4, 0.85, -0.32], roll: -0.4, slide: -0.8 },
+    rope: { up: [-0.1, 0.95, -0.1], roll: 0.5 },
+    bedroll: { up: [-0.05, 1, -0.05], roll: 0.2 },
+    lockpick: { up: [-0.2, 0.65, -0.73], roll: 0.2 },
+    flint: { up: [-0.2, 0.9, -0.2], roll: 0.4 },
+  };
+  // отдельные вещи
+  const GRIPB = {
+    a_whisper: { up: [-0.6, 0.35, -0.72], roll: 0.9 },
+    a_wyrmfang: { up: [-0.3, 0.6, -0.72], roll: -0.9 },
+    a_tourney: { up: [-0.28, 0.55, -0.78], roll: 0, slide: -0.8 },
+    a_spiteblade: { fa: [0.5, -0.55, 0.65], up: [-0.55, 0.8, -0.2], roll: -0.95, slide: 0.35 },
+    a_dawnblade: { up: [-0.25, 0.93, -0.27], roll: -0.5 },
+    a_moonsickle: { up: [-0.1, 0.7, -0.7], roll: -0.1 },
+    old_hammer: { up: [-0.3, 0.85, -0.42], roll: -0.3, slide: 0.6 },
+    a_graveshovel: { up: [-0.25, 0.9, -0.35], roll: -0.2, slide: 0.9 },
+  };
+  let CUR_B = '';
+  const gripOf = (kind) => GRIPB[CUR_B] || GRIP[kind] || null;
+  UI.HAND_GRIP = { GRIP, GRIPB };
   function aimMat(kind) {
-    const a = HOLD.aim[kind] || (HOLD.upright.has(kind) ? HOLD.up : HOLD.aim.def);
+    const g = gripOf(kind);
+    const a = g ? { fa: g.fa || HOLD.aim.def.fa, up: g.up, roll: g.roll } : HOLD.aim[kind] || (HOLD.upright.has(kind) ? HOLD.up : HOLD.aim.def);
     const u1 = nrm([PIV.elbow[0] - PIV.wrist[0], PIV.elbow[1] - PIV.wrist[1], PIV.elbow[2] - PIV.wrist[2]]), u2 = orth([0, 1, 0], u1), u3 = crs(u1, u2);
     const v1 = nrm(a.fa), v2 = orth(a.up, v1), v3 = crs(v1, v2);
     const A = new Array(9);
@@ -726,6 +774,8 @@
         else if (!hm) return;
       } else shown[slot] = { hm, im, kind, it };
       PIV = hm.wrist ? hm : null;
+      CUR_B = (it && it.b) || '';
+      const gr = gripOf(kind), sl = (gr && gr.slide) || 0;
       const po = pose(kind, sw, o);
       const rA = rotW(po.arm.A, mirror), oA = offW(po.arm.t, mirror), rH = rotW(po.hand.A, mirror), oH = offW(po.hand.t, mirror);
       list.push({ h: hm.arm, rot: rA, off: oA });
@@ -744,9 +794,9 @@
           dyn.push(pa0 + (ph0 - pa0) * w, pa1 + (ph1 - pa1) * w, pa2 + (ph2 - pa2) * w, a[o + 3], a[o + 4], a[o + 5], a[o + 6], n0 / nl, n1 / nl, n2 / nl, a[o + 10], a[o + 11], a[o + 12], a[o + 13], a[o + 14]);
         }
       }
-      if (im && im.item) list.push({ h: im.item, rot: rotW(po.hand.A, mirror), off: offW(po.hand.t, mirror) });
-      // верх вещи: оттуда пламя, крошки и капли
-      const tipY = H.tipOf(kind, it && it.b);
+      if (im && im.item) list.push({ h: im.item, rot: rotW(po.hand.A, mirror), off: offW(sl ? at(po.hand, [0, sl, 0]) : po.hand.t, mirror) });
+      // верх вещи: оттуда пламя, крошки и капли (кулак может лежать не на середине рукояти — сдвиг sl)
+      const tipY = H.tipOf(kind, it && it.b) + sl;
       const tipV = at(po.hand, [0, tipY, 0]), tipW = offW(tipV, mirror);
       UI.handGLAnchors.push({ w: tipW, it, cp: !!o.cp });
       if (kind === 'torch' || kind === 'candle' || (it && /candle/.test(it.b || ''))) {
@@ -763,7 +813,7 @@
       // свои эффекты вещи: искры, капли, звёзды, дымка
       const fx = it && (H.ITEM_FX[it.b] || (kind === 'staff' ? H.ITEM_FX.$staff(H.itemOpt(kind, it, P)) : null));
       if (fx) {
-        sparks(fx, po.hand, mirror, t, (o.k || 1) * HOLD.s);
+        sparks(fx, sl ? { A: po.hand.A, t: at(po.hand, [0, sl, 0]) } : po.hand, mirror, t, (o.k || 1) * HOLD.s);
         if (fx.lt && !(glow && glow[3] >= fx.lt[3])) glow = fx.lt;
         UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
       }
