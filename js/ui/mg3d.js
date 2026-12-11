@@ -76,6 +76,8 @@
   }
   // плоский камень: эллипс на земле с объёмом
   function stone(x, y, z, r, col) { const p = P(x, y, z), R = r * sc(p); const g = c.createRadialGradient(p[0] - R * 0.3, p[1] - R * 0.35, R * 0.1, p[0], p[1], R); g.addColorStop(0, tone(col, 0.3)); g.addColorStop(1, tone(col, -0.5)); c.fillStyle = g; c.beginPath(); c.ellipse(p[0], p[1] - R * 0.25, R, R * 0.55, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1; c.stroke(); }
+  // цветок: лепестки вокруг жёлтой середины, в экранной плоскости
+  function flower(x, y, z, r, col) { const p = P(x, y, z), R = r * sc(p); c.fillStyle = col; c.strokeStyle = 'rgba(40,20,50,0.35)'; c.lineWidth = 1; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - 1.57; c.beginPath(); c.ellipse(p[0] + Math.cos(a) * R * 0.6, p[1] + Math.sin(a) * R * 0.45, R * 0.48, R * 0.32, a, 0, TAU); c.fill(); c.stroke(); } c.fillStyle = '#f0c030'; c.beginPath(); c.arc(p[0], p[1], R * 0.3, 0, TAU); c.fill(); }
   function line3(a, b, col, w) { const p = P(a[0], a[1], a[2]), q = P(b[0], b[1], b[2]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.lineWidth = Math.max(1, w * (sc(p) + sc(q)) / 2); c.strokeStyle = col; c.lineCap = 'round'; c.stroke(); }
   function glowAt(sx, sy, r, col, a) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(sx, sy, 0, sx, sy, Math.max(1, r)); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.fillRect(sx - r, sy - r, r * 2, r * 2); c.restore(); }
   function glow3(x, y, z, r, col, a) { const p = P(x, y, z); glowAt(p[0], p[1], r * sc(p), col, a); }
@@ -179,9 +181,9 @@
         for (let i = 0; i < 14; i++) tree(-20 + R() * 40, -14 - R() * 10, 3 + R() * 2, '#3e6a44', R);
         tufts(220, -6, 6, -7, 3, ['#5a8a3a', '#7aaa50', '#4a7a30', '#a0c070'], R, 0.18);
         for (let i = 0; i < 40; i++) { const x = -5 + R() * 10, z = -6 + R() * 8, p = P(x, 0.15, z), s = sc(p) * 0.05; c.fillStyle = ['#f0f0f0', '#f0d040', '#d080e0', '#ff9090'][i % 4]; c.beginPath(); c.arc(p[0], p[1], Math.max(1, s), 0, TAU); c.fill(); }
-        for (let i = 0; i < 11; i++) { const x = -2.6 + i * 0.52; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.35; line3([x, 0, 0], [x + Math.sin(a) * 0.3, 0.55 + Math.cos(a) * 0.2, Math.cos(a) * 0.05], '#4a8a30', 0.025); } sphere(x, 0.62, 0, 0.07, '#e8e0f8'); }
+        for (let i = 0; i < 11; i++) { const x = -2.6 + i * 0.52; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.35; line3([x, 0, 0], [x + Math.sin(a) * 0.3, 0.55 + Math.cos(a) * 0.2, Math.cos(a) * 0.05], '#4a8a30', 0.025); } flower(x, 0.62, 0, 0.11, ['#e8d8f8', '#f0b8d0', '#c8b8f0'][i % 3]); }
       },
-      surf(a, b, pa, pb) { fillP([[a, 0.01, -0.3], [b, 0.01, -0.3], [b, 0.01, 0.3], [a, 0.01, 0.3]], 'rgba(200,255,170,0.45)', 'rgba(255,255,220,0.8)', 1.4); const m = (a + b) / 2; for (let k = 0; k < 7; k++) { const an = (k - 3) * 0.28; line3([m, 0, 0], [m + Math.sin(an) * 0.4, 0.9 + Math.cos(an) * 0.2, 0.05], '#7ad050', 0.035); } sphere(m, 1.0, 0.05, 0.12, '#f8f0ff'); glow3(m, 0.6, 0, 1, '#c8ffa0', 0.4); fillP([[pa, 0.015, -0.2], [pb, 0.015, -0.2], [pb, 0.015, 0.2], [pa, 0.015, 0.2]], 'rgba(255,255,230,0.6)'); },
+      surf(a, b, pa, pb) { fillP([[a, 0.01, -0.3], [b, 0.01, -0.3], [b, 0.01, 0.3], [a, 0.01, 0.3]], 'rgba(200,255,170,0.45)', 'rgba(255,255,220,0.8)', 1.4); const m = (a + b) / 2; for (let k = 0; k < 7; k++) { const an = (k - 3) * 0.28; line3([m, 0, 0], [m + Math.sin(an) * 0.4, 0.9 + Math.cos(an) * 0.2, 0.05], '#7ad050', 0.035); } flower(m, 1.0, 0.05, 0.2, '#fff4fc'); glow3(m, 0.6, 0, 1, '#c8ffa0', 0.4); fillP([[pa, 0.015, -0.2], [pb, 0.015, -0.2], [pb, 0.015, 0.2], [pa, 0.015, 0.2]], 'rgba(255,255,230,0.6)'); },
       mark(x) { disc(x, 0.01, 0, 0.16, '#4a2e18', 'rgba(0,0,0,0.5)', 1, 10); },
     },
     till: {
