@@ -1261,7 +1261,9 @@
     const fx = Math.sin(V3.yaw), fz = -Math.cos(V3.yaw);
     // глаза героя (в координатах кадра)
     const eye = { x: gx - RO[0], y: V3.camY + EYE + bob + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
-    const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04, fov: (FX3.fov || 69) * Math.PI / 180 };
+    // разговор: камера чуть приближается к собеседнику и плавно возвращается
+    { const zt = UI.top() && UI.top().name === 'dialog' ? 1 : 0; V3.zoom = (V3.zoom || 0) + (zt - (V3.zoom || 0)) * Math.min(1, dt * 5); if (Math.abs(zt - V3.zoom) < 0.002) V3.zoom = zt; }
+    const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04, fov: (FX3.fov || 69) * (1 - 0.2 * (V3.zoom || 0)) * Math.PI / 180 };
     // глаза в координатах этой карты (для выстрелов и прицела)
     V3.camPos = { x: px, y: eye.y, z: py };
     V3.third = false;

@@ -70,6 +70,7 @@
     if (E.Gm.hasFx && (E.Gm.hasFx('loved') || E.Gm.hasFx('content'))) return 'h';
     return 'n';
   }
+  UI.heroFace = (ctx, x, y, w, h) => drawFace(ctx, x, y, w, h);
   function drawFace(ctx, x, y, w, h) {
     const P = G.P, Gfx = E.Gfx;
     if (!Gfx || !Gfx.PX) return;
