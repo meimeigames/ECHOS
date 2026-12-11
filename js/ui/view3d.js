@@ -361,22 +361,32 @@
     const m = cd.m, W = m.w, H = m.h, RTc = E.RT && E.RT.COLL ? E.RT.COLL : null;
     const cand = new Uint8Array(W * H);
     let any = false;
-    for (let i = 0; i < W * H; i++) { const t = m.tiles[i], tl = TL[t]; if (tl.walk && !SOLID_SKIP.has(t) && !tl.link && !(RTc && RTc[t])) { cand[i] = 1; any = true; } }
+    const MPr = E.RT && E.RT.isMaskProp;
+    // 1 — проходимая клетка (на ней что-то нарисовано), 2 — утварь: мешает ровно своей формой
+    for (let i = 0; i < W * H; i++) { const t = m.tiles[i], tl = TL[t]; if (tl.walk && !SOLID_SKIP.has(t) && !tl.link && !(RTc && RTc[t])) { cand[i] = 1; any = true; } else if (MPr && MPr(t)) { cand[i] = 2; any = true; } }
     if (!any) return null;
     const mask = new Uint16Array(W * H * 16);
     // земля под каждой четвертью клетки (на холмах она не ровная)
     const gq = new Float32Array(W * H * 16);
     for (let tz = 0; tz < H; tz++) for (let tx = 0; tx < W; tx++) { const i = tz * W + tx; if (!cand[i]) continue; for (let q = 0; q < 16; q++) gq[i * 16 + q] = cd.over ? HGT.groundAt(cd.ox + tx + ((q & 3) + 0.5) / 4, cd.oz + tz + ((q >> 2) + 0.5) / 4) : cd.h[i]; }
     let hit = 0;
-    const mark = (x, y, z) => {
+    const put = (x, y, z) => {
       const tx = Math.floor(x), tz = Math.floor(z), fx = x - tx, fz = z - tz;
-      // на самой границе клеток — стены соседей и уступы земли: они и так мешают (или по ним шагают)
-      if (fx < 0.03 || fx > 0.97 || fz < 0.03 || fz > 0.97) return;
       if (tx < 0 || tz < 0 || tx >= W || tz >= H || !cand[tz * W + tx]) return;
+      // на самой границе клеток — стены соседей и уступы земли: они и так мешают (или по ним шагают);
+      // у утвари край — её собственный бок, он в счёт
+      if (cand[tz * W + tx] === 1 && (fx < 0.03 || fx > 0.97 || fz < 0.03 || fz > 0.97)) return;
       const g = gq[(tz * W + tx) * 16 + Math.floor(fz * 4) * 4 + Math.floor(fx * 4)];
       if (y < g + 0.3 || y > g + 1.0) return;
       const sx = Math.floor(fx * 16), sz = Math.floor(fz * 16);
       mask[(tz * W + tx) * 16 + sz] |= 1 << sx; hit++;
+    };
+    // бок вещи ровно по границе клеток — помечаем по обе стороны
+    const mark = (x, y, z) => {
+      put(x, y, z);
+      const fx = x - Math.floor(x), fz = z - Math.floor(z);
+      if (fx < 0.004) put(x - 0.008, y, z); else if (fx > 0.996) put(x + 0.008, y, z);
+      if (fz < 0.004) put(x, y, z - 0.008); else if (fz > 0.996) put(x, y, z + 0.008);
     };
     for (let v = 0; v + 45 <= a.length; v += 45) {
       const kd = a[v + 11];
@@ -397,6 +407,27 @@
         const u = i / n, w = j / n, q = 1 - u - w;
         mark(x0 * q + x1 * u + x2 * w, y0 * q + y1 * u + y2 * w, z0 * q + z1 * u + z2 * w);
       }
+    }
+    // у утвари нарисован только контур — нутро заливаем: всё, куда не пройти от края клетки, занято
+    const fill = new Uint8Array(256), q = new Int16Array(256);
+    for (let i = 0; i < W * H; i++) {
+      if (cand[i] !== 2) continue;
+      const b = i * 16;
+      let any = 0; for (let k = 0; k < 16; k++) any |= mask[b + k];
+      if (!any) continue;
+      fill.fill(0); let n = 0;
+      for (let k = 0; k < 16; k++) for (const [sx, sz] of [[k, 0], [k, 15], [0, k], [15, k]]) { const c = sz * 16 + sx; if (!fill[c] && !(mask[b + sz] & (1 << sx))) { fill[c] = 1; q[n++] = c; } }
+      for (let h = 0; h < n; h++) {
+        const c = q[h], sx = c & 15, sz = c >> 4;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ax = sx + dx, az = sz + dz;
+          if (ax < 0 || az < 0 || ax > 15 || az > 15) continue;
+          const d = az * 16 + ax;
+          if (fill[d] || (mask[b + az] & (1 << ax))) continue;
+          fill[d] = 1; q[n++] = d;
+        }
+      }
+      for (let c = 0; c < 256; c++) if (!fill[c]) mask[b + (c >> 4)] |= 1 << (c & 15);
     }
     return hit ? mask : null;
   }

@@ -23,7 +23,7 @@
         const s = G.W.settlements[m.sett];
         if (s && ['capital', 'town', 'village', 'hamlet', 'tree'].includes(s.type)) {
           const c = m.settCenter, near = (x, y) => U.DIR8.some(([dx, dy]) => [T.DOOR, T.WELL, T.GATE].includes(m.tiles[(y + dy) * MW + x + dx]));
-          const cand = m.spots.square.filter((p) => p.x !== c.x && p.y !== c.y && !near(p.x, p.y) && TL[m.tiles[p.y * MW + p.x]].walk && !m.feat[p.y * MW + p.x] && U.DIR4.filter(([dx, dy]) => TL[m.tiles[(p.y + dy) * MW + p.x + dx]].walk).length >= 3)
+          const cand = m.spots.square.filter((p) => p.x !== c.x && p.y !== c.y && !near(p.x, p.y) && TL[m.tiles[p.y * MW + p.x]].walk && !m.feat[p.y * MW + p.x] && U.DIR4.filter(([dx, dy]) => TL[m.tiles[(p.y + dy) * MW + p.x + dx]].walk).length >= 3 && !(E.Unclog && E.Unclog.blocks(m, p.x, p.y, T.NOTICE)))
             .sort((a, b) => Math.abs(a.x - c.x) + Math.abs(a.y - c.y) - (Math.abs(b.x - c.x) + Math.abs(b.y - c.y)));
           const p = cand[1] || cand[0];
           if (p) { m.tiles[p.y * MW + p.x] = T.NOTICE; m.spots.notice = p; }

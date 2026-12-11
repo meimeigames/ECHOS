@@ -16,10 +16,14 @@
   // что мешает пройти, но является вещью, а не стеной
   const OBJ = new Set(['CHEST', 'GRAVE', 'ALTAR', 'STATUE', 'PILLAR', 'BARREL', 'CRATE', 'TABLE', 'ANVIL', 'ALCHTABLE', 'THRONE', 'WELL', 'CAMPFIRE', 'BOULDER',
     'CACTUS', 'CORAL', 'CRYSTAL', 'BIGSHROOM', 'SHRINE', 'INSCRIPTION', 'TREE', 'PINE', 'DEADTREE', 'SAPLING', 'HAY', 'CART', 'RACK', 'WORKBENCH', 'WOODPILE',
-    'TROUGH', 'VAT', 'SACK', 'LAMPPOST', 'PILLORY', 'GIBBET', 'PIKE', 'BANNER', 'WAYCROSS', 'BED', 'COUNTER', 'SHELF'].map((k) => T[k]).filter((v) => v != null));
+    'TROUGH', 'VAT', 'SACK', 'LAMPPOST', 'PILLORY', 'GIBBET', 'PIKE', 'BANNER', 'WAYCROSS', 'BED', 'COUNTER', 'SHELF',
+    // новые: рынок, ремёсла, места, город, праздники
+    'STALL', 'SIGN', 'TENT', 'OUTHOUSE', 'GALLOWS', 'KILN', 'OVEN', 'JEWELER', 'LOOM', 'SMOKER', 'RUNESTONE', 'MENHIR', 'TELESCOPE',
+    'SPRING', 'NEST', 'FOUNTAIN', 'BATH', 'NOTICE', 'MAYPOLE', 'PLANTERN'].map((k) => T[k]).filter((v) => v != null));
   UC.OBJ = OBJ;
   // переносимое вместе с данными
-  const KEEP = new Set([T.CHEST, T.GRAVE, T.ALTAR, T.SHRINE, T.INSCRIPTION, T.STATUE, T.BED, T.TABLE, T.COUNTER, T.ANVIL, T.ALCHTABLE, T.THRONE, T.WELL, T.CAMPFIRE, T.WORKBENCH, T.RACK, T.SHELF].filter((v) => v != null));
+  const KEEP = new Set([T.CHEST, T.GRAVE, T.ALTAR, T.SHRINE, T.INSCRIPTION, T.STATUE, T.BED, T.TABLE, T.COUNTER, T.ANVIL, T.ALCHTABLE, T.THRONE, T.WELL, T.CAMPFIRE, T.WORKBENCH, T.RACK, T.SHELF,
+    T.STALL, T.SIGN, T.TENT, T.OUTHOUSE, T.GALLOWS, T.KILN, T.OVEN, T.JEWELER, T.LOOM, T.SMOKER, T.RUNESTONE, T.TELESCOPE, T.SPRING, T.NEST, T.FOUNTAIN, T.BATH, T.NOTICE, T.MAYPOLE].filter((v) => v != null));
 
   function pass(m, i) {
     const t = TL[m.tiles[i]];
@@ -128,6 +132,8 @@
             m.tiles[k] = t;
             if (m.chests[i]) { m.chests[k] = m.chests[i]; delete m.chests[i]; }
             if (m.feat[i]) { m.feat[k] = m.feat[i]; delete m.feat[i]; }
+            if (m.stalls && m.stalls[i]) { m.stalls[k] = m.stalls[i]; delete m.stalls[i]; }
+            if (m.spots && m.spots.notice && m.spots.notice.y * m.w + m.spots.notice.x === i) m.spots.notice = { x: k % m.w, y: (k / m.w) | 0 };
             m.tiles[i] = floorOf(m, i);
             m.moved[i] = k; moved++;
             continue;
@@ -139,6 +145,7 @@
           delete m.chests[i];
         }
         if (m.feat[i] && m.feat[i].k !== 'link') delete m.feat[i];
+        if (m.stalls && m.stalls[i]) delete m.stalls[i];
         m.tiles[i] = floorOf(m, i);
         removed++;
       }
@@ -230,12 +237,35 @@
     m.unclog = { moved, removed, carved };
     return m.unclog;
   };
+  // поставить вещь t в клетку (x, y) — не запрёт ли она проход (для того, что ставится уже в игре: ярмарка, праздник)
+  UC.blocks = function (m, x, y, t) {
+    if (!inb(m, x, y)) return true;
+    const i = y * m.w + x, old = m.tiles[i];
+    m.tiles[i] = t;
+    try { return !TL[t].walk && (choke(m, i) || nearLink(m, i)); } finally { m.tiles[i] = old; }
+  };
+  // Расчистка — после всех, кто достраивает карту (доска объявлений, ярмарочные ряды…): обёртку ставим последней,
+  // когда загружены все файлы. До того (и если никто не достраивает) — как раньше.
+  let late = false;
   const b0 = MG.build;
   MG.build = function (key) {
     const m = b0.apply(this, arguments);
-    try { UC.fix(m); } catch (e) { console.warn('unclog', key, e); }
+    if (!late) try { UC.fix(m); } catch (e) { console.warn('unclog', key, e); }
     return m;
   };
+  const inner = MG.build;
+  const wrapLate = () => {
+    if (MG.build === inner) return;
+    const b1 = MG.build;
+    late = true;
+    MG.build = function (key) {
+      const m = b1.apply(this, arguments);
+      try { UC.fix(m); } catch (e) { console.warn('unclog', key, e); }
+      return m;
+    };
+  };
+  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapLate);
+  else wrapLate();
   // старые сохранения: сундук, который мы передвинули, — переезжает вместе с содержимым
   const Gm = E.Gm;
   if (Gm && Gm.loadMap) {

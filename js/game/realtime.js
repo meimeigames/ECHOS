@@ -111,8 +111,34 @@
     if (m.feat[i] && m.feat[i].k === 'locked') return null;
     return COLL[m.tiles[i]] || null;
   };
+  // Остальная утварь (прилавок, очаг, станок, палатка, указатель, нужник…) мешает тем, что нарисовано:
+  // форма снята с самой сетки (js/ui/view3d.js, solidMask) — мимо узкого можно пройти, в обход — обойти.
+  // Большие постройки (башни, мельница, маяк, частокол) и лодки — по-прежнему целая клетка.
+  const BIGP = new Set(['BOAT', 'PALISADE', 'BELFRY', 'WATCHTOWER', 'WINDMILL', 'LIGHTHOUSE', 'MAGETOWER', 'GATE']);
+  let MP = null;
+  RT.isMaskProp = function (t) {
+    if (!MP) {
+      const F = E.UI && E.UI.V3furn;
+      if (!F) return false;
+      MP = new Uint8Array(TL.length);
+      for (let k = 0; k < TL.length; k++) MP[k] = !TL[k].walk && !TL[k].water && !COLL[k] && F.has(k) && !BIGP.has(TL[k].key) ? 1 : 0;
+    }
+    return MP[t] === 1;
+  };
+  // клетка с такой вещью, и её форма уже снята (нет формы — клетка мешает целиком)
+  RT.maskAt = function (x, y) {
+    const m = G.map;
+    if (x < 0 || y < 0 || x >= m.w || y >= m.h) return false;
+    const i = y * m.w + x;
+    if (!RT.isMaskProp(m.tiles[i]) || (m.feat[i] && m.feat[i].k === 'locked')) return false;
+    const sol = E.UI.V3 && E.UI.V3.solidOf ? E.UI.V3.solidOf(m) : null;
+    if (!sol) return false;
+    let any = 0;
+    for (let k = 0; k < 16; k++) any |= sol[i * 16 + k];
+    return any !== 0;
+  };
   // мешает ли клетка целиком (стена, вода, чужой) — вещь с размером не в счёт
-  RT.blockedFull = (x, y) => !RT.colliderAt(x, y) && RT.blocked(x, y);
+  RT.blockedFull = (x, y) => !RT.colliderAt(x, y) && !RT.maskAt(x, y) && RT.blocked(x, y);
   const say = (k, text, col) => { const now = performance.now(); RT.said = RT.said || {}; if (now - (RT.said[k] || 0) > 2500) { RT.said[k] = now; Gm.msg(text, col); } };
   function whyBlocked(x, y) {
     const m = G.map;
@@ -151,7 +177,7 @@
         continue;
       }
       if (tx === P.x && ty === P.y) { if (sol) [x, z] = pushMask(sol, tx, ty, x, z, r, ox, oz); continue; }
-      if (!RT.blocked(tx, ty)) { if (sol) [x, z] = pushMask(sol, tx, ty, x, z, r, ox, oz); continue; }
+      if (!RT.blocked(tx, ty) || RT.maskAt(tx, ty)) { if (sol) [x, z] = pushMask(sol, tx, ty, x, z, r, ox, oz); continue; }
       // ближайшая точка клетки к центру тела
       const cx = U.clamp(x, tx, tx + 1), cz = U.clamp(z, ty, ty + 1);
       const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
@@ -189,7 +215,7 @@
     const dx = U.clamp(nx - P.x, -1, 1), dy = U.clamp(ny - P.y, -1, 1);
     if (RT.blockedFull(ox + dx, oy + dy) && !(dx && dy && !RT.blockedFull(ox + dx, oy) && !RT.blockedFull(ox, oy + dy))) { whyBlocked(ox + dx, oy + dy); return false; }
     // клетка с деревом, бочкой, костром: встаёшь рядом с вещью (тело уже обошло её)
-    if (RT.colliderAt(ox + dx, oy + dy)) { stepBeside(ox + dx, oy + dy); return true; }
+    if (RT.colliderAt(ox + dx, oy + dy) || RT.maskAt(ox + dx, oy + dy)) { stepBeside(ox + dx, oy + dy); return true; }
     RT.freeMove = true;
     RT.carry = [fx - Math.floor(fx), fy - Math.floor(fy)];
     try { Gm.move(dx, dy); } finally { RT.freeMove = false; }

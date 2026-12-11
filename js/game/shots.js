@@ -34,6 +34,11 @@
     if (tl.indoor && y > gy + 2.4) return true;  // потолок дома
     const c = RT.colliderAt && RT.colliderAt(tx, tz);
     if (c) return Math.hypot(x - (tx + 0.5), z - (tz + 0.5)) < c.r && y < gy + c.h;
+    // утварь с формой по сетке: летит мимо — не задевает
+    if (RT.maskAt && RT.maskAt(tx, tz)) {
+      const sol = UI.V3.solidOf(m), row = sol[(tz * m.w + tx) * 16 + Math.min(15, Math.floor((z - tz) * 16))];
+      if (!(row & (1 << Math.min(15, Math.floor((x - tx) * 16))))) return false;
+    }
     if (UI.mvTiles && UI.mvTiles.BK[t]) return tl.walk ? y > gy + 1.95 : y < gy + 3.2;
     if (tl.walk || tl.water) return false;
     return y < gy + (tl.see ? 1.0 : 2.2);

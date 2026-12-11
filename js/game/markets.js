@@ -335,7 +335,7 @@
     const F = m._fair = { cells: [], stalls: [], a };
     if (!a) return;
     const L = LAY[a.L];
-    const put = (x, y, t, stall) => { const i = y * MW + x; F.cells.push([i, m.tiles[i]]); m.tiles[i] = t; if (stall) { m.stalls[i] = stall; F.stalls.push(i); } };
+    const put = (x, y, t, stall) => { if (!TL[t].walk && E.Unclog && E.Unclog.blocks(m, x, y, t)) return; const i = y * MW + x; F.cells.push([i, m.tiles[i]]); m.tiles[i] = t; if (stall) { m.stalls[i] = stall; F.stalls.push(i); } };
     const gnd = m.biome === 'desert' ? T.SAND : m.biome === 'tundra' || m.biome === 'ice' ? T.SNOW : T.GRASS;
     for (let y = a.y; y < a.y + L.h; y++) for (let x = a.x; x < a.x + L.w; x++) if (!TL[m.tiles[y * MW + x]].walk) put(x, y, gnd);
     const kinds = FAIRV.map((v) => v[0]);

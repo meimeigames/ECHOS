@@ -92,7 +92,7 @@
     const c = m.settCenter; if (!c || !sq.length) return;
     const near = (x, y) => U.DIR8.some(([dx, dy]) => { const t = m.tiles[(y + dy) * MW + x + dx]; return t === T.DOOR || t === T.WELL || t === T.GATE; });
     const free = (x, y) => { const i = y * MW + x, t = m.tiles[i]; return TL[t].walk && !TL[t].link && !m.feat[i] && !(m.stalls && m.stalls[i]) && !m.occ.has(i) && !(x === G.P.x && y === G.P.y) && !near(x, y) && U.DIR4.filter(([dx, dy]) => TL[m.tiles[(y + dy) * MW + x + dx]].walk).length >= 3; };
-    const put = (x, y, t) => { if (!free(x, y)) return false; const i = y * MW + x; F.cells.push([i, m.tiles[i]]); m.tiles[i] = t; return true; };
+    const put = (x, y, t) => { if (!free(x, y) || (E.Unclog && E.Unclog.blocks(m, x, y, t))) return false; const i = y * MW + x; F.cells.push([i, m.tiles[i]]); m.tiles[i] = t; return true; };
     // края площади — подальше от центра
     const edge = sq.filter((p) => p.x !== c.x && p.y !== c.y).sort((a, b) => Math.hypot(b.x - c.x, b.y - c.y) - Math.hypot(a.x - c.x, a.y - c.y));
     if (f.deco === 'pole') { for (const [dx, dy] of [[0, -1], [0, 1], [-2, 0], [2, 0]]) if (put(c.x + dx, c.y + dy, T.MAYPOLE)) break; for (const p of edge.slice(0, 2)) put(p.x, p.y, T.BANNER); }
