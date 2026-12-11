@@ -57,7 +57,7 @@
     const w = P.eq[h], list = LO.list(w), x = list[n - 1];
     if (!x) return true;
     load()[LO.kind(w)] = x.id;
-    // выбранное видно в списке слева вверху; в ASCII-видах — коротко в журнале
+    // выбранное видно в списке слева вверху; без 3D — коротко в журнале
     if (!(E.UI.is3D && E.UI.is3D())) Gm.msg((x.spell ? 'Заклинание: ' : 'Заряжено: ') + x.n + (x.cnt ? ' ×' + x.cnt : '') + '.', '#c8d8f0');
     return true;
   };

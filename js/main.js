@@ -10,7 +10,7 @@
     Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn',
     KeyE: 'act', Space: 'jump', KeyG: 'act', Enter: 'enter', NumpadEnter: 'enter', Escape: 'esc', Tab: 'tab',
     KeyQ: 'tl', KeyI: 'inv', KeyC: 'char', KeyP: 'pray', KeyK: 'skills', KeyM: 'map', KeyJ: 'mem', KeyR: 'rest', KeyF: 'fire', KeyL: 'look', KeyX: 'look', KeyH: 'log', KeyV: 'view', KeyB: 'body', KeyO: 'outfit', KeyT: 'stats', KeyN: 'rel', F2: 'fx3d',
-    Equal: 'zin', NumpadAdd: 'zin', Minus: 'zout', NumpadSubtract: 'zout', BracketLeft: 'gdown', BracketRight: 'gup',
+    Equal: 'zin', NumpadAdd: 'zin', Minus: 'zout', NumpadSubtract: 'zout',
     Period: 'wait', KeyZ: 'wait', NumpadDecimal: 'wait', F1: 'help', Slash: 'help',
   };
   // в живом мире направления держат, а не нажимают: пока держишь — идёшь
@@ -208,14 +208,14 @@
       else dragLast = null;
     });
     cv.addEventListener('dblclick', () => { const tp = UI.top(); if (tp && tp.dbl) tp.dbl(); });
-    // колесо: сменить оружие (пояс и спина); если менять нечего, в ASCII — камера ближе/дальше; в списках — прокрутка
+    // колесо: сменить оружие (пояс и спина); если менять нечего, сверху-сзади — камера ближе/дальше; в списках — прокрутка
     let wheelT = 0;
     cv.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const top = UI.top();
       if (top && top.wheel) { top.wheel(ev.deltaY); return; }
       if (top && top.name === 'game' && UI.wheel) { const now = performance.now(); if (now - wheelT < 90) return; if (UI.wheel(ev.deltaY)) { wheelT = now; return; } }
-      if (top && top.name === 'game') { if (UI.isAscii && UI.isAscii()) UI.ascZoom(ev.deltaY > 0 ? -1 : 1); return; }
+      if (top && top.name === 'game') { if (UI.camZoom) UI.camZoom(ev.deltaY > 0 ? -1 : 1); return; }
       UI.key({ k: ev.deltaY > 0 ? 'down' : 'up' });
     }, { passive: false });
     // сенсорные кнопки

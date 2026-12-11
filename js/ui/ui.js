@@ -137,62 +137,24 @@
     if (m.h <= L.mh) cy = -Math.floor((L.mh - m.h) / 2); else cy = U.clamp(P.y - (L.mh >> 1), 0, m.h - L.mh);
     return [cx, cy];
   };
-  // Графика: два режима. ASCII — тот же 3D-мир, камера сверху-сзади над героем, всё нарисовано знаками;
-  // 3D — от первого лица, пиксельная картинка. Уровень 0 (плоские символы) — только запасной, когда браузер не даёт WebGL.
-  // Старые уровни 1–4 убраны: их номера из сохранённых настроек ведут в ASCII.
-  UI.GFX = [
-    ['Символы', 'Запасной вид: браузер не даёт WebGL, поэтому карта плоская — одна клетка, один знак.'],
-    null, null, null, null,
-    ['ASCII', 'Мир сверху-сзади, весь из знаков: трава — штрихи «/ \\ |», вода — «- =» с отражениями, деревья и дома — плотные буквы. Мышь — вращать камеру, колесо или +/− — ближе и дальше.'],
-    ['3D', 'Мир от первого лица, как живописный пиксель-арт: холмы и горы, соседние земли и горизонт, тени, отражения в воде, облака, рука с оружием. WASD — идти, мышь — смотреть.'],
-  ];
-  UI.GFX[1] = UI.GFX[2] = UI.GFX[3] = UI.GFX[4] = UI.GFX[5];
-  UI.gfxLevel = (() => {
-    try {
-      const v = localStorage.getItem('eotf_gfx');
-      if (v != null && /^[0-6]$/.test(v)) return +v >= 1 && +v <= 4 ? 5 : +v;
-      if (localStorage.getItem('eotf_view') === 'flat') return 0;
-    } catch (e) { /* без хранилища — выберем по экрану */ }
-    return null;
-  })();
+  // Игра — только в 3D: от первого лица или сверху-сзади (выбор — в настройках картинки, F2). Нужен WebGL.
+  UI.gfxLevel = 6;
   // готовая сборка для Windows (её выкладывает .github/workflows/windows-exe.yml)
   UI.EXE_URL = 'https://github.com/AbyzeR-1337/ECHOS/releases/tag/windows-build';
   // приложение для Android (.github/workflows/android-apk.yml)
   UI.APK_URL = 'https://github.com/AbyzeR-1337/ECHOS/releases/tag/android-build';
-  // старый рисованный вид (уровни 1–4) больше не включается
   Object.defineProperty(UI, 'view3d', { get: () => false });
-  // без WebGL ни ASCII, ни 3D нет — остаются плоские символы
   const has3D = () => !!(E.Gfx && E.Gfx.P3 && E.Gfx.P3.supported());
   UI.has3D = has3D;
-  UI.setGfx = function (lv, quiet) {
-    lv = U.clamp(lv | 0, 0, 6);
-    if (lv >= 1 && lv <= 4) lv = 5;
-    UI.gfxLevel = lv;
-    if (UI.gfxLevel >= 5 && !has3D()) { UI.gfxLevel = 0; if (!quiet && E.G.P) E.Gm.msg('ASCII и 3D недоступны: браузер не даёт WebGL.', '#a08080'); }
-    if (UI.syncPad) UI.syncPad();
-    try { localStorage.setItem('eotf_gfx', String(UI.gfxLevel)); } catch (e) { /* только на эту сессию */ }
-    if (!quiet && E.G.P) E.Gm.msg('Графика: ' + UI.GFX[UI.gfxLevel][0] + '.', '#808090');
-    UI.render();
-  };
-  UI.setView = (d3) => UI.setGfx(d3 ? 6 : 5);
-  // переключить ASCII ↔ 3D
-  UI.toggleGfx = (quiet) => UI.setGfx(UI.gfxLevel === 6 ? 5 : 6, quiet);
   UI.drawMap = function (t, L) {
     const m = G.map, P = G.P;
     if (!m) return;
     const clip = { x: L.mx * t.cw, y: L.my * t.ch, w: L.mw * t.cw, h: L.mh * t.ch };
-    let rect;
-    // по умолчанию — 3D от первого лица
-    if (UI.gfxLevel == null) UI.gfxLevel = 6;
-    if (UI.gfxLevel >= 1 && UI.gfxLevel <= 4) UI.gfxLevel = 5;
-    if (UI.gfxLevel >= 5 && !has3D()) UI.gfxLevel = 0;
-    const fp = UI.is3D && UI.is3D();
-    if (fp) { UI.drawMap3D(t, L); rect = UI.mvRect3; }
-    else {
-      UI.drawMapFlat(t, L);
-      const [cx, cy] = UI.cam;
-      rect = (x, y) => ({ x: (L.mx + x - cx) * t.cw, y: (L.my + y - cy) * t.ch, w: t.cw, h: t.ch });
-    }
+    // без WebGL играть нельзя — так и говорим
+    if (!has3D()) { UI.drawNoGL(t, L); return; }
+    const fp = true;
+    UI.drawMap3D(t, L);
+    const rect = UI.mvRect3;
     // подсказки [E] — только когда поверх карты ничего не открыто
     // в живом мире от первого лица подсказка одна — то, на что смотришь (её рисует js/ui/hud3d.js)
     const liveFP = fp && E.RT && E.RT.on;
@@ -208,84 +170,9 @@
       UI.mapClick(cx2 - L.mx + cx, cy2 - L.my + cy, btn);
     });
   };
-  UI.drawMapFlat = function (t, L) {
-    const m = G.map, P = G.P;
-    const [cx, cy] = UI.camera(L);
-    UI.cam = [cx, cy, L];
-    const Lt = Time.light(G.S.time);
-    const outdoorMap = m.outdoor;
-    const r = E.Gm.fovRadius();
-    const items = new Map();
-    for (const o of m.items) items.set(o.y * m.w + o.x, o.it);
-    const w = E.Gm.weather();
-    const reveal = G.revealUntil && G.turn < G.revealUntil;
-    const now = performance.now();
-    const flash = G.fxFlash && now - G.fxFlash.t < 350 ? G.fxFlash : null;
-    const storm = (w === 'storm' && Math.random() < 0.012) || (G.flashSky && now - G.flashSky < 120);
-    if (storm && !G.flashSky) G.flashSky = now;
-    if (G.flashSky && now - G.flashSky > 120) G.flashSky = 0;
-    for (let vy = 0; vy < L.mh; vy++) for (let vx = 0; vx < L.mw; vx++) {
-      const mx = cx + vx, my = cy + vy;
-      if (mx < 0 || my < 0 || mx >= m.w || my >= m.h) continue;
-      const i = my * m.w + mx;
-      const vis = G.vis[i], ex = m.ex[i];
-      const sx = L.mx + vx, sy = L.my + vy;
-      if (!vis && !ex) {
-        if (reveal) { const e = m.occ.get(i); if (e && e.kind !== 'npc') t.put(sx, sy, e.ch, '#604060'); }
-        continue;
-      }
-      const tid = m.tiles[i];
-      const tt = TL[tid];
-      let ch = tt.auto ? autoChar(m, mx, my, tt) : tt.ch;
-      let fg = tt.fg, bg = tt.bg;
-      if (tid === T.WINDOW) fg = '#80b8d0';
-      if (tid === T.FIELD && E.Gm.season() === 3) { ch = '·'; fg = '#8a7a5a'; }
-      if ((tid === T.GRASS || tid === T.TALLGRASS) && E.Gm.season() === 3 && m.region && m.region.t < 0.55 && outdoorMap) fg = '#a8b8b8';
-      if (tid === T.GRASS && E.Gm.season() === 2 && m.biome !== 'desert') fg = '#8a8a3c';
-      if (m.region && E.G.S.infect[m.region.id] && (tid === T.GRASS || tid === T.TALLGRASS) && (mx * 7 + my * 13) % 9 === 0) { ch = 'τ'; fg = '#b070d0'; }
-      if (tt.water && (tid === T.WATER || tid === T.SHALLOW) && vis && ((mx + my + Math.floor(now / 700)) % 7 === 0)) ch = tid === T.WATER ? '~' : '≈';
-      if (tid === T.LAVA && vis && (mx * 3 + my + Math.floor(now / 400)) % 5 === 0) fg = '#ffb040';
-      if (tid === T.CAMPFIRE || tid === T.HEARTH) fg = ['#ff9a3a', '#ffcf5a', '#ff7a2a'][Math.floor(now / 200 + mx) % 3];
-      if (!vis) {
-        fg = U.mixc(U.gray(fg || '#888888', 0.85), '#202030', 0.55);
-        bg = bg ? U.shade(bg, 0.4) : null;
-        t.put(sx, sy, ch, fg, bg);
-        continue;
-      }
-      const d = Math.max(Math.abs(mx - P.x), Math.abs(my - P.y));
-      const indoorTile = !!tt.indoor;
-      fg = lit(fg, m, d, r, Lt, outdoorMap && !indoorTile);
-      if (bg) bg = lit(bg, m, d, r, Lt, outdoorMap && !indoorTile);
-      // погода
-      if (outdoorMap && !indoorTile && !tt.indoor) {
-        const h = (mx * 73856093 ^ my * 19349663 ^ Math.floor(now / 160)) >>> 0;
-        if ((w === 'rain' || w === 'storm') && h % 37 === 0) { ch = h % 2 ? '\'' : ','; fg = '#6a8ac8'; }
-        else if ((w === 'snow' || w === 'blizzard') && h % (w === 'blizzard' ? 9 : 29) === 0) { ch = '*'; fg = '#e8f0ff'; }
-        else if (w === 'blacksnow' && h % 23 === 0) { ch = '*'; fg = '#404048'; }
-        else if (w === 'ashrain' && h % 21 === 0) { ch = '.'; fg = '#909090'; }
-        else if (w === 'sandstorm' && h % 11 === 0) { ch = '~'; fg = '#d0b070'; }
-      }
-      if (storm && outdoorMap) { bg = '#2a2a40'; fg = U.mixc(fg, '#ffffff', 0.4); }
-      // предметы
-      const it = items.get(i);
-      if (it) { const g = UI.itemGlyph(it); ch = g[0]; fg = lit(g[1], m, d, r, Lt, outdoorMap); }
-      // существа
-      const e = m.occ.get(i);
-      if (e && !e.dead) {
-        ch = e.ch;
-        fg = e.c;
-        if (e.kind === 'npc' && e.hostile) fg = '#ff7060';
-        if (e.ally) fg = '#90f090';
-        if (e.asleep) fg = U.shade(e.c, 0.6);
-        if (e.kind === 'boss') bg = '#3a0c10';
-        if (Lt < 0.5 && outdoorMap) fg = U.mixc(fg, '#30406a', 0.25);
-      }
-      if (flash && Math.max(Math.abs(mx - flash.x), Math.abs(my - flash.y)) <= flash.r) bg = flash.el === 'fire' ? '#5a2008' : flash.el === 'ice' ? '#10304a' : flash.el === 'holy' ? '#4a4420' : flash.el === 'void' ? '#20103a' : '#3a3a3a';
-      t.put(sx, sy, ch, fg, bg);
-    }
-    // игрок
-    const hit = G.hitFlash && now - G.hitFlash < 160;
-    t.put(L.mx + P.x - cx, L.my + P.y - cy, '@', hit ? '#ff4040' : '#fff6d0', hit ? '#401010' : '#2a2618');
+  UI.drawNoGL = function (t, L) {
+    const lines = ['Браузер не даёт WebGL — без него мир не нарисовать.', '', 'Включи аппаратное ускорение в настройках браузера', 'или открой игру в другом браузере (Chrome, Firefox, Edge).'];
+    lines.forEach((s2, i) => t.text(L.mx + 2, L.my + 2 + i, s2, i ? COL.dim : COL.title, null, L.mw - 4));
   };
 
   // ---------- верхняя строка ----------
@@ -528,10 +415,9 @@
         case 'help': UI.help(); break;
         case 'esc': UI.pause(); break;
         case 'log': UI.logScreen(); break;
-        case 'view': UI.gfxScreen(); break;
-        case 'gdown': case 'gup': UI.toggleGfx(); break;
-        case 'zin': if (UI.isAscii && UI.isAscii()) UI.ascZoom(1); break;
-        case 'zout': if (UI.isAscii && UI.isAscii()) UI.ascZoom(-1); break;
+        case 'view': if (UI.fx3Screen) UI.fx3Screen(); break;
+        case 'zin': if (UI.camZoom) UI.camZoom(1); break;
+        case 'zout': if (UI.camZoom) UI.camZoom(-1); break;
         default:
           // посох или лук в руке — цифры выбирают заклинание или снаряд; иначе — быстрые умения
           if (c.n >= 1 && c.n <= 9) { if (E.Loadout && E.Loadout.active()) E.Loadout.select(c.n); else { const id = P.abil[c.n - 1]; if (id) UI.useAbility(id); } }

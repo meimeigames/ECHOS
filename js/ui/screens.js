@@ -545,7 +545,7 @@
   };
 
   // ---------- карта мира ----------
-  // карта мира: в ASCII и 3D — объёмная (js/ui/map3d.js), без WebGL и в иных мирах — знаками
+  // карта мира: объёмная (js/ui/map3d.js), без WebGL и в иных мирах — знаками
   UI.worldMap = function () {
     const m = G.map;
     const inDim = m.dim && m.dimGrid > 1;
@@ -704,7 +704,7 @@
         const [cx, cy] = UI.cam || UI.camera(L);
         const sx = L.mx + s.x - cx, sy = L.my + s.y - cy;
         const i = s.y * G.map.w + s.x;
-        // в ASCII и 3D — рамка вокруг клетки на картинке, в плоском виде — подсветка клетки
+        // рамка вокруг клетки на картинке, в плоском виде — подсветка клетки
         if (UI.is3D && UI.is3D()) {
           const r = UI.mvRect3 ? UI.mvRect3(s.x, s.y) : null;
           if (r) t.over = (ctx) => { ctx.strokeStyle = '#ffd860'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(r.x) + 6, Math.round(r.y) + 4, r.w - 12, r.h + 8); ctx.fillStyle = 'rgba(255,216,96,0.18)'; ctx.fillRect(Math.round(r.x) + 6, Math.round(r.y) + 4, r.w - 12, r.h + 8); };
@@ -741,17 +741,15 @@
       ['Мир живёт сам: звери бегают, люди ходят по делам, день сменяет ночь, пока ты стоишь. Меню и разговоры ставят мир на паузу.', COL.text],
       ['От первого лица (пиксели 3D): WASD — идти, Shift — бегом, Пробел — прыжок (через бочки, костры, камни), ←/→ или Q — повернуться. Мышь сразу смотрит (вверх, вниз, по сторонам): левая кнопка — удар главной рукой, правая — второй рукой, E — действие, F — убрать вещь из руки на пояс или за пазуху (ещё раз F — достать). Esc отпускает мышь, любая клавиша или щелчок — снова берёт.', COL.text],
       ['На телефоне: кнопки — идти и поворачиваться, потяни по картинке — оглядеться, коснись земли — пойти туда, человека или вещи — действие.', COL.text],
-      ['Движение в ASCII-видах: стрелки, WASD или цифровой блок (1–9, по диагонали тоже) — держи, чтобы идти. 5 или «.» — подождать.', COL.text],
-      ['Мышь/палец: нажми на клетку — пойти туда. Правая кнопка — осмотреть.', COL.text],
       ['Шаг ни с чем не взаимодействует сам: заговорить, открыть, войти — только действием (E). Мирные люди и звери уступают дорогу. Деревья, бочки, костры мешают только собой — мимо можно протиснуться.', COL.text],
       '',
       ['E — действие (взять, открыть, войти, помолиться, порыбачить, сорвать траву...)   Пробел — прыжок', COL.text],
       ['I — сумка   C — персонаж   K — умения   P — молитвы   1–9 — быстрые умения', COL.text],
-      ['F — атаковать: меч бьёт того, кто прямо перед тобой; стрела, болт, камень и чары летят туда, куда смотришь (в ASCII — куда шёл последним)', COL.text],
+      ['F — атаковать: меч бьёт того, кто прямо перед тобой; стрела, болт, камень и чары летят туда, куда смотришь (сверху-сзади — куда шёл последним)', COL.text],
       ['O — одежда   B — тело (вода, нужда)   T — что ты знаешь о мире', COL.text],
       ['R — отдых   M — карта   J — память   N — отношения   L — осмотреться   H — журнал   Esc — меню', COL.text],
-      ['V — графика: ползунок от классического ASCII до «почти реальности». [ и ] — быстро сменить уровень.', COL.text],
-      ['+ и − (или колесо мыши) — масштаб карты.', COL.text],
+      ['F2 — настройки картинки: камера (от первого лица или сверху-сзади), пиксель, палитра, рука и тело.', COL.text],
+      ['+ и − — камера ближе и дальше (при виде сверху-сзади).', COL.text],
       ['Значок [E] над вещью — до неё можно дотянуться. От первого лица подпись [E] внизу прицела говорит, что сделает действие.', COL.text],
       ['Места, что видны с холма на горизонте, сами ложатся на карту мира (M) — бледным, пока ты там не был[|а]. Компас сверху отмечает их.', COL.text],
       '',
@@ -762,41 +760,6 @@
       ['Игра сохраняется сама.', COL.dim],
     ]);
   };
-  // ---------- выбор графики: ASCII или 3D ----------
-  UI.gfxScreen = function () {
-    const s = {
-      name: 'gfx',
-      draw(t) {
-        const L = UI.layout(t);
-        const lv = UI.gfxLevel || 0, ok = UI.has3D ? UI.has3D() : true;
-        const W = Math.min(L.mw - 2, 66), H = 10;
-        const x0 = L.mx + Math.floor((L.mw - W) / 2), y0 = L.my + L.mh - H - 1;
-        t.box(x0, y0, W, H, COL.border, COL.panel, 'Графика');
-        if (!ok) {
-          UI.wrapText(t, x0 + 2, y0 + 2, W - 4, UI.GFX[0][1], COL.text, 3);
-          t.text(x0 + 2, y0 + H - 2, 'Enter — закрыть', COL.dim, COL.panel, W - 4);
-          return;
-        }
-        const half = Math.floor((W - 6) / 2);
-        [[5, '1  ASCII', '/\\|.= Qa@'], [6, '2  3D', 'от первого лица']].forEach(([k, n, d], i) => {
-          const bx = x0 + 2 + i * (half + 2), on = lv === k;
-          t.fill(bx, y0 + 2, half, 3, ' ', COL.text, on ? COL.sel : COL.panel);
-          t.text(bx + 1, y0 + 2, (on ? '● ' : '○ ') + n, on ? COL.selfg : COL.title, on ? COL.sel : COL.panel, half - 2);
-          t.text(bx + 3, y0 + 3, d, on ? COL.selfg : COL.dim, on ? COL.sel : COL.panel, half - 4);
-          t.hot(bx, y0 + 2, half, 3, () => { UI.setGfx(k, true); });
-        });
-        UI.wrapText(t, x0 + 2, y0 + 5, W - 4, UI.GFX[lv >= 5 ? lv : 5][1], COL.text, 3);
-        t.text(x0 + 2, y0 + H - 1 - 1, '←/→, 1/2 или [ ] — менять · F2 — настройки картинки · Enter — готово', COL.dim, COL.panel, W - 4);
-      },
-      key(c) {
-        if (c.k === 'left' || c.k === 'right' || c.k === 'gup' || c.k === 'gdown' || c.k === 'tab') { UI.toggleGfx(true); return; }
-        if (c.n === 1 || c.n === 2) { UI.setGfx(c.n === 1 ? 5 : 6, true); return; }
-        if (c.k === 'fx3d' && UI.fx3Screen) { UI.pop(); UI.fx3Screen(); return; }
-        if (c.k === 'esc' || c.k === 'enter' || c.k === 'view' || c.k === 'act') { UI.pop(); E.Gm.msg('Графика: ' + UI.GFX[UI.gfxLevel || 0][0] + '.', '#808090'); }
-      },
-    };
-    UI.push(s);
-  };
   UI.pause = function () {
     const opts = [
       { t: 'Продолжить', f: () => {} },
@@ -805,9 +768,8 @@
     const so = Gm.settleOptions();
     if (so.length) opts.push({ t: G.map.sett >= 0 ? 'Остаться здесь навсегда' : 'Остаться в этих краях навсегда', f: () => UI.settle(so) });
     opts.push({ t: 'Уйти навсегда', f: () => UI.confirm('Уйти, не оглядываясь? Эта жизнь закончится.', () => Gm.ending(G.P.flags.nameless ? 'hidden_nobody' : 'walk_away')) });
-    opts.push({ t: 'Графика: ' + UI.GFX[UI.gfxLevel || 0][0] + ' (V)', f: () => UI.gfxScreen() });
     if (UI.fx3Screen) opts.push({ t: 'Настройки картинки (F2)', f: () => UI.fx3Screen() });
-    if (UI.isAscii && UI.isAscii()) { opts.push({ t: 'Камера ближе (+)', f: () => UI.ascZoom(1) }); opts.push({ t: 'Камера дальше (−)', f: () => UI.ascZoom(-1) }); }
+    if (UI.FX3 && UI.FX3.cam !== 1) { opts.push({ t: 'Камера ближе (+)', f: () => UI.camZoom(1) }); opts.push({ t: 'Камера дальше (−)', f: () => UI.camZoom(-1) }); }
     opts.push({ t: 'Журнал сообщений', f: () => UI.logScreen() });
     opts.push({ t: 'Как играть', f: () => UI.help() });
     opts.push({ t: 'Летопись концовок', f: () => UI.endingsGallery() });

@@ -92,7 +92,7 @@
     menu: () => key('esc'),
     inv: () => key('inv'), map: () => key('map'), char: () => key('char'), skills: () => key('skills'), pray: () => key('pray'),
     rest: () => key('rest'), rel: () => key('rel'), mem: () => key('mem'), look: () => key('look'), log: () => key('log'),
-    know: () => key('stats'), view: () => key('gup'), fx3d: () => key('fx3d'), wait: () => key('wait'),
+    know: () => key('stats'), view: () => key('fx3d'), fx3d: () => key('fx3d'), wait: () => key('wait'),
     more: () => { document.body.classList.toggle('pmore'); },
     back: () => key('esc'), up: () => key('up'), down: () => key('down'), enter: () => key('enter'),
   };

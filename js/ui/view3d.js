@@ -1,6 +1,5 @@
 'use strict';
-// Мир в 3D: от первого лица (графика «3D») или сверху-сзади над героем, весь из знаков (графика «ASCII»:
-// тот же мир, та же сцена, но px3d.js переводит картинку в знаки — трава штрихами, вода чёрточками с отражениями).
+// Мир в 3D: от первого лица или сверху-сзади над героем.
 // Земля — с холмами и горами: высота идёт из карты мира (высота региона, горы, море) и мелкого шума.
 // Видно далеко: вокруг — соседние земли во всех подробностях (каждая — свой кусок-«чанк»),
 // дальше — весь мир целиком: снежные хребты, леса, море и замки на горизонте.
@@ -15,8 +14,8 @@
   const EYE = 0.82, WALL = 1.5, CAVE = 2.0, K_ENT = 0.7, SEA = -0.15;
   const NEAR = 110;  // в стольких клетках земля рисуется во всех подробностях
   const FARSPR = 130; // люди, звери и вещи видны так далеко
-  UI.is3D = () => UI.gfxLevel >= 5 && !!Gfx.P3 && Gfx.P3.supported();
-  UI.isAscii = () => UI.gfxLevel === 5 && UI.is3D();
+  // игра — только в 3D (нужен WebGL)
+  UI.is3D = () => !!Gfx.P3 && Gfx.P3.supported();
   const live = () => !!(E.RT && E.RT.on);
   const turnTo = (f) => { V3.face = (f + 8) % 8; const t = V3.face * Math.PI / 4; let d = t - V3.yawT; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; V3.yawT += d; UI.animUntil = performance.now() + 400; };
   V3.turn = (k) => { if (live()) { V3.yaw += k * Math.PI / 4; V3.yawT = V3.yaw; UI.render(); return; } turnTo(V3.face + k); UI.render(); };
@@ -1209,21 +1208,11 @@
     const dpr = t.dpr || 1;
     const vx0 = L.mx * t.cw, vy0 = L.my * t.ch, vw = L.mw * t.cw, vh = L.mh * t.ch;
     const FX3 = UI.FX3 || {};
-    // ASCII: кадр — во весь экран, поделённый на знаки; сцена рисуется мельче (по 3×5 точек на знак)
-    const ASC = UI.isAscii();
-    // камера сверху-сзади (как в ASCII) или от первого лица — выбирается в настройках 3D
-    const THIRD = ASC || FX3.cam !== 1;
+    // камера сверху-сзади или от первого лица — выбирается в настройках 3D
+    const THIRD = FX3.cam !== 1;
     const gdens = FX3.grass == null ? 1 : +FX3.grass;
-    let KP, fw, fh, AS = null;
-    if (ASC) {
-      const gw = Math.max(4, Math.round((FX3.asz || 8) * dpr)), gh = Math.max(7, Math.round(gw * 1.8));
-      const cols = Math.max(24, Math.ceil(vw * dpr / gw)), rows = Math.max(12, Math.ceil(vh * dpr / gh));
-      KP = 1; fw = cols * gw; fh = rows * gh;
-      AS = { cols, rows, gw, gh, ssx: 3, ssy: 5 };
-    } else {
-      KP = FX3.pix ? Math.max(1, FX3.pix) : THIRD ? Math.max(1, Math.round(vh * dpr / 520)) : Math.max(2, Math.round(vh * dpr / 360));
-      fw = Math.max(64, Math.ceil(vw * dpr / KP)); fh = Math.max(48, Math.ceil(vh * dpr / KP));
-    }
+    const KP = FX3.pix ? Math.max(1, FX3.pix) : THIRD ? Math.max(1, Math.round(vh * dpr / 520)) : Math.max(2, Math.round(vh * dpr / 360));
+    const fw = Math.max(64, Math.ceil(vw * dpr / KP)), fh = Math.max(48, Math.ceil(vh * dpr / KP));
     const dw = fw * KP / dpr, dh = fh * KP / dpr;
     // голова: в живом мире — куда смотришь; по ходам — плавный поворот к стороне света
     if (live()) { V3.yawT = V3.yaw; V3.face = faceOf(V3.yaw); }
@@ -1426,8 +1415,8 @@
     const vx = UI.vfxMesh ? UI.vfxMesh(now, lights, gox - RO[0], goz - RO[1]) : null;
     if (vx) fm.push({ h: vx, off: [gox - RO[0], 0, goz - RO[1]], noShadow: true });
     const bills = meshes.map((ms) => ({ h: ms.bh, off: [ms.cd.ox - RO[0], 0, ms.cd.oz - RO[1]] }));
-    // мелкая трава у ног: в ASCII её рисуют сами знаки земли
-    if (DET && DET.h && m.outdoor && !ASC) bills.push({ h: DET.h, off: [DET.cx - RO[0], 0, DET.cz - RO[1]] });
+    // мелкая трава у ног
+    if (DET && DET.h && m.outdoor) bills.push({ h: DET.h, off: [DET.cx - RO[0], 0, DET.cz - RO[1]] });
     if (over && !m.dimName && !V3.noFarWood) for (const b of farForest(now, meshes, gx, gz)) bills.push(b);
     // дом, где ты: крыша прячется, потолок видно (крыши и потолки — особые вершины в сетке)
     const hide = inside ? [gox + inside.rect.x - RO[0] - 0.6, goz + inside.rect.y - RO[1] - 0.6, gox + inside.rect.x + inside.rect.w - RO[0] + 0.6, goz + inside.rect.y + inside.rect.h - RO[1] + 0.6] : null;
@@ -1444,10 +1433,10 @@
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,
       shadow: m.outdoor && !m.dimName ? { center: THIRD ? [eye.x + fx * 6, V3.camY, eye.z + fz * 6] : [cam.x + fx * 18, V3.camY, cam.z + fz * 18], size: THIRD ? 34 : 46, k: inside ? 1 : 1 } : null,
-      ascii: AS, third: THIRD, cut: THIRD ? [eye.x, V3.camY + 1.55 + jy, eye.z, 2.3] : null,
+      third: THIRD, cut: THIRD ? [eye.x, V3.camY + 1.55 + jy, eye.z, 2.3] : null,
     };
     const gcv = P3.render(frame);
-    V3.view = { vx0, vy0, vw, vh, fw, fh, dw, dh, K: KP, dpr, gox, goz, asc: ASC, third: THIRD };
+    V3.view = { vx0, vy0, vw, vh, fw, fh, dw, dh, K: KP, dpr, gox, goz, third: THIRD };
     UI.mv3 = V3.view;
     // подсказки [E] старого вида: проекция центра клетки
     UI.mvRect3 = (x, y) => {
@@ -1466,7 +1455,7 @@
       if (gcv) ctx.drawImage(gcv, vx0, vy0, dw, dh);
       ctx.imageSmoothingEnabled = false;
       // тёмные края кадра — как на старой гравюре (если нет постобработки — она делает это сама)
-      if (!P3.postOn() && !ASC && (FX3.vig == null || FX3.vig > 0)) {
+      if (!P3.postOn() && (FX3.vig == null || FX3.vig > 0)) {
         const vg = ctx.createRadialGradient(vx0 + vw / 2, vy0 + vh * 0.48, Math.min(vw, vh) * 0.38, vx0 + vw / 2, vy0 + vh * 0.48, Math.hypot(vw, vh) * 0.62);
         vg.addColorStop(0, 'rgba(8,6,10,0)'); vg.addColorStop(1, 'rgba(8,6,10,' + (FX3.vig == null ? 0.55 : FX3.vig) + ')');
         ctx.fillStyle = vg; ctx.fillRect(vx0, vy0, vw, vh);
@@ -1478,14 +1467,14 @@
         UI.drawHand3D(ctx, { vx0, vy0, vw, vh, px: KP / dpr, fw, fh, now, moving: pmov, walked, sky, lights, cam, inside: !m.outdoor || !!inside });
         ctx.filter = 'none';
       }
-      // где голова и ноги героя на экране (для имени над головой и подсказок в ASCII)
+      // где голова и ноги героя на экране (для имени над головой и подсказок сверху-сзади)
       let head = null, feet = null;
       if (THIRD) {
         const ph = P3.project(eye.x, V3.camY + 1.85 + jy, eye.z), pf2 = P3.project(eye.x, V3.camY + jy, eye.z);
         if (ph) head = [vx0 + ph[0] / fw * dw, vy0 + ph[1] / fh * dh];
         if (pf2) feet = [vx0 + pf2[0] / fw * dw, vy0 + pf2[1] / fh * dh];
       }
-      if (UI.drawHUD3D) UI.drawHUD3D(ctx, t, { vx0, vy0, vw, vh, now, cam, RO, gox, goz, fw, fh, asc: ASC, third: THIRD, head, feet });
+      if (UI.drawHUD3D) UI.drawHUD3D(ctx, t, { vx0, vy0, vw, vh, now, cam, RO, gox, goz, fw, fh, third: THIRD, head, feet });
       if (!THIRD) drawCompass(ctx, t, vx0, vy0, vw);
       drawMinimap(ctx, m, P, vx0 + vw - 8, vy0 + 8, Math.round(Math.min(vw, vh) * 0.22), THIRD ? 2 : KP / dpr);
       // попадание по тебе — красная вспышка по краям
