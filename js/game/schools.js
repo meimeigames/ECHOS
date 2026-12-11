@@ -185,7 +185,7 @@
   const eyeP = () => { const P = G.P, px = P.posX != null ? P.posX : P.x + 0.5, pz = P.posY != null ? P.posY : P.y + 0.5; return [px, gy(px, pz) + 0.67, pz]; };
   const fwd = () => { const y = UI.V3 ? UI.V3.yaw : 0; return [Math.sin(y), -Math.cos(y)]; };
   // навершие посоха: справа (или слева у левши) и чуть ниже глаз — оттуда бьют лучи и молнии
-  const tipP = () => { const e = eyeP(), f = fwd(), sd = G.P.hand === 'L' ? -1 : 1, th = UI.V3 && UI.V3.third; return [e[0] + f[0] * (th ? 0.25 : 0.45) - f[1] * sd * (th ? 0.3 : 0.2), e[1] - (th ? 0.12 : 0.2), e[2] + f[1] * (th ? 0.25 : 0.45) + f[0] * sd * (th ? 0.3 : 0.2)]; };
+  const tipP = () => { const e = eyeP(), f = fwd(), sd = G.P.hand === 'L' ? -1 : 1, th = false; return [e[0] + f[0] * (th ? 0.25 : 0.45) - f[1] * sd * (th ? 0.3 : 0.2), e[1] - (th ? 0.12 : 0.2), e[2] + f[1] * (th ? 0.25 : 0.45) + f[0] * sd * (th ? 0.3 : 0.2)]; };
   function part(x, y, z, vx, vy, vz, life, size, col, o) { if (VFX.length > 900) VFX.splice(0, 100); VFX.push(Object.assign({ k: 'p', x, y, z, vx, vy, vz, t0: now(), life, size, col }, o || {})); }
   function burstFx(x, y, z, el, n, spd, size) {
     const c = COL[el] || COL.arcane;

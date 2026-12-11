@@ -208,14 +208,14 @@
       else dragLast = null;
     });
     cv.addEventListener('dblclick', () => { const tp = UI.top(); if (tp && tp.dbl) tp.dbl(); });
-    // колесо: сменить оружие (пояс и спина); если менять нечего, сверху-сзади — камера ближе/дальше; в списках — прокрутка
+    // колесо: сменить оружие (пояс и спина); если менять нечего; в списках — прокрутка
     let wheelT = 0;
     cv.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const top = UI.top();
       if (top && top.wheel) { top.wheel(ev.deltaY); return; }
       if (top && top.name === 'game' && UI.wheel) { const now = performance.now(); if (now - wheelT < 90) return; if (UI.wheel(ev.deltaY)) { wheelT = now; return; } }
-      if (top && top.name === 'game') { if (UI.camZoom) UI.camZoom(ev.deltaY > 0 ? -1 : 1); return; }
+      if (top && top.name === 'game') { return; }
       UI.key({ k: ev.deltaY > 0 ? 'down' : 'up' });
     }, { passive: false });
     // сенсорные кнопки

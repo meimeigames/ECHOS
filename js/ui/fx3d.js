@@ -14,9 +14,6 @@
   const PALS = ['живые краски', 'сепия', 'чёрно-белая', 'карманная консоль', 'янтарный монитор', 'ночное зрение', '16 цветов', 'гравюра чернилами', 'выжженные краски', 'кровавая луна', 'закатная'];
   const ROWS = [
     { id: 'preset', n: 'Набор', list: 1 },
-    { id: 'cam', n: 'Камера', v: [0, 1], f: (v) => (v ? 'от первого лица' : 'сверху-сзади'), d3: 1 },
-    { id: 'adist', n: 'Камера: даль', r: [4, 18, 0.5], th: 1 },
-    { id: 'aang', n: 'Камера: наклон', r: [0.3, 1.35, 0.05], th: 1 },
     { id: 'grass', n: 'Травинки', v: [0, 0.5, 1, 1.5, 2], f: (v) => (['нет', 'редкие', 'густые', 'очень густые', 'стеной'][[0, 0.5, 1, 1.5, 2].indexOf(v)] || String(v)) },
     { id: 'refl', n: 'Отражения в воде', r: [0, 1, 0.1] },
     { id: 'foam', n: 'Пена у берега', r: [0, 1, 0.1] },
@@ -50,7 +47,7 @@
     { id: 'body', n: 'Своё тело (взгляд вниз)', v: [0, 1], f: (v) => (v ? 'видно' : 'нет'), d3: 1, fp: 1 },
     { id: 'reset', n: 'Сбросить всё', act: 1 },
   ];
-  const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, body: 1, asz: 8, adist: 10, aang: 0.95, cam: 1, grass: 1 }, P3 ? P3.FX0 : {});
+  const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, body: 1, grass: 1 }, P3 ? P3.FX0 : {});
   const PRESETS = [
     ['Ночная долина', { ql: 0, dith: 0, temp: -0.35, sat: 0.85, con: 1.12, bri: 0.9, vig: 0.65, bloom: 0.45, bth: 0.65 }],
     ['Мрачная гравюра', {}],
@@ -75,8 +72,7 @@
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null');
     // 3D снова по умолчанию от первого лица: старые настройки переводятся один раз
-    if (o && !(o.v >= 3)) { o.cam = 1; o.v = 3; }
-    if (o) Object.assign(FX, o);
+    if (o) { delete o.cam; delete o.adist; delete o.aang; delete o.asz; delete o.aset; delete o.amono; delete o.again; delete o.abg; Object.assign(FX, o); }
   } catch (e) { /* по умолчанию */ }
   FX.v = 3;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(FX)); } catch (e) { /* не страшно */ } };
@@ -87,12 +83,6 @@
     P3.shadows = !!FX.shadows;
   };
   UI.fx3Apply();
-  // колесо и +/− при камере сверху-сзади: ближе и дальше
-  UI.camZoom = function (d) {
-    if (FX.cam === 1) return;
-    FX.adist = U.clamp((+FX.adist || 10) - d * 1, 4, 18);
-    save(); UI.animUntil = performance.now() + 200; UI.render();
-  };
   // руке на экране — те же краски (рисуется поверх кадра)
   UI.fx3Filter = function () {
     const f = [];
@@ -125,11 +115,7 @@
     const n = 10, on = Math.round(k * n);
     return '▕' + '█'.repeat(on) + '░'.repeat(n - on) + '▏';
   }
-  // настройки камеры сверху-сзади — только при ней, руки и тела — только от первого лица
-  const rowsNow = () => {
-    const th = FX.cam !== 1;
-    return ROWS.filter((r) => !(r.th && !th) && !(r.fp && th));
-  };
+  const rowsNow = () => ROWS;
   UI.fx3Screen = function () {
     const s = {
       name: 'fx3d', sel: 0, scroll: 0,

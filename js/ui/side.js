@@ -146,7 +146,7 @@
     const P = G.P, m = G.map;
     if (G.aim && !G.aim.dead) return G.aim;
     if (G.focus && G.focus.e && !G.focus.e.dead) return G.focus.e;
-    // сверху-сзади — ближайший враг в поле зрения
+    // иначе — ближайший враг в поле зрения
     let best = null, bd = 99;
     for (const e of m.ents) { if (e.dead || !(e.hostile || e.hostileToP) || !G.vis[e.y * m.w + e.x]) continue; const d = U.dist(e.x, e.y, P.x, P.y); if (d < bd) { bd = d; best = e; } }
     return best;

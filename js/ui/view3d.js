@@ -1,5 +1,5 @@
 'use strict';
-// Мир в 3D: от первого лица или сверху-сзади над героем.
+// Мир в 3D от первого лица.
 // Земля — с холмами и горами: высота идёт из карты мира (высота региона, горы, море) и мелкого шума.
 // Видно далеко: вокруг — соседние земли во всех подробностях (каждая — свой кусок-«чанк»),
 // дальше — весь мир целиком: снежные хребты, леса, море и замки на горизонте.
@@ -1208,10 +1208,8 @@
     const dpr = t.dpr || 1;
     const vx0 = L.mx * t.cw, vy0 = L.my * t.ch, vw = L.mw * t.cw, vh = L.mh * t.ch;
     const FX3 = UI.FX3 || {};
-    // камера сверху-сзади или от первого лица — выбирается в настройках 3D
-    const THIRD = FX3.cam !== 1;
     const gdens = FX3.grass == null ? 1 : +FX3.grass;
-    const KP = FX3.pix ? Math.max(1, FX3.pix) : THIRD ? Math.max(1, Math.round(vh * dpr / 520)) : Math.max(2, Math.round(vh * dpr / 360));
+    const KP = FX3.pix ? Math.max(1, FX3.pix) : Math.max(2, Math.round(vh * dpr / 360));
     const fw = Math.max(64, Math.ceil(vw * dpr / KP)), fh = Math.max(48, Math.ceil(vh * dpr / KP));
     const dw = fw * KP / dpr, dh = fh * KP / dpr;
     // голова: в живом мире — куда смотришь; по ходам — плавный поворот к стороне света
@@ -1252,20 +1250,11 @@
     const land = RT && RT.landed ? Math.max(0, 1 - (now - RT.landed) / 160) : 0;
     const fx = Math.sin(V3.yaw), fz = -Math.cos(V3.yaw);
     // глаза героя (в координатах кадра)
-    const eye = { x: gx - RO[0], y: V3.camY + EYE + (THIRD ? 0 : bob) + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
-    let cam;
-    if (THIRD) {
-      // камера сверху-сзади: мышь вверх-вниз меняет наклон, колесо и +/− — даль
-      const ang = U.clamp((FX3.aang || 0.78) - (V3.pitch || 0) * 0.9, 0.22, 1.4), dist = FX3.adist || 8.5;
-      const hor = Math.cos(ang) * dist, ver = Math.sin(ang) * dist;
-      const cx = eye.x - fx * hor, cz = eye.z - fz * hor;
-      let cy = V3.camY + 0.9 + jy * 0.5 + ver;
-      cy = Math.max(cy, HGT.groundAt(cx + RO[0], cz + RO[1]) + 1.2);
-      cam = { x: cx, y: cy, z: cz, yaw: V3.yaw, pitch: -Math.atan2(cy - (V3.camY + 0.9), hor), fov: (55 + ((FX3.fov || 69) - 69) * 0.5) * Math.PI / 180 };
-    } else cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04, fov: (FX3.fov || 69) * Math.PI / 180 };
+    const eye = { x: gx - RO[0], y: V3.camY + EYE + bob + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
+    const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04, fov: (FX3.fov || 69) * Math.PI / 180 };
     // глаза в координатах этой карты (для выстрелов и прицела)
     V3.camPos = { x: px, y: eye.y, z: py };
-    V3.third = THIRD;
+    V3.third = false;
     // огни: ближние к камере + факел
     const lights = [];
     const dayK = m.outdoor ? U.clamp((Time.light(G.S.time) - 0.15) / 0.6, 0, 1) : 0;
@@ -1283,7 +1272,7 @@
     const LL = E.Gm.lanternLight ? E.Gm.lanternLight() : E.Gm.lanternHeld && E.Gm.lanternHeld() ? { r: 7, col: [1, 0.82, 0.55], i: 1.25 } : null;
     if (LL && !(P.light > 0)) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25, y: eye.y + 0.05, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25, r: LL.r, col: LL.col, i: LL.i });
     else if (P.light > 0) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25 * torchSide, y: eye.y + 0.1, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25 * torchSide, r: 7.5, col: [1, 0.66, 0.36], i: 1.4 * (0.9 + 0.1 * Math.sin(now / 70)) });
-    else if (dark > 0.15) lights.unshift({ x: eye.x, y: eye.y + (THIRD ? 1.2 : 0.3), z: eye.z, r: THIRD ? 6.5 : 5, col: [0.5, 0.55, 0.78], i: 0.6 * dark });
+    else if (dark > 0.15) lights.unshift({ x: eye.x, y: eye.y + 0.3, z: eye.z, r: 5, col: [0.5, 0.55, 0.78], i: 0.6 * dark });
     // спрайты этого кадра
     const PX = Gfx.PX, dyn = P3.bmesh();
     const budget = now + 18;
@@ -1329,7 +1318,7 @@
       add(ob.k, { c: ob.c, seed: ob.seed % 3, f: ob.k === 'campfire' || ob.k === 'hearth' || ob.k === 'flame3d' ? Math.floor(now / 160 + ob.x * 3) % 4 : 0, season: season() }, wx, wz, Math.PI / 2, K_ENT, ob.sky);
     }
     // вещи на земле
-    for (const it of m.items) { if (!G.vis[it.y * m.w + it.x] && (m.outdoor || THIRD || Math.abs(it.x - P.x) + Math.abs(it.y - P.y) > 22)) continue; add(X.itemArt(it.it), {}, gox + it.x + 0.5 - RO[0], goz + it.y + 0.5 - RO[1], Math.PI / 2, K_ENT, skyKAt(it.x, it.y)); }
+    for (const it of m.items) { if (!G.vis[it.y * m.w + it.x] && (m.outdoor || Math.abs(it.x - P.x) + Math.abs(it.y - P.y) > 22)) continue; add(X.itemArt(it.it), {}, gox + it.x + 0.5 - RO[0], goz + it.y + 0.5 - RO[1], Math.PI / 2, K_ENT, skyKAt(it.x, it.y)); }
     // существа
     const reveal = G.revealUntil && G.turn < G.revealUntil;
     // на улице видно всех, кто не заслонён (заслоняет сама картинка); в подземелье — только в поле зрения
@@ -1337,7 +1326,7 @@
     for (const e of m.ents) {
       if (e.dead) continue;
       // в подземелье видно всех поблизости: заслоняют стены, а не «туман неизведанного»
-      const vis = G.vis[e.y * m.w + e.x] || (openAir && !e.hidden && !e.asleep) || (!m.outdoor && !e.hidden && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) <= (THIRD ? 2 : 26));
+      const vis = G.vis[e.y * m.w + e.x] || (openAir && !e.hidden && !e.asleep) || (!m.outdoor && !e.hidden && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) <= 26);
       if (!vis && !(reveal && e.kind !== 'npc')) continue;
       const s = X.track(e.id, e.x, e.y, now);
       const [ex, ey, moving] = X.curPos(s, now);
@@ -1358,14 +1347,6 @@
       if (e.kind === 'npc' && e.hostile) c = '#e07060';
       const hit = G.hitEnt === e.id && now - (G.hitEntT || 0) < 160;
       add(key, { c, f, moving, mode, hit, eid: e.id }, gox + ex + 0.5 - RO[0], goz + ey + 0.5 - RO[1], hd, K_ENT, skyKAt(e.x, e.y));
-    }
-    // сам герой: камера за спиной — его видно
-    if (THIRD) {
-      const XC = X.CLS || {}, code = (UI.RCODE || {})[P.race || 'human'] || 'h';
-      const pkey = (P.sex === 'f' ? 'npc_f' : 'npc_m') + '~' + code + (P.sex === 'f' ? 'f' : 'm') + (P.race === 'femboy' ? '1' : '0') + 'n' + ((P.skin || 0) % 10) + 'p';
-      const pf = pmov ? (Math.floor((live() ? walked * 2.6 : now / 160)) % 2 ? 1 : 3) : 0;
-      const phit = G.hitFlash && now - G.hitFlash < 160;
-      add(pkey, { c: XC[P.cls || 'wanderer'] || '#b09060', f: pf, moving: !!pmov, hit: phit, must: 1 }, eye.x, eye.z, V3.yaw - Math.PI / 2, K_ENT, skyKAt(P.x, P.y));
     }
     // в соседних посёлках тоже живут: издали видно людей на площадях и улицах
     if (over) for (const ms of meshes) {
@@ -1390,7 +1371,7 @@
       if (performance.now() < now + 40 || !DET) { if (DET) P3.free(DET.h); DET = buildDetail(dcx, dcz, gdens > 0); DET.key = detKey; }
     }
     // травинки: пересобрать, если отошёл или сменилась земля
-    const blR = THIRD ? 15 + Math.round((FX3.adist || 10) * 0.6) : 16;
+    const blR = 16;
     if (gdens > 0 && m.outdoor && !m.dimName) {
       const bk = detKey + '|' + season() + '|' + gdens + '|' + blR;
       if (!BL || Math.abs(BL.cx - dcx) > 4 || Math.abs(BL.cz - dcz) > 4 || BL.key !== bk) {
@@ -1422,25 +1403,24 @@
     const hide = inside ? [gox + inside.rect.x - RO[0] - 0.6, goz + inside.rect.y - RO[1] - 0.6, gox + inside.rect.x + inside.rect.w - RO[0] + 0.6, goz + inside.rect.y + inside.rect.h - RO[1] + 0.6] : null;
     const hideK = inside ? roofNo(gox + inside.rect.x, goz + inside.rect.y) / 2048 : -1;
     // рука от первого лица — объёмная, стоит в самом кадре (js/ui/hand_gl.js)
-    const HG = !THIRD && FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
+    const HG = FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     UI.handGLOn = !!HG;
     // своё тело: видно, когда смотришь вниз (js/ui/body_gl.js)
-    const BG = !THIRD && FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
+    const BG = FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
       w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide, hideK,
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0,
       body: BG ? BG.list : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,
-      shadow: m.outdoor && !m.dimName ? { center: THIRD ? [eye.x + fx * 6, V3.camY, eye.z + fz * 6] : [cam.x + fx * 18, V3.camY, cam.z + fz * 18], size: THIRD ? 34 : 46, k: inside ? 1 : 1 } : null,
-      third: THIRD, cut: THIRD ? [eye.x, V3.camY + 1.55 + jy, eye.z, 2.3] : null,
+      shadow: m.outdoor && !m.dimName ? { center: [cam.x + fx * 18, V3.camY, cam.z + fz * 18], size: 46, k: inside ? 1 : 1 } : null,
     };
     const gcv = P3.render(frame);
-    V3.view = { vx0, vy0, vw, vh, fw, fh, dw, dh, K: KP, dpr, gox, goz, third: THIRD };
+    V3.view = { vx0, vy0, vw, vh, fw, fh, dw, dh, K: KP, dpr, gox, goz };
     UI.mv3 = V3.view;
     // подсказки [E] старого вида: проекция центра клетки
     UI.mvRect3 = (x, y) => {
-      if (x === P.x && y === P.y && !THIRD) return { x: vx0 + vw / 2 - 20, y: vy0 + vh - 60, w: 40, h: 20 };
+      if (x === P.x && y === P.y) return { x: vx0 + vw / 2 - 20, y: vy0 + vh - 60, w: 40, h: 20 };
       const gy2 = HGT.groundAt(gox + x + 0.5, goz + y + 0.5);
       const p = P3.project(gox + x + 0.5 - RO[0], gy2 + 1.0, goz + y + 0.5 - RO[1]);
       if (!p) return null;
@@ -1461,22 +1441,15 @@
         ctx.fillStyle = vg; ctx.fillRect(vx0, vy0, vw, vh);
       }
       // рука с оружием — в тех же красках, что и кадр
-      if (UI.drawHand3D && FX3.hand !== 0 && !THIRD) {
+      if (UI.drawHand3D && FX3.hand !== 0) {
         const flt = UI.fx3Filter ? UI.fx3Filter() : 'none';
         if (flt !== 'none') ctx.filter = flt;
         UI.drawHand3D(ctx, { vx0, vy0, vw, vh, px: KP / dpr, fw, fh, now, moving: pmov, walked, sky, lights, cam, inside: !m.outdoor || !!inside });
         ctx.filter = 'none';
       }
-      // где голова и ноги героя на экране (для имени над головой и подсказок сверху-сзади)
-      let head = null, feet = null;
-      if (THIRD) {
-        const ph = P3.project(eye.x, V3.camY + 1.85 + jy, eye.z), pf2 = P3.project(eye.x, V3.camY + jy, eye.z);
-        if (ph) head = [vx0 + ph[0] / fw * dw, vy0 + ph[1] / fh * dh];
-        if (pf2) feet = [vx0 + pf2[0] / fw * dw, vy0 + pf2[1] / fh * dh];
-      }
-      if (UI.drawHUD3D) UI.drawHUD3D(ctx, t, { vx0, vy0, vw, vh, now, cam, RO, gox, goz, fw, fh, third: THIRD, head, feet });
-      if (!THIRD) drawCompass(ctx, t, vx0, vy0, vw);
-      drawMinimap(ctx, m, P, vx0 + vw - 8, vy0 + 8, Math.round(Math.min(vw, vh) * 0.22), THIRD ? 2 : KP / dpr);
+      if (UI.drawHUD3D) UI.drawHUD3D(ctx, t, { vx0, vy0, vw, vh, now, cam, RO, gox, goz, fw, fh });
+      drawCompass(ctx, t, vx0, vy0, vw);
+      drawMinimap(ctx, m, P, vx0 + vw - 8, vy0 + 8, Math.round(Math.min(vw, vh) * 0.22), KP / dpr);
       // попадание по тебе — красная вспышка по краям
       if (G.hitFlash && now - G.hitFlash < 200) { ctx.fillStyle = 'rgba(200,30,20,' + (0.25 * (1 - (now - G.hitFlash) / 200)) + ')'; ctx.fillRect(vx0, vy0, vw, vh); }
       ctx.restore();

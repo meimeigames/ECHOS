@@ -137,7 +137,7 @@
     if (m.h <= L.mh) cy = -Math.floor((L.mh - m.h) / 2); else cy = U.clamp(P.y - (L.mh >> 1), 0, m.h - L.mh);
     return [cx, cy];
   };
-  // Игра — только в 3D: от первого лица или сверху-сзади (выбор — в настройках картинки, F2). Нужен WebGL.
+  // Игра — только в 3D, от первого лица. Нужен WebGL.
   UI.gfxLevel = 6;
   // готовая сборка для Windows (её выкладывает .github/workflows/windows-exe.yml)
   UI.EXE_URL = 'https://github.com/AbyzeR-1337/ECHOS/releases/tag/windows-build';
@@ -416,8 +416,6 @@
         case 'esc': UI.pause(); break;
         case 'log': UI.logScreen(); break;
         case 'view': if (UI.fx3Screen) UI.fx3Screen(); break;
-        case 'zin': if (UI.camZoom) UI.camZoom(1); break;
-        case 'zout': if (UI.camZoom) UI.camZoom(-1); break;
         default:
           // посох или лук в руке — цифры выбирают заклинание или снаряд; иначе — быстрые умения
           if (c.n >= 1 && c.n <= 9) { if (E.Loadout && E.Loadout.active()) E.Loadout.select(c.n); else { const id = P.abil[c.n - 1]; if (id) UI.useAbility(id); } }

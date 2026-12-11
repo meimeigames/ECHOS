@@ -381,7 +381,7 @@
     const comet = Gm.event('comet') ? 1.3 : 1;
     const powerDmg = (p) => Math.max(1, Math.round((rnd(2, 5) + sv * 0.9 + P.level * 0.8) * p * spell * comet));
     const m = G.map;
-    // от первого лица чары летят туда, куда смотришь; сверху-сзади — куда шёл последним
+    // от первого лица чары летят туда, куда смотришь
     const in3D = !!(E.RT && E.RT.is3D && E.RT.is3D() && E.RT.rayHit);
     const aim = in3D && Cb.needsDir(a) ? E.RT.rayHit((a.r || 8) * 1.5) : null;
     if (!dir) dir = in3D && E.UI.V3 && E.UI.V3.dirRel ? E.UI.V3.dirRel(0) : (G.faceDir || [0, 1]);
