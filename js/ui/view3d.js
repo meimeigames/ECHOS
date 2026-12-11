@@ -1409,7 +1409,7 @@
     const BG = FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
       w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide, hideK,
-      hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0,
+      hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0, hand25: FX3.hand === 3,
       body: BG ? BG.list : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,

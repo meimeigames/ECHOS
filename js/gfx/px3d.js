@@ -493,6 +493,25 @@ void main(){
   gl_FragColor = vec4(col, 0.5);
 }`;
 
+  // рука «2.5D»: объёмная рука, снятая в маленький кадр, выводится крупными пикселями —
+  // свет ступенями, тёмный контур по краю, как спрайт в старых играх
+  const FS_HAND25 = PREC + `
+varying vec2 vP;
+uniform sampler2D uH; uniform vec2 uTS;
+void main(){
+  vec2 uv = vP*0.5 + 0.5;
+  vec4 c = texture2D(uH, uv);
+  if (c.a > 0.5) {
+    float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+    float q = floor(l*5.0 + 0.5)/5.0;
+    vec3 col = c.rgb * (l > 0.001 ? mix(1.0, q/l, 0.7) : 1.0);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
+  float a = max(max(texture2D(uH, uv + vec2(uTS.x, 0.0)).a, texture2D(uH, uv - vec2(uTS.x, 0.0)).a),
+                max(texture2D(uH, uv + vec2(0.0, uTS.y)).a, texture2D(uH, uv - vec2(0.0, uTS.y)).a));
+  if (a > 0.5) gl_FragColor = vec4(0.07, 0.05, 0.06, 1.0); else discard;
+}`;
   function compile(vs, fs) {
     vs = vs.replace(/__NL__/g, String(P3.NL)); fs = fs.replace(/__NL__/g, String(P3.NL));
     const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.slice(0, 300)); return s; };
@@ -529,6 +548,7 @@ void main(){
     } catch (e) { console.warn('px3d shaders', e); gl = null; return (ok = false); }
     try { S.post = compile(VS_SKY, FS_POST); } catch (e) { console.warn('px3d post', e); S.post = null; }
     try { S.refl = compile(VS_SKY, FS_REFL); } catch (e) { console.warn('px3d refl', e); S.refl = null; }
+    try { S.h25 = compile(VS_SKY, FS_HAND25); } catch (e) { console.warn('px3d hand25', e); S.h25 = null; }
     S.depthExt = gl.getExtension('WEBGL_depth_texture');
     S.quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, S.quad);
@@ -589,6 +609,28 @@ void main(){
     } catch (e) { sc.ok = false; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return sc.ok;
+  }
+  // маленький кадр руки 2.5D: цвет с прозрачностью и своя глубина
+  function handFB(w, h) {
+    const o = S.hfb || (S.hfb = {});
+    if (o.w === w && o.h === h && o.fb) return o.ok;
+    o.w = w; o.h = h;
+    try {
+      if (!o.tex) o.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, o.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      if (!o.fb) o.fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.tex, 0);
+      if (!o.rb) o.rb = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, o.rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.rb);
+      o.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    } catch (e) { o.ok = false; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return o.ok;
   }
   // простая цель для прохода: текстура нужного размера
   function colorFB(o, w, h) {
@@ -976,7 +1018,11 @@ void main(){
     unbind(L);
     // ---------- рука от первого лица: поверх мира — у неё своя тонкая полоска глубины ----------
     if ((f.hand && f.hand.length) || (f.handDyn && f.handDyn.n)) {
-      gl.depthRange(0, 0.012);
+      // 2.5D: рука — в свой маленький кадр (в 3 раза крупнее пиксель), потом поверх картинки
+      const hk = 3, HW = Math.max(16, Math.ceil(SW / hk)), HH = Math.max(16, Math.ceil(SH / hk));
+      const h25 = !!(f.hand25 && S.h25 && handFB(HW, HH));
+      if (h25) { gl.bindFramebuffer(gl.FRAMEBUFFER, S.hfb.fb); gl.viewport(0, 0, HW, HH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+      else gl.depthRange(0, 0.012);
       L = S.world; gl.useProgram(L.p); setLight(L);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atex); gl.uniform1i(L.u.uTex, 0); gl.uniform1f(L.u.uTS, P3.TS);
       gl.uniform4f(L.u.uHide, 1e9, 1e9, -1e9, -1e9);
@@ -994,6 +1040,19 @@ void main(){
       if (L.u.uSkyOff) gl.uniform1f(L.u.uSkyOff, 0);
       unbind(L);
       gl.depthRange(0, 1);
+      if (h25) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, post ? S.sc.fb : null);
+        gl.viewport(0, 0, post ? SW : f.w, post ? SH : f.h);
+        gl.disable(gl.DEPTH_TEST);
+        L = S.h25; gl.useProgram(L.p);
+        gl.bindBuffer(gl.ARRAY_BUFFER, S.quad);
+        gl.enableVertexAttribArray(L.a.aP); gl.vertexAttribPointer(L.a.aP, 2, gl.FLOAT, false, 0, 0);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.hfb.tex); gl.uniform1i(L.u.uH, 0);
+        gl.uniform2f(L.u.uTS, 1 / HW, 1 / HH);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.disableVertexAttribArray(L.a.aP);
+        gl.enable(gl.DEPTH_TEST);
+      }
     }
     // ---------- погода — тихая, поверх всего ----------
     if (f.wx) {
