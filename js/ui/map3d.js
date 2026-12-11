@@ -51,7 +51,10 @@
         t.fill(0, 0, t.cols, 1, ' ', '#c8c8d0', '#04060b'); t.fill(0, t.rows - 1, t.cols, 1, ' ', '#c8c8d0', '#04060b');
         const dpr = t.dpr || 1;
         const vx0 = 0, vy0 = t.ch, vw = t.cols * t.cw, vh = (t.rows - 2) * t.ch;
-        const KP = Math.max(1, Math.round(vh * dpr / 620));
+        // пока тянешь карту — картинка крупнее (быстрее), отпустил — через миг дорисуется чётко
+        const moving = s.moveT && now - s.moveT < 220;
+        const KP = Math.max(1, Math.round(vh * dpr / (moving ? 380 : 620)));
+        if (moving) { clearTimeout(s.sharp); s.sharp = setTimeout(() => { if (UI.top() === s) UI.render(); }, 260); }
         const fw = Math.max(64, Math.ceil(vw * dpr / KP)), fh = Math.max(48, Math.ceil(vh * dpr / KP));
         const dw = fw * KP / dpr, dh = fh * KP / dpr;
         s.cx = U.clamp(s.cx, 0, C.WS * MW); s.cz = U.clamp(s.cz, 0, C.WS * MH);
@@ -65,21 +68,30 @@
         sky.fogD = 0.45 / (s.D * 2.2 + 200);
         sky.amb = sky.amb.map((v, i) => v * [0.62, 0.7, 0.85][i]); sky.sun = sky.sun.map((v, i) => v * [0.55, 0.6, 0.72][i]);
         // большой мир: дальняя земля — окном вокруг того места, куда смотришь на карте
-        V3.farFocus = [U.clamp(Math.floor(s.cx / MW), 0, C.WS - 1), U.clamp(Math.floor(s.cz / MH), 0, C.WS - 1)];
+        // окно дальней земли переносим, только когда середина карты ушла от него далеко (перестройка — дорогая)
+        const fx0 = U.clamp(Math.floor(s.cx / MW), 0, C.WS - 1), fz0 = U.clamp(Math.floor(s.cz / MH), 0, C.WS - 1);
+        if (!s.focus || Math.abs(s.focus[0] - fx0) > 7 || Math.abs(s.focus[1] - fz0) > 7) s.focus = [Math.round(fx0 / 8) * 8, Math.round(fz0 / 8) * 8];
+        V3.farFocus = s.focus;
         const kitNow = V3.mapKit();
         const frame = {
           w: fw, h: fh, time: now / 1000, cam, sky, lights: [], meshes: [], bills: [], dyn: null, wx: null, near: null, hide: null,
           far: { h: kitNow.FAR.h, off: [-RO[0], 0, -RO[1]] }, farClip: s.D * 4 + 600, shadow: null,
         };
-        const gcv = P3.render(frame);
+        // картинка и подписи меняются, только когда двигаешь карту — иначе берём готовую
+        const mp0 = UI.vcur || UI.mpx;
+        const vkey = [KP, Math.round(s.cx * 4), Math.round(s.cz * 4), Math.round(s.D * 10), vw, vh, dpr, t.fpx].join('|');
+        const fresh = !s.cache || s.cache.key !== vkey;
+        const gcv = fresh ? P3.render(frame) : null;
         V3.farFocus = null;
         const proj = (x, y, z) => { const p = P3.project(x - RO[0], y, z - RO[1]); return p ? [vx0 + p[0] / fw * dw, vy0 + p[1] / fh * dh] : null; };
         const hAt = (x, z) => Math.max(0, HGT.far(x, z));
         s.view = { vx0, vy0, vw, vh, fw, fh, dw, dh, RO };
         // что под мышью
-        const mp = UI.vcur || UI.mpx;
-        s.hover = null;
-        if (mp && mp[1] > vy0 && mp[1] < vy0 + vh) {
+        const mp = mp0;
+        const hkey = vkey + '|' + (mp ? Math.round(mp[0]) + ',' + Math.round(mp[1]) : '');
+        // луч под мышью — только когда мышь или карта сдвинулись (проекция — от последнего кадра карты)
+        if (s.hkey !== hkey && mp && mp[1] > vy0 && mp[1] < vy0 + vh) {
+          s.hkey = hkey; s.hover = null;
           const r = P3.ray((mp[0] - vx0) / dw * fw, (mp[1] - vy0) / dh * fh);
           if (r) {
             const l = Math.hypot(...r.d), d = r.d.map((q) => q / l);
@@ -89,13 +101,18 @@
             }
           }
         }
-        t.under = (ctx) => {
+        const hovId = s.hover ? s.hover.id : -1;
+        const paint = (ctx) => {
           ctx.save();
           ctx.beginPath(); ctx.rect(vx0, vy0, vw, vh); ctx.clip();
           ctx.imageSmoothingEnabled = false;
           if (gcv) ctx.drawImage(gcv, vx0, vy0, dw, dh);
+          // что попадает в кадр: дальше этих регионов ничего не рисуем (мир — 177×177 земель)
+          const ex = (s.D * 1.25 + MW * 2), rx0 = Math.max(0, Math.floor((s.cx - ex * 1.6) / MW)), rx1 = Math.min(C.WS - 1, Math.floor((s.cx + ex * 1.6) / MW));
+          const ry0 = Math.max(0, Math.floor((s.cz - ex * 1.9) / MH)), ry1 = Math.min(C.WS - 1, Math.floor((s.cz + ex * 1.2) / MH));
+          const inView = function* () { for (let ry = ry0; ry <= ry1; ry++) for (let rx = rx0; rx <= rx1; rx++) yield G.W.regions[ry * C.WS + rx]; };
           // туман над неизведанным: где не был — темно, что видел издалека — полутьма
-          for (const g of G.W.regions) {
+          for (const g of inView()) {
             if (g === curG || known(g)) continue;
             const a = seenR(g) ? 0.5 : 0.9;
             const x0 = g.x * MW, z0 = g.y * MH, pts = [];
@@ -118,7 +135,7 @@
             } else { ctx.setLineDash([3 * k, 4 * k]); ctx.strokeStyle = 'rgba(200,140,90,0.55)'; ctx.lineWidth = 1.4 * k; line(); }
             ctx.setLineDash([]);
           };
-          for (const g of G.W.regions) {
+          for (const g of inView()) {
             if (g.biome === 'ocean') continue;
             for (const [dx, dy] of [[1, 0], [0, 1]]) {
               if (g.x + dx >= C.WS || g.y + dy >= C.WS) continue;
@@ -150,7 +167,8 @@
           for (const st of sorted) {
             if (st.type === 'vanish') continue;
             const g = G.W.regions[st.region];
-            if (!g || (!known(g) && g !== curG && !seenR(g))) continue;
+            if (!g || g.x < rx0 || g.x > rx1 || g.y < ry0 || g.y > ry1) continue;
+            if ((!known(g) && g !== curG && !seenR(g))) continue;
             const x = g.x * MW + MW / 2, z = g.y * MH + MH / 2, p = proj(x, hAt(x, z) + 1, z);
             if (!p || p[0] < vx0 - 50 || p[0] > vx0 + vw + 50 || p[1] < vy0 || p[1] > vy0 + vh) continue;
             const dead = G.S.sett[st.id] && G.S.sett[st.id].destroyed;
@@ -164,28 +182,13 @@
           // названия земель (герцогств) — крупно, разреженно, бледно
           if (s.D > 180 && G.W.titles) {
             const acc = new Map();
-            for (const g of G.W.regions) { if (!known(g) && g !== curG) continue; const tp = topOf(g); if (tp < 0) continue; const a = acc.get(tp) || [0, 0, 0]; a[0] += g.x * MW + MW / 2; a[1] += g.y * MH + MH / 2; a[2]++; acc.set(tp, a); }
+            for (const g of inView()) { if (!known(g) && g !== curG) continue; const tp = topOf(g); if (tp < 0) continue; const a = acc.get(tp) || [0, 0, 0]; a[0] += g.x * MW + MW / 2; a[1] += g.y * MH + MH / 2; a[2]++; acc.set(tp, a); }
             for (const [tp, a] of acc) {
               const ti = G.W.titles[tp], x = a[0] / a[2], z = a[1] / a[2], p = proj(x, hAt(x, z) + 2, z);
               if (!p || !ti) continue;
               const f3 = '600 ' + Math.round(fpx * 0.95) + 'px ' + t.family, nm = spaced(ti.name || '');
               if (fits(nm, p[0], p[1] - fpx * 1.4, f3, 10)) lab(nm, p[0], p[1] - fpx * 1.4, f3, 'rgba(232,190,120,0.62)', 3);
             }
-          }
-          // ты: золотое «@», кольцо и имя
-          const ph = proj(hx, hAt(hx, hz) + 0.5, hz);
-          if (ph) {
-            const pul = 0.5 + 0.5 * Math.sin(now / 300);
-            ctx.strokeStyle = 'rgba(255,214,100,' + (0.35 + 0.4 * pul) + ')'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(ph[0], ph[1], 7 + pul * 5, 0, Math.PI * 2); ctx.stroke();
-            lab('@', ph[0], ph[1], '700 ' + Math.round(fpx * 1.2) + 'px ' + t.family, '#ffd860', 3);
-            lab(P.name || 'ты', ph[0], ph[1] - fpx * 1.2, '600 ' + Math.round(fpx * 0.8) + 'px ' + t.family, '#ffe8a0', 3);
-          }
-          // земля под мышью — рамкой
-          if (s.hover) {
-            const g = s.hover, x0 = g.x * MW, z0 = g.y * MH, pts = [];
-            for (const [ax, az] of [[x0, z0], [x0 + MW, z0], [x0 + MW, z0 + MH], [x0, z0 + MH]]) { const p = proj(ax, hAt(ax, az) + 0.4, az); if (p) pts.push(p); }
-            if (pts.length === 4) { ctx.strokeStyle = 'rgba(240,230,200,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); }
           }
           // тёмные края
           const vg = ctx.createRadialGradient(vx0 + vw / 2, vy0 + vh / 2, Math.min(vw, vh) * 0.35, vx0 + vw / 2, vy0 + vh / 2, Math.hypot(vw, vh) * 0.6);
@@ -194,6 +197,46 @@
           ctx.restore();
           // тонкая рамка
           ctx.strokeStyle = 'rgba(200,200,215,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(vx0 + 0.5, vy0 + 0.5, vw - 1, vh - 1);
+        };
+        // поверх готовой картинки — то, что движется: ты (пульсирует) и рамка земли под мышью
+        const fpx = t.fpx || 14;
+        const lab = (ctx, txt, x, y, font, fg, lw) => { ctx.font = font; ctx.lineWidth = lw || 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = fg; ctx.fillText(txt, x, y); };
+        const liveDraw = (ctx) => {
+          ctx.save(); ctx.beginPath(); ctx.rect(vx0, vy0, vw, vh); ctx.clip();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          // ты: золотое «@», кольцо и имя
+          const ph = proj(hx, hAt(hx, hz) + 0.5, hz);
+          if (ph) {
+            const pul = 0.5 + 0.5 * Math.sin(now / 300);
+            ctx.strokeStyle = 'rgba(255,214,100,' + (0.35 + 0.4 * pul) + ')'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(ph[0], ph[1], 7 + pul * 5, 0, Math.PI * 2); ctx.stroke();
+            lab(ctx, '@', ph[0], ph[1], '700 ' + Math.round(fpx * 1.2) + 'px ' + t.family, '#ffd860', 3);
+            lab(ctx, P.name || 'ты', ph[0], ph[1] - fpx * 1.2, '600 ' + Math.round(fpx * 0.8) + 'px ' + t.family, '#ffe8a0', 3);
+          }
+          // земля под мышью — рамкой
+          if (s.hover) {
+            const g = s.hover, x0 = g.x * MW, z0 = g.y * MH, pts = [];
+            for (const [ax, az] of [[x0, z0], [x0 + MW, z0], [x0 + MW, z0 + MH], [x0, z0 + MH]]) { const p = proj(ax, hAt(ax, az) + 0.4, az); if (p) pts.push(p); }
+            if (pts.length === 4) { ctx.strokeStyle = 'rgba(240,230,200,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); }
+          }
+          ctx.restore();
+        };
+        if (fresh) {
+          // рисуем один раз в запасной холст, дальше только копируем его
+          const W = Math.ceil(vw * dpr), H = Math.ceil(vh * dpr);
+          let cv = s.cache && s.cache.cv;
+          if (!cv) cv = document.createElement('canvas');
+          if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+          const c2 = cv.getContext('2d');
+          c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, W, H);
+          c2.setTransform(dpr, 0, 0, dpr, -vx0 * dpr, -vy0 * dpr);
+          try { paint(c2); } catch (e) { console.warn('map paint', e); }
+          s.cache = { key: vkey, cv };
+        }
+        const cache = s.cache;
+        t.under = (ctx) => {
+          if (cache && cache.cv) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(cache.cv, vx0, vy0, vw, vh); ctx.restore(); }
+          liveDraw(ctx);
         };
         // сверху — что под мышью; снизу — обозначения
         const g = s.hover || curG;
@@ -209,11 +252,13 @@
         const leg = t.cols > 150 ? '◆ столица  ■ город  ▪ деревня  × руины  @ ты  ━ граница герцогства  ┄ графства · колесо — масштаб · тянуть — двигать · 2×щелчок или Пробел — к себе · Esc — закрыть'
           : '◆ столица ■ город ▪ деревня × руины @ ты ━ граница · колесо — масштаб · тянуть — двигать · Пробел — к себе · Esc';
         t.text(1, t.rows - 1, leg, '#8f96a8', '#04060b', t.cols - 2);
-        UI.animUntil = Math.max(UI.animUntil || 0, now + 120);
+        // пульс «ты» — раз в 100 мс, без беготни кадров
+        clearTimeout(s.tick); s.tick = setTimeout(() => { if (UI.top() === s) UI.render(); }, 100);
       },
-      wheel(dy) { s.D = U.clamp(s.D * (dy > 0 ? 1.15 : 1 / 1.15), 45, 1400); UI.render(); },
+      wheel(dy) { s.moveT = performance.now(); s.D = U.clamp(s.D * (dy > 0 ? 1.15 : 1 / 1.15), 45, 1400); UI.render(); },
       drag(dx, dy) {
         const v = s.view; if (!v) return;
+        s.moveT = performance.now();
         const k = (2 * s.D * Math.tan(FOV / 2)) / v.vh;
         s.cx -= dx * k; s.cz -= dy * k / Math.sin(PHI);
         UI.render();
