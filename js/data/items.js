@@ -23,6 +23,20 @@
   it('wand', 'Жезл из ясеня', 'm', 'weapon', { s: 'hand', w: 0.6, dmg: [1, 3], v: 70, wear: 90, stat: 'int', spell: 1.15, d: 'Короткий, лёгкий. Носят на поясе.' });
   it('mana_shard', 'Осколок маны', 'm', 'mat', { w: 0.1, v: 30, st: 1, d: 'Застывший дух, тёплый и мерцающий. В мастерской чар без него не обойтись.' });
   it('warhammer', 'Боевой молот', 'm', 'weapon', { s: 'hand', w: 7, dmg: [6, 13], v: 135, wear: 160, stat: 'str', vs: { stone: 1.5 }, d: 'Оружие для тех, кто не спешит.' });
+  // ---- ещё разновидности оружия ----
+  it('hatchet', 'Топорик', 'm', 'weapon', { s: 'hand', w: 1.5, dmg: [2, 6], v: 18, wear: 80, stat: 'dex', tool: 'axe', d: 'Лёгкий, с бородкой. Можно и метнуть, если не жалко.' });
+  it('cleaver', 'Тесак', 'm', 'weapon', { s: 'hand', w: 1.5, dmg: [2, 6], v: 14, wear: 70, stat: 'str', d: 'Широкий, тяжёлый на конце. Мясницкий.' });
+  it('rondel', 'Рондель', 'm', 'weapon', { s: 'hand', w: 1, dmg: [2, 6], v: 40, wear: 90, stat: 'dex', crit: 12, d: 'Гранёное жало между дисками. Ищет щели в доспехе.' });
+  it('falchion', 'Фальшион', 'm', 'weapon', { s: 'hand', w: 3, dmg: [4, 9], v: 70, wear: 110, stat: 'str', d: 'Одна кромка, клинок расширяется к концу — рубит, как топор.' });
+  it('saber', 'Сабля', 'f', 'weapon', { s: 'hand', w: 2.5, dmg: [4, 8], v: 80, wear: 110, stat: 'dex', crit: 6, d: 'Изогнутая, быстрая. Рубит с потягом.' });
+  it('rapier', 'Рапира', 'f', 'weapon', { s: 'hand', w: 2, dmg: [3, 8], v: 120, wear: 100, stat: 'dex', crit: 10, d: 'Тонкий длинный клинок, витая гарда-корзина.' });
+  it('claymore', 'Клеймор', 'm', 'weapon', { s: 'hand', w: 6, dmg: [6, 13], v: 150, wear: 150, stat: 'str', d: 'Горский двуручник: дужки гарды наклонены к острию, на концах — четырёхлистники.' });
+  it('halberd', 'Алебарда', 'f', 'weapon', { s: 'hand', w: 6, dmg: [6, 12], v: 120, wear: 140, stat: 'str', d: 'Топор, крюк и жало на одном древке.' });
+  it('glaive', 'Глефа', 'f', 'weapon', { s: 'hand', w: 5, dmg: [5, 11], v: 100, wear: 120, stat: 'str', d: 'Длинный изогнутый клинок на древке.' });
+  it('morningstar', 'Моргенштерн', 'm', 'weapon', { s: 'hand', w: 5, dmg: [5, 11], v: 85, wear: 150, stat: 'str', vs: { undead: 1.2 }, d: 'Шар в шипах на окованной рукояти.' });
+  it('war_pick', 'Клевец', 'm', 'weapon', { s: 'hand', w: 3, dmg: [4, 9], v: 75, wear: 140, stat: 'str', vs: { stone: 1.3 }, d: 'Клюв пробивает шлем, как скорлупу.' });
+  it('quarterstaff', 'Боевой шест', 'm', 'weapon', { s: 'hand', w: 3, dmg: [3, 6], v: 12, wear: 120, stat: 'dex', d: 'Окованные концы, середина в обмотке.' });
+  it('longbow', 'Длинный лук', 'm', 'weapon', { s: 'hand', w: 2.5, dmg: [3, 8], v: 90, wear: 110, stat: 'dex', range: 10, d: 'В рост человека. Тянуть тяжело, бьёт далеко.' });
   it('club', 'Дубина', 'f', 'weapon', { s: 'hand', w: 3, dmg: [2, 6], v: 4, wear: 60, stat: 'str', d: 'Сучковатая палка.' });
   it('sickle', 'Серп', 'm', 'weapon', { s: 'hand', w: 1, dmg: [2, 4], v: 8, wear: 70, stat: 'dex', tool: 'herb', d: 'Им жнут колосья.' });
   it('scythe', 'Коса', 'f', 'weapon', { s: 'hand', w: 4, dmg: [3, 9], v: 22, wear: 80, stat: 'str', d: 'Длинное изогнутое лезвие.' });
@@ -265,7 +279,7 @@
   it('bracelet', 'Браслет', 'm', 'trinket', { s: 'trinket', w: 0.1, v: 18, d: 'Плетёный.' });
 
   D.uniqueBases = {
-    w: ['knife', 'dagger', 'shortsword', 'sword', 'longsword', 'axe', 'waraxe', 'mace', 'spear', 'staff', 'warhammer', 'flail', 'sickle', 'scythe', 'bow', 'crossbow', 'club'],
+    w: ['knife', 'dagger', 'shortsword', 'sword', 'longsword', 'axe', 'waraxe', 'mace', 'spear', 'staff', 'warhammer', 'flail', 'sickle', 'scythe', 'bow', 'crossbow', 'club', 'falchion', 'saber', 'rapier', 'claymore', 'halberd', 'glaive', 'morningstar', 'war_pick', 'rondel', 'hatchet', 'longbow'],
     a: ['leather', 'gambeson', 'chain', 'scale', 'plate', 'cloak', 'furcoat', 'robe', 'helm', 'greathelm', 'hood', 'furhat', 'boots', 'gloves', 'pants_leather', 'gauntlets', 'furcloak'],
     t: ['ring', 'amulet', 'charm', 'comb', 'beads', 'dice', 'handmirror', 'medallion', 'brooch', 'bracelet'],
     m: ['cup', 'horn_cup', 'spoon', 'pipe', 'whistle', 'figurine', 'flute', 'lute'],

@@ -551,6 +551,20 @@
   A.a_wyrmfang = () => sword({ len: 28, w: 6.4, bl: 'bone', curve: 5, guard: 10, gd: '#4a6a3a', gr: '#3a4a2a', fuller: false, glow: '#80d040' });
   A.a_starblade = () => sword({ len: 46, w: 6.2, bl: '#3a4a8a', gd: 'silver', stars: true, glow: '#8ab0ff' });
   A.axe = () => axe();
+  A.hatchet = () => { axe({ haft: 'lwood' }); };
+  A.cleaver = () => sword({ len: 24, w: 10, tip: 3, guard: 0, grip: 11, pom: 2.2, gr: '#5a3418', fuller: false });
+  A.rondel = () => sword({ len: 32, w: 3.4, tip: 10, guard: 9, grip: 10, pom: 4.2, gr: '#3a2a20', gd: 'iron', fuller: false });
+  A.falchion = () => sword({ len: 38, w: 8.4, tip: 5, curve: 2.5, gr: '#5a2a1a', gd: 'iron' });
+  A.saber = () => sword({ len: 42, w: 5, tip: 8, curve: 6, gr: '#2a1a12', gd: 'gold' });
+  A.rapier = () => sword({ len: 50, w: 2.8, tip: 8, guard: 18, grip: 10, gr: '#3a2420', gd: 'silver', fuller: false });
+  A.claymore = () => sword({ len: 52, w: 6, grip: 14, guard: 22, guardShape: 'wings', gr: '#4a2a18', gd: 'iron' });
+  A.halberd = () => { spear({ haft: 'dwood' }); axe2(); };
+  A.glaive = () => spear({ bl: 'steel', haft: 'dwood' });
+  A.morningstar = () => mace();
+  A.war_pick = () => pick();
+  A.quarterstaff = () => { haft(8, 60, 56, 6, 'wood', 4); haft(8, 60, 14, 54, 'iron', 4.2); haft(50, 12, 56, 6, 'iron', 4.2); wrap(28, 38, 36, 30, 4, '#5a3418'); };
+  A.longbow = () => bow({ m: 'lwood' });
+  function axe2() { rot(42, 22, Math.PI / 4, () => { poly([[0, -2], [8, -8], [10, 0], [8, 8], [0, 2]], mat('steel', 0, -8, 10, 8), 1.6); poly([[0, -1], [-6, 3], [-1, 1]], mat('iron', -6, -1, 0, 3), 1.2); }); }
   A.waraxe = () => axe({ double: true, haft: 'dwood' });
   A.mace = () => mace();
   A.club = () => mace({ club: true });

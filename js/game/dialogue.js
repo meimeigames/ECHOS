@@ -339,11 +339,11 @@
   // ---------- торговля ----------
   const SHOP = {
     general: ['bread', 'rusk', 'torch', 'lantern', 'rope', 'flint', 'bedroll', 'salt', 'empty_bottle', 'lamp_oil', 'mortar', 'rod', 'shovel', 'pickaxe', 'cloak', 'hood', 'tunic', 'charm', 'cheese', 'apple', 'axe', 'sickle', 'dice', 'candle', 'flute', 'under_linen', 'under_wool', 'trousers', 'pants_wool', 'skirt', 'shoes_bast', 'boots', 'mittens', 'shirt_wool', 'waterskin'],
-    smith: ['shield', 'shield', 'knife', 'dagger', 'shortsword', 'sword', 'longsword', 'axe', 'waraxe', 'mace', 'spear', 'warhammer', 'flail', 'bow', 'sling', 'crossbow', 'helm', 'greathelm', 'leather', 'chain', 'scale', 'plate', 'pickaxe', 'shovel', 'arrow_bodkin', 'bolt_heavy', 'bolt_barbed', 'shot_lead', 'staff'],
+    smith: ['shield', 'shield', 'knife', 'dagger', 'shortsword', 'sword', 'longsword', 'axe', 'waraxe', 'mace', 'spear', 'warhammer', 'flail', 'bow', 'sling', 'crossbow', 'hatchet', 'cleaver', 'rondel', 'falchion', 'saber', 'rapier', 'claymore', 'halberd', 'glaive', 'morningstar', 'war_pick', 'quarterstaff', 'longbow', 'helm', 'greathelm', 'leather', 'chain', 'scale', 'plate', 'pickaxe', 'shovel', 'arrow_bodkin', 'bolt_heavy', 'bolt_barbed', 'shot_lead', 'staff'],
     inn: ['ale', 'stew', 'bread', 'pie', 'cheese', 'meat_cooked', 'fish_cooked', 'honey', 'milk', 'kvass'],
     bakery: ['bread', 'pie', 'rusk', 'honey'],
     fish: ['fish_raw', 'fish_cooked', 'rod', 'shell'],
-    hunter: ['meat_raw', 'meat_cooked', 'hide', 'bow', 'sling', 'furcoat', 'furhat', 'knife', 'feather', 'arrow_broad', 'arrow_bodkin', 'arrow_poison', 'shot_lead'],
+    hunter: ['meat_raw', 'meat_cooked', 'hide', 'bow', 'longbow', 'hatchet', 'sling', 'furcoat', 'furhat', 'knife', 'feather', 'arrow_broad', 'arrow_bodkin', 'arrow_poison', 'shot_lead'],
     herbs: ['h_plantain', 'h_wormwood', 'h_sage', 'h_bloodroot', 'h_moonwort', 'h_mandrake', 'h_frost', 'h_saltmoss', 'h_sundew', 'p_heal', 'mushrooms', 'berries'],
     alch: ['p_heal', 'p_spirit', 'p_antidote', 'p_night', 'p_breath', 'p_str', 'p_warm', 'p_sleep', 'p_fire', 'p_acid', 'powder', 'mortar', 'h_mandrake', 'h_moonwort', 'empty_bottle', 'salt', 'arrow_fire', 'arrow_frost', 'bolt_fire', 'shot_clay', 'staff'],
     temple: ['holy_water', 'beads', 'robe', 'candle', 'charm', 'lamp_oil', 'arrow_silver'],

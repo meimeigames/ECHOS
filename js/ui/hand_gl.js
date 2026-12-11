@@ -582,6 +582,14 @@
     a_moonsickle: { up: [-0.1, 0.7, -0.7], roll: -0.1 },
     old_hammer: { up: [-0.3, 0.85, -0.42], roll: -0.3, slide: 0.6 },
     a_graveshovel: { up: [-0.25, 0.9, -0.35], roll: -0.2, slide: 0.9 },
+    rapier: { up: [-0.2, 0.7, -0.68], roll: -0.3 },
+    saber: { up: [-0.35, 0.88, -0.3], roll: -0.7 },
+    claymore: { fa: [0.5, -0.55, 0.65], up: [-0.45, 0.85, -0.22], roll: -0.75, slide: 0.6 },
+    halberd: { up: [-0.3, 0.78, -0.55], roll: -0.4, slide: -1.6 },
+    glaive: { up: [-0.32, 0.75, -0.58], roll: -0.4, slide: -1.4 },
+    quarterstaff: { up: [-0.5, 0.75, -0.42], roll: -0.3, slide: 0 },
+    hatchet: { up: [-0.38, 0.86, -0.33], roll: -0.6, slide: 0.6 },
+    rondel: { up: [-0.3, 0.82, -0.48], roll: -0.15 },
   };
   let CUR_B = '';
   const gripOf = (kind) => GRIPB[CUR_B] || GRIP[kind] || null;
@@ -811,7 +819,7 @@
         list.push({ h: FLAME, rot, off: [tipW[0], tipW[1] - sc * 0.15, tipW[2]] });
       }
       // свои эффекты вещи: искры, капли, звёзды, дымка
-      const fx = it && (H.ITEM_FX[it.b] || (kind === 'staff' ? H.ITEM_FX.$staff(H.itemOpt(kind, it, P)) : null));
+      const fx = it && (H.ITEM_FX[it.b] || (kind === 'staff' && it.b !== 'quarterstaff' ? H.ITEM_FX.$staff(H.itemOpt(kind, it, P)) : null));
       if (fx) {
         sparks(fx, sl ? { A: po.hand.A, t: at(po.hand, [0, sl, 0]) } : po.hand, mirror, t, (o.k || 1) * HOLD.s);
         if (fx.lt && !(glow && glow[3] >= fx.lt[3])) glow = fx.lt;

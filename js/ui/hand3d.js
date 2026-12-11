@@ -139,6 +139,10 @@
   // эллипсоид (приближённо) и тор в плоскости XY (кольцо смотрит на глаз)
   const ell = (c, r) => { const m = Math.min(r[0], r[1], r[2]); return (x, y, z) => (Math.hypot((x - c[0]) / r[0], (y - c[1]) / r[1], (z - c[2]) / r[2]) - 1) * m; };
   const cylZ = (cx, cy, z0, z1, r) => (x, y, z) => { const d = Math.hypot(x - cx, y - cy) - r, e = Math.max(z0 - z, z - z1); return Math.min(Math.max(d, e), 0) + Math.hypot(Math.max(d, 0), Math.max(e, 0)); };
+  // кольцо вокруг оси Y; кольцо с любой нормалью n; обмотка — косые витки вдоль рукояти (одна форма, повтор по шагу)
+  const ringY = (c, R, r) => (x, y, z) => Math.hypot(Math.hypot(x - c[0], z - c[2]) - R, y - c[1]) - r;
+  const ringN = (c, n, R, r) => { const l = Math.hypot(n[0], n[1], n[2]); const N = [n[0] / l, n[1] / l, n[2] / l]; return (x, y, z) => { const px = x - c[0], py = y - c[1], pz = z - c[2], d = px * N[0] + py * N[1] + pz * N[2]; const qx = px - N[0] * d, qy = py - N[1] * d, qz = pz - N[2] * d; return Math.hypot(Math.hypot(qx, qy, qz) - R, d) - r; }; };
+  const wrapY = (y0, y1, R, r, step, tilt) => { const n = Math.max(0, Math.floor((y1 - y0) / step)); return (x, y, z) => { const yy = y - x * (tilt || 0.3); const k = clamp(Math.round((yy - y0) / step), 0, n); return Math.hypot(Math.hypot(x, z) - R, yy - (y0 + k * step)) - r; }; };
   const torus = (c, R, r) => (x, y, z) => Math.hypot(Math.hypot(x - c[0], y - c[1]) - R, z - c[2]) - r;
   const octa = (c, r, sy) => (x, y, z) => (Math.abs(x - c[0]) + Math.abs((y - c[1]) / sy) + Math.abs(z - c[2]) - r) * 0.55;
   // плоская фигура (клинок, лезвие топора) с толщиной th посередине и скосом к кромке
@@ -532,7 +536,129 @@
       T.haft(-1.25, 3.5, 0.16, 'wood');
       T.add(ell([0, 4.5, 0], [0.52, 1.25, 0.1]), 'wood', [-0.55, 3.2, -0.12, 0.55, 5.8, 0.12]);
       T.add(cylY(0, 0, -1.35, -1.1, 0.2), 'wood', null);
-    },    // фонари: Пустоты (тьма за стеклом), кристальный, бумажный
+    },    // ---------- новые разновидности ----------
+    hatchet(T) {
+      T.add(capsule([0.03, -1.15, 0], [0, 2.75, 0], 0.2, 0.17), 'ash', [-0.25, -1.4, -0.25, 0.25, 3.0, 0.25]);
+      T.add(wrapY(-0.9, 0.5, 0.2, 0.035, 0.17, 0.35), 'strap', null);
+      T.add(cylY(0, 0, 2.15, 2.75, 0.23), 'steeldark', null);
+      T.blade([[0.05, 2.7], [-0.45, 2.62], [-0.85, 2.85], [-1.05, 2.4], [-0.95, 1.8], [-0.6, 1.95], [-0.38, 2.2], [0.05, 2.2]], 0.1, 0.26, 'steeldark');
+      T.blade([[-0.85, 2.82], [-1.03, 2.4], [-0.93, 1.85], [-0.86, 1.9], [-0.93, 2.4], [-0.78, 2.75]], 0.05, 0.05, 'steel');
+      T.blade([[0.05, 2.62], [0.36, 2.55], [0.36, 2.3], [0.05, 2.27]], 0.12, 0.08, 'steeldark');
+    },
+    cleaver(T) {
+      T.add(rbox([0, 0, 0], [0.2, 0.95, 0.15], 0.1), 'wooddark', [-0.22, -1.0, -0.2, 0.22, 1.0, 0.2]);
+      for (const y of [-0.5, 0.2]) for (const z of [-0.16, 0.16]) T.add(sphere([0, y, z], 0.055), 'steel', null);
+      T.blade([[-0.2, 1.0], [0.25, 1.0], [0.75, 1.2], [0.85, 2.6], [0.6, 2.75], [-0.2, 2.75]], 0.08, 0.3, 'steel');
+      T.add(torus([0.5, 2.45, 0], 0.09, 0.03), 'steeldark', null);
+    },
+    rondel(T) {
+      T.grip(-0.95, 0.95, 0.2, 'wooddark');
+      for (let k = 0; k < 5; k++) T.add(ringY([0, -0.75 + k * 0.38, 0], 0.205, 0.03), 'brass', null);
+      for (const y of [-1.12, 1.1]) T.add(cylY(0, 0, y - 0.07, y + 0.07, 0.48), 'steeldark', [-0.5, y - 0.09, -0.5, 0.5, y + 0.09, 0.5]);
+      T.add(sphere([0, -1.12, 0], 0.15), 'brass', null);
+      // гранёное жало: квадрат в сечении, к острию в иглу
+      T.add((x, y, z) => { const t = clamp((y - 1.15) / 2.85, 0, 1), w = 0.15 * (1 - t * 0.92); return Math.max((Math.abs(x) + Math.abs(z)) * 0.707 - w, Math.max(1.15 - y, y - 4.0)); }, 'steel', [-0.2, 1.1, -0.2, 0.2, 4.05, 0.2]);
+    },
+    falchion(T) {
+      T.grip(-1.0, 1.1, 0.25, 'wrap');
+      T.add(wrapY(-0.9, 1.0, 0.25, 0.03, 0.2, 0.4), 'strap', null);
+      T.cap([-0.75, 1.3, 0], [0.75, 1.3, 0], 0.12, 0.12, 'steeldark'); for (const s of [-1, 1]) T.add(sphere([s * 0.8, 1.3, 0], 0.13), 'steeldark', null);
+      T.blade([[-0.36, 1.42], [0.34, 1.42], [0.4, 3.0], [0.62, 4.4], [0.48, 4.95], [0.05, 5.25], [-0.36, 4.9], [-0.38, 3.0]], 0.12, 0.32, 'steel');
+      T.cap([-0.25, 1.6, 0], [-0.25, 4.6, 0], 0.07, 0.05, 'steeldark');
+      T.add(octa([0, -1.25, 0], 0.3, 1.0), 'steeldark', [-0.32, -1.6, -0.32, 0.32, -0.9, 0.32]);
+    },
+    saber(T) {
+      T.grip(-0.95, 1.05, 0.22, 'strap');
+      T.add(wrapY(-0.85, 0.95, 0.22, 0.03, 0.16, 0.4), 'brass', null);
+      // дужка-гарда: от перекрестья к навершию, прикрывает пальцы
+      const bow = [[0.55, 1.25], [0.75, 0.6], [0.72, -0.2], [0.55, -0.85], [0.18, -1.1]];
+      for (let i = 0; i < bow.length - 1; i++) T.cap([bow[i][0], bow[i][1], 0], [bow[i + 1][0], bow[i + 1][1], 0], 0.06, 0.06, 'gold');
+      T.cap([-0.5, 1.22, 0], [0.55, 1.25, 0], 0.1, 0.08, 'gold'); T.add(sphere([-0.55, 1.22, 0], 0.1), 'gold', null);
+      const pts = [], back = [];
+      for (let i = 0; i <= 10; i++) { const t = i / 10, y = 1.35 + t * 4.0, c = t * t * 0.9; pts.push([0.24 - c - (i === 10 ? 0.12 : 0), y]); back.push([-0.2 - c - t * 0.06, y - (i === 10 ? 0.25 : 0)]); }
+      T.blade(pts.concat(back.reverse()), 0.1, 0.22, 'steel');
+      T.add(sphere([0.1, -1.15, 0], 0.17), 'gold', null);
+    },
+    rapier(T) {
+      T.grip(-0.9, 1.0, 0.2, 'wooddark');
+      T.add(wrapY(-0.85, 0.95, 0.205, 0.028, 0.12, 0.45), 'mirror', null);
+      // корзина: прямое перекрестье, кольца-«ослы» над клинком, дужка и боковые ветви
+      T.cap([-1.1, 1.18, 0], [1.1, 1.18, 0], 0.07, 0.07, 'mirror'); for (const s of [-1, 1]) T.add(sphere([s * 1.12, 1.18, 0], 0.1), 'mirror', null);
+      for (const s of [-1, 1]) T.add(ringN([0, 1.38, s * 0.22], [0, 0, 1], 0.22, 0.04), 'mirror', [-0.3, 1.1, s * 0.22 - 0.06, 0.3, 1.66, s * 0.22 + 0.06]);
+      const bowp = [[0.95, 1.18], [1.0, 0.5], [0.8, -0.3], [0.45, -0.85], [0.1, -1.0]];
+      for (let i = 0; i < 4; i++) T.cap([bowp[i][0], bowp[i][1], 0], [bowp[i + 1][0], bowp[i + 1][1], 0], 0.05, 0.05, 'mirror');
+      for (const z of [-0.35, 0.35]) T.cap([0.95, 1.18, 0], [0.55, 0.5, z], 0.04, 0.04, 'mirror');
+      T.add(ringN([0, 1.25, 0], [0, 1, 0], 0.32, 0.05), 'mirror', null);
+      T.add(rbox([0, 1.58, 0], [0.12, 0.25, 0.06], 0.02), 'steeldark', null);
+      T.add(bladeY(1.6, 7.0, 0.13, 0.05, 1.2), 'steel', [-0.16, 1.55, -0.08, 0.16, 7.05, 0.08]);
+      T.add(ell([0, -1.15, 0], [0.22, 0.28, 0.22]), 'mirror', null);
+    },
+    claymore(T) {
+      T.grip(-1.6, 1.2, 0.26, 'strap');
+      T.add(wrapY(-1.5, 1.1, 0.26, 0.032, 0.22, 0.4), 'wrap', null);
+      T.add(ringY([0, -0.2, 0], 0.27, 0.04), 'steeldark', null);
+      // дужки наклонены к острию, на концах — четырёхлистники из колечек
+      for (const s of [-1, 1]) {
+        T.cap([0, 1.35, 0], [s * 1.05, 1.75, 0], 0.13, 0.09, 'steeldark');
+        const q = [s * 1.18, 1.85, 0];
+        for (const [a, b2] of [[0.14, 0], [-0.14, 0], [0, 0.14], [0, -0.14]]) T.add(ringN([q[0] + a, q[1] + b2, 0], [0, 0, 1], 0.09, 0.03), 'steeldark', [q[0] + a - 0.14, q[1] + b2 - 0.14, -0.05, q[0] + a + 0.14, q[1] + b2 + 0.14, 0.05]);
+      }
+      T.add(rbox([0, 1.38, 0], [0.26, 0.2, 0.2], 0.06), 'steeldark', null);
+      for (const s of [-1, 1]) T.cap([s * 0.1, 1.5, 0], [s * 0.12, 1.9, 0], 0.06, 0.03, 'steeldark');
+      T.add(rbox([0, 1.95, 0], [0.34, 0.25, 0.09], 0.03), 'steeldark', null);
+      T.blade([[-0.45, 2.15], [0.45, 2.15], [0.4, 5.7], [0.18, 6.55], [0, 6.85], [-0.18, 6.55], [-0.4, 5.7]], 0.12, 0.22, 'steel', [0.09, 2.3, 5.4, 0.05]);
+      T.add(sphere([0, -1.85, 0], 0.27), 'steeldark', null); T.cap([0, -2.1, 0], [0, -2.25, 0], 0.08, 0.04, 'steeldark');
+    },
+    halberd(T) {
+      T.haft(-1.25, 6.9, 0.18, 'wooddark');
+      T.add(wrapY(-0.9, 0.9, 0.185, 0.03, 0.18, 0.3), 'strap', null);
+      for (const z of [-0.17, 0.17]) T.cap([0, 4.8, z], [0, 6.0, z], 0.04, 0.04, 'steeldark');
+      for (const y of [5.0, 5.4, 5.8]) T.add(sphere([0, y, 0.19], 0.045), 'steel', null);
+      // топорище-полумесяц вперёд, крюк назад, жало вверх
+      T.blade([[0.1, 6.65], [0.6, 6.95], [1.05, 7.1], [1.25, 6.6], [1.2, 6.0], [0.95, 5.55], [0.6, 5.85], [0.1, 6.0]], 0.1, 0.3, 'steeldark');
+      T.blade([[1.06, 7.05], [1.22, 6.6], [1.17, 6.0], [0.97, 5.6], [0.92, 5.72], [1.1, 6.05], [1.14, 6.6], [1.0, 6.98]], 0.05, 0.05, 'steel');
+      T.blade([[-0.1, 6.55], [-0.55, 6.6], [-0.95, 6.95], [-0.62, 6.35], [-0.1, 6.15]], 0.1, 0.18, 'steeldark');
+      T.add(bladeY(6.6, 8.2, 0.16, 0.07, 0.6), 'steel', null);
+      T.add(cylY(0, 0, 5.95, 6.7, 0.2), 'steeldark', null);
+      T.cap([0.1, 6.5, 0], [0.35, 6.2, 0.1], 0.04, 0.02, 'redcloth');
+    },
+    glaive(T) {
+      T.haft(-1.25, 5.6, 0.18, 'wooddark');
+      for (const y of [1.5, 3.0, 4.5]) T.add(ringY([0, y, 0], 0.19, 0.04), 'steeldark', null);
+      T.add(capsule([0, 5.2, 0], [0, 6.0, 0], 0.22, 0.14), 'steeldark', null);
+      const pts = [], back = [];
+      for (let i = 0; i <= 10; i++) { const t = i / 10, y = 5.9 + t * 2.1, c = t * t * 0.55; pts.push([0.45 - c * 0.2 - (i === 10 ? 0.5 : 0) + Math.sin(t * Math.PI) * 0.25, y]); back.push([-0.15 - c, y - (i === 10 ? 0.15 : 0)]); }
+      T.blade(pts.concat(back.reverse()), 0.1, 0.25, 'steel');
+      T.blade([[-0.18, 6.3], [-0.55, 6.55], [-0.2, 6.65]], 0.08, 0.06, 'steeldark');
+    },
+    morningstar(T) {
+      T.haft(-1.25, 2.9, 0.21, 'wood');
+      T.add(wrapY(-1.05, 0.8, 0.215, 0.035, 0.17, 0.35), 'strap', null);
+      for (const z of [-0.2, 0.2]) T.cap([0, 1.6, z], [0, 2.9, z], 0.045, 0.045, 'steeldark');
+      for (const y of [1.8, 2.3, 2.8]) T.add(ringY([0, y, 0], 0.22, 0.04), 'steeldark', null);
+      const c = [0, 3.5, 0];
+      T.add(sphere(c, 0.6), 'steeldark', [-0.62, 2.88, -0.62, 0.62, 4.12, 0.62]);
+      T.add(ringY([0, 3.5, 0], 0.6, 0.06), 'steel', null);
+      const N = 18, ga = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < N; i++) { const yy = 1 - (i + 0.5) / N * 2, rr = Math.sqrt(1 - yy * yy), a = i * ga, d = [Math.cos(a) * rr, yy, Math.sin(a) * rr]; if (d[1] < -0.75) continue; T.cap([c[0] + d[0] * 0.5, c[1] + d[1] * 0.5, c[2] + d[2] * 0.5], [c[0] + d[0] * 1.05, c[1] + d[1] * 1.05, c[2] + d[2] * 1.05], 0.12, 0.012, 'steel'); }
+    },
+    war_pick(T) {
+      T.haft(-1.25, 3.3, 0.19, 'wooddark');
+      T.add(wrapY(-1.0, 0.7, 0.195, 0.035, 0.17, 0.3), 'strap', null);
+      for (const z of [-0.19, 0.19]) T.cap([0, 2.2, z], [0, 3.2, z], 0.045, 0.045, 'steeldark');
+      T.add(rbox([0, 3.45, 0], [0.24, 0.3, 0.24], 0.05), 'steeldark', null);
+      const L = arc(0, 2.6, 1.5, 0.9, Math.PI * 0.95, Math.PI * 0.62, 8);
+      for (let i = 0; i < 8; i++) { const t = i / 8; T.cap([L[i][0] + 0.0, L[i][1] + 0.8, 0], [L[i + 1][0], L[i + 1][1] + 0.8, 0], 0.17 - t * 0.15, 0.17 - (t + 0.125) * 0.15, 'steel'); }
+      T.add(rbox([0.42, 3.45, 0], [0.2, 0.18, 0.18], 0.04), 'steeldark', null);
+      for (let i = 0; i < 4; i++) T.cap([0.62, 3.33 + (i >> 1) * 0.24, -0.06 + (i & 1) * 0.12], [0.72, 3.33 + (i >> 1) * 0.24, -0.06 + (i & 1) * 0.12], 0.05, 0.01, 'steel');
+      T.cap([0, 3.75, 0], [0, 4.1, 0], 0.12, 0.02, 'steel');
+    },
+    quarterstaff(T) {
+      T.add(cylY(0, 0, -2.6, 4.0, 0.2), 'wood', [-0.21, -2.61, -0.21, 0.21, 4.01, 0.21]);
+      T.add(wrapY(-0.9, 0.9, 0.205, 0.04, 0.17, 0.3), 'strap', null);
+      for (const [y0, y1] of [[-2.7, -2.1], [3.5, 4.1]]) { T.add(cylY(0, 0, y0, y1, 0.235), 'steeldark', null); for (const y of [y0 + 0.1, y1 - 0.1]) T.add(ringY([0, y, 0], 0.24, 0.035), 'steel', null); }
+    },
+    // фонари: Пустоты (тьма за стеклом), кристальный, бумажный
     a_voidlantern(T) { lanternOf(T, 'spite', 'void'); for (const s of [-1, 1]) T.cap([s * 0.3, 2.85, 0], [s * 0.55, 3.35, 0], 0.07, 0.01, 'spite'); },
     lantern_crystal(T) { lanternOf(T, 'brass', 'icecrystal'); },
     paper_lantern(T) {
@@ -586,54 +712,127 @@
     const fancy = /heir|dawn|spite/.test(b), bm = /dawn/.test(b) ? 'dawn' : /spite/.test(b) ? 'spite' : 'steel', gm = fancy ? 'gold' : 'steeldark';
     switch (kind) {
       case 'fist': out.push({ f: cylY(0, 0, -0.75, 0.75, 0.3), mat: out[0].mat, id: 18, g: 'hand', box: [-0.3, -0.75, -0.3, 0.3, 0.75, 0.3] }); break;
-      case 'knife': grip(-0.9, 1.0, 0.22, 'wood'); add(rbox([0, 1.05, 0], [0.16, 0.08, 0.12], 0.04), 'steeldark', [-0.2, 0.9, -0.2, 0.2, 1.2, 0.2]); blade([[-0.14, 1.1], [0.24, 1.1], [0.26, 2.0], [-0.04, 2.85], [-0.14, 2.2]], 0.07, 0.14); break;
+      case 'knife': {
+        // нож: рукоять из двух щёчек на клёпках, больстер, клинок с подъёмом обуха и спуском
+        add(rbox([0, 0.05, 0], [0.2, 0.95, 0.16], 0.1), 'wood', [-0.22, -0.95, -0.2, 0.22, 1.05, 0.2]);
+        for (const y of [-0.55, 0.05, 0.6]) for (const z of [-0.17, 0.17]) add(sphere([0, y, z], 0.06), 'brass', null);
+        add(rbox([0, 1.08, 0], [0.22, 0.1, 0.17], 0.05), 'steeldark', [-0.25, 0.95, -0.2, 0.25, 1.2, 0.2]);
+        blade([[-0.18, 1.15], [0.24, 1.15], [0.28, 1.9], [0.18, 2.5], [-0.04, 2.9], [-0.12, 2.4], [-0.18, 1.7]], 0.07, 0.15, 'steel', [0.05, 1.3, 2.2, 0.025]);
+        add(rbox([0, -1.0, 0], [0.22, 0.06, 0.17], 0.04), 'steeldark', null);
+        break;
+      }
       case 'dagger': {
-        grip(-0.95, 1.05, 0.24);
+        // кинжал: обмотка проволокой между кольцами, гарда с изогнутыми усами, гранёный клинок, навершие-«жёлудь»
+        grip(-0.95, 1.05, 0.22, 'wrap');
+        add(wrapY(-0.85, 0.95, 0.225, 0.035, 0.16, 0.35), 'brass', [-0.28, -0.95, -0.28, 0.28, 1.05, 0.28]);
+        for (const y of [-0.95, 1.05]) add(ringY([0, y, 0], 0.23, 0.05), 'gold', [-0.3, y - 0.07, -0.3, 0.3, y + 0.07, 0.3]);
         cap([-0.62, 1.22, 0], [0.62, 1.22, 0], 0.11, 0.11, 'gold');
-        for (const s of [-1, 1]) cap([s * 0.6, 1.24, 0], [s * 0.78, 1.5, 0], 0.08, 0.02, 'gold');
-        add(sphere([0, 1.24, 0.08], 0.11), 'gem', [-0.12, 1.1, -0.05, 0.12, 1.36, 0.2]);
-        blade([[-0.36, 1.3], [0.36, 1.3], [0.3, 2.1], [0.24, 3.0], [0, 3.75], [-0.24, 3.0], [-0.3, 2.1]], 0.09, 0.2);
-        add(sphere([0, -1.18, 0], 0.24), 'gold', [-0.25, -1.43, -0.25, 0.25, -0.93, 0.25]);
+        for (const s of [-1, 1]) { cap([s * 0.6, 1.24, 0], [s * 0.78, 1.5, 0], 0.08, 0.04, 'gold'); add(sphere([s * 0.8, 1.53, 0], 0.07), 'gold', null); }
+        add(rbox([0, 1.25, 0], [0.18, 0.14, 0.15], 0.05), 'gold', [-0.22, 1.08, -0.2, 0.22, 1.42, 0.2]);
+        add(sphere([0, 1.24, 0.13], 0.09), 'gem', [-0.1, 1.12, 0.0, 0.1, 1.36, 0.25]);
+        blade([[-0.34, 1.32], [0.34, 1.32], [0.3, 2.1], [0.22, 3.0], [0, 3.75], [-0.22, 3.0], [-0.3, 2.1]], 0.1, 0.24, 'steel', [0.05, 1.5, 3.1, 0.03]);
+        add(sphere([0, -1.15, 0], 0.22), 'gold', [-0.24, -1.4, -0.24, 0.24, -0.92, 0.24]);
+        cap([0, -1.3, 0], [0, -1.48, 0], 0.1, 0.03, 'gold');
         break;
       }
       case 'sword': case 'longsword': {
-        const L = kind === 'longsword' ? 5.1 : 4.3;
-        grip(-1.05, 1.15, 0.255);
-        cap([-1.05, 1.32, 0], [1.05, 1.32, 0], 0.15, 0.15, gm);
-        for (const s of [-1, 1]) add(sphere([s * 1.12, 1.4, 0], 0.2), gm, [s * 1.12 - 0.22, 1.18, -0.22, s * 1.12 + 0.22, 1.62, 0.22]);
-        add(rbox([0, 1.3, 0], [0.26, 0.2, 0.19], 0.06), gm, [-0.3, 1.08, -0.22, 0.3, 1.52, 0.22]);
-        if (fancy) add(sphere([0, 1.3, 0.17], 0.12), 'gem', [-0.13, 1.17, 0.02, 0.13, 1.43, 0.3]);
-        blade([[-0.44, 1.45], [0.44, 1.45], [0.4, 1.45 + L - 0.95], [0, 1.45 + L], [-0.4, 1.45 + L - 0.95]], 0.12, 0.22, bm, [0.1, 1.6, 1.45 + L * 0.72, 0.06]);
-        add(sphere([0, -1.3, 0], 0.27), gm, [-0.28, -1.58, -0.28, 0.28, -1.02, 0.28]);
+        // меч: рукоять в коже с перехватами, проволока у гарды, перекрестье с «гайкой» и загнутыми концами,
+        // рикассо (незаточенная пятка клинка), дол, навершие-«колесо» с заклёпкой хвостовика
+        const LS = kind === 'longsword', L = LS ? 5.1 : 4.3, g0 = LS ? -1.45 : -1.05;
+        grip(g0, 1.15, 0.255, 'wrap');
+        add(wrapY(g0 + 0.1, 1.05, 0.255, 0.03, 0.2, 0.4), 'strap', [-0.3, g0, -0.3, 0.3, 1.15, 0.3]);
+        for (const y of [g0 + 0.5, 0.15, 0.75]) add(ringY([0, y, 0], 0.265, 0.035), 'strap', null);
+        add(ringY([0, 1.1, 0], 0.27, 0.05), gm, [-0.33, 1.03, -0.33, 0.33, 1.17, 0.33]);
+        // перекрестье: прямое, сужается и чуть загибается к острию
+        for (const s of [-1, 1]) { cap([0, 1.32, 0], [s * 0.85, 1.36, 0], 0.15, 0.1, gm); cap([s * 0.85, 1.36, 0], [s * 1.08, 1.52, 0], 0.1, 0.07, gm); add(sphere([s * 1.1, 1.56, 0], 0.11), gm, null); }
+        add(rbox([0, 1.32, 0], [0.24, 0.22, 0.2], 0.06), gm, [-0.28, 1.08, -0.24, 0.28, 1.56, 0.24]);
+        if (fancy) add(sphere([0, 1.3, 0.18], 0.12), 'gem', [-0.13, 1.17, 0.03, 0.13, 1.43, 0.32]);
+        // рикассо и клинок
+        add(rbox([0, 1.68, 0], [0.32, 0.16, 0.085], 0.03), 'steeldark', [-0.36, 1.5, -0.1, 0.36, 1.86, 0.1]);
+        blade([[-0.42, 1.82], [0.42, 1.82], [0.38, 1.45 + L - 1.05], [0.2, 1.45 + L - 0.35], [0, 1.45 + L], [-0.2, 1.45 + L - 0.35], [-0.38, 1.45 + L - 1.05]], 0.12, 0.22, bm, [0.1, 1.95, 1.45 + L * 0.72, 0.06]);
+        // навершие: колесо с выпуклой серединой и шляпкой заклёпки
+        const py = g0 - 0.28;
+        add(cylZ(0, py, -0.16, 0.16, 0.3), gm, [-0.32, py - 0.32, -0.18, 0.32, py + 0.32, 0.18]);
+        for (const z of [-0.16, 0.16]) add(sphere([0, py, z], 0.15), gm, null);
+        cap([0, py - 0.3, 0], [0, py - 0.42, 0], 0.07, 0.05, gm);
         break;
       }
       case 'axe': case 'waraxe': {
-        const top = 4.3, hy = top - 0.45;
-        haft(-1.25, top + 0.2, 0.21);
-        // бородатое лезвие: проушина у топорища, щека и широкая дуга кромки
-        const head = (sx, k) => [[0.05 * sx, hy + 0.32], [-0.5 * sx * k, hy + 0.26], ...arc(-0.62 * sx * k, hy - 0.05, 0.55 * sx * k, 0.95 * k, Math.PI - 1.25, Math.PI + 1.35, 10).map(([x, y]) => [x - 0.08 * sx, y]), [-0.48 * sx * k, hy - 0.3], [0.05 * sx, hy - 0.32]];
-        blade(head(1, kind === 'waraxe' ? 1.15 : 1), 0.12, 0.3);
-        if (kind === 'waraxe') blade(head(-1, 0.9), 0.12, 0.3);
-        else blade([[0.0, hy + 0.2], [0.55, hy + 0.08], [0.62, hy - 0.04], [0.0, hy - 0.2]], 0.1, 0.1, 'steeldark');
-        add(cylY(0, 0, hy - 0.36, hy + 0.36, 0.27), 'steeldark', [-0.28, hy - 0.37, -0.28, 0.28, hy + 0.37, 0.28]);
+        const top = 4.3, hy = top - 0.45, wx = kind === 'waraxe';
+        // топорище с изгибом у пятки, кожаная обмотка у хвата, лангеты (железные полосы) под проушиной
+        add(capsule([0.04, -1.3, 0], [0, top + 0.2, 0], 0.23, 0.19), 'wood', [-0.3, -1.55, -0.3, 0.3, top + 0.45, 0.3]);
+        add(sphere([0.12, -1.35, 0], 0.27), 'wood', null);
+        add(wrapY(-1.0, 0.9, 0.23, 0.035, 0.18, 0.35), 'strap', [-0.3, -1.05, -0.3, 0.3, 0.95, 0.3]);
+        for (const z of [-0.2, 0.2]) cap([0, hy - 1.3, z], [0, hy - 0.3, z], 0.045, 0.045, 'steeldark');
+        for (const y of [hy - 1.1, hy - 0.7]) for (const z of [-0.22, 0.22]) add(sphere([0, y, z], 0.05), 'steel', null);
+        // бородатое лезвие: проушина, щека и широкая дуга кромки; светлая полоса заточки
+        const head = (sx, k) => [[0.05 * sx, hy + 0.32], [-0.5 * sx * k, hy + 0.26], ...arc(-0.62 * sx * k, hy - 0.05, 0.55 * sx * k, 0.95 * k, Math.PI - 1.25, Math.PI + 1.35, 12).map(([x, y]) => [x - 0.08 * sx, y]), [-0.48 * sx * k, hy - 0.3], [0.05 * sx, hy - 0.32]];
+        blade(head(1, wx ? 1.15 : 1), 0.12, 0.34, 'steeldark');
+        blade(arc(-0.62 * (wx ? 1.15 : 1), hy - 0.05, 0.58 * (wx ? 1.15 : 1), 0.98 * (wx ? 1.15 : 1), Math.PI - 1.2, Math.PI + 1.3, 12).map(([x, y]) => [x - 0.08, y]).concat(arc(-0.62 * (wx ? 1.15 : 1), hy - 0.05, 0.42 * (wx ? 1.15 : 1), 0.8 * (wx ? 1.15 : 1), Math.PI + 1.3, Math.PI - 1.2, 12).map(([x, y]) => [x - 0.08, y])), 0.06, 0.1, 'steel');
+        if (wx) { blade(head(-1, 0.9), 0.12, 0.3, 'steeldark'); for (const s of [-1, 1]) add(sphere([0, hy, s * 0.24], 0.07), 'gold', null); }
+        else blade([[0.0, hy + 0.22], [0.5, hy + 0.12], [0.58, hy - 0.08], [0.0, hy - 0.22]], 0.12, 0.1, 'steeldark');
+        add(cylY(0, 0, hy - 0.38, hy + 0.38, 0.28), 'steeldark', [-0.29, hy - 0.39, -0.29, 0.29, hy + 0.39, 0.29]);
+        add(sphere([0, top + 0.2, 0], 0.08), 'steel', null);
         break;
       }
       case 'mace': case 'hammer': case 'club': case 'flail': {
-        if (kind === 'club') { add(capsule([0, -1.15, 0], [0.06, 3.5, 0], 0.22, 0.5), 'wood', [-0.6, -1.4, -0.6, 0.6, 4.0, 0.6]); for (let i = 0; i < 6; i++) add(sphere([(i % 2 ? 0.4 : -0.38) * (0.6 + i * 0.1), 0.8 + i * 0.5, (i % 3 - 1) * 0.2], 0.13), 'wood', null); break; }
+        if (kind === 'club') {
+          // дубина: корневище с сучьями и вбитыми гвоздями, ремённая петля на рукояти
+          add(capsule([0, -1.15, 0], [0.08, 3.4, 0.02], 0.22, 0.52), 'wood', [-0.62, -1.4, -0.62, 0.66, 3.95, 0.62]);
+          for (let i = 0; i < 7; i++) { const a = i * 2.3, y = 1.0 + i * 0.4, r = 0.2 + 0.05 * i; cap([Math.cos(a) * r * 0.6, y, Math.sin(a) * r * 0.6], [Math.cos(a) * (r + 0.28), y + 0.12, Math.sin(a) * (r + 0.28)], 0.1, 0.04, 'wooddark'); }
+          for (let i = 0; i < 9; i++) { const a = i * 1.7 + 0.4, y = 2.2 + (i % 4) * 0.33, r = 0.42 + 0.03 * (i % 4); cap([Math.cos(a) * r * 0.8, y, Math.sin(a) * r * 0.8], [Math.cos(a) * (r + 0.2), y, Math.sin(a) * (r + 0.2)], 0.04, 0.012, 'steeldark'); }
+          add(wrapY(-1.0, 0.4, 0.23, 0.04, 0.2, 0.3), 'strap', [-0.3, -1.05, -0.3, 0.3, 0.45, 0.3]);
+          break;
+        }
         const bone = /dragonbone/.test(b);
-        haft(-1.25, kind === 'flail' ? 1.9 : 3.0, 0.2, bone ? 'bone' : 'wood');
-        if (kind === 'hammer') { add(rbox([0, 3.35, 0], [0.8, 0.36, 0.36], 0.06), 'steeldark', [-0.85, 2.95, -0.4, 0.85, 3.75, 0.4]); break; }
-        const c = kind === 'flail' ? [-1.05, 0.95, 0.3] : [0, 3.45, 0];
-        if (kind === 'flail') for (let i = 0; i < 5; i++) { const t = i / 4; add(sphere([-t * 0.85, 1.9 - t * 0.7, 0.3 * t], 0.08), 'steeldark', null); }
-        add(sphere(c, 0.62), 'steeldark', [c[0] - 0.65, c[1] - 0.65, c[2] - 0.65, c[0] + 0.65, c[1] + 0.65, c[2] + 0.65]);
-        const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0.7, -0.7, 0], [-0.7, -0.7, 0], [0, 0.7, 0.7], [0, -0.7, 0.7], [0.58, 0.58, 0.58], [-0.58, 0.58, 0.58], [0.58, -0.58, 0.58], [-0.58, -0.58, 0.58]];
-        for (const d of dirs) cap([c[0] + d[0] * 0.5, c[1] + d[1] * 0.5, c[2] + d[2] * 0.5], [c[0] + d[0] * 1.02, c[1] + d[1] * 1.02, c[2] + d[2] * 1.02], 0.13, 0.015, 'steel');
+        haft(-1.25, kind === 'flail' ? 1.6 : 3.0, 0.2, bone ? 'bone' : 'wood');
+        add(wrapY(-1.05, 0.8, 0.205, 0.035, 0.17, 0.35), 'strap', [-0.27, -1.1, -0.27, 0.27, 0.85, 0.27]);
+        add(cylY(0, 0, -1.4, -1.15, 0.26), 'steeldark', null);
+        if (kind === 'hammer') {
+          // молот: квадратный боёк с насечкой, клюв с другой стороны, лангеты по рукояти
+          add(rbox([0.1, 3.35, 0], [0.55, 0.38, 0.38], 0.07), 'steeldark', [-0.5, 2.92, -0.42, 0.7, 3.78, 0.42]);
+          add(rbox([0.72, 3.35, 0], [0.08, 0.42, 0.42], 0.04), 'steel', [0.6, 2.88, -0.48, 0.84, 3.82, 0.48]);
+          for (const y of [3.15, 3.35, 3.55]) cap([0.81, y, -0.38], [0.81, y, 0.38], 0.02, 0.02, 'steeldark');
+          cap([-0.45, 3.35, 0], [-1.2, 3.1, 0], 0.2, 0.03, 'steeldark');
+          for (const z of [-0.19, 0.19]) cap([0, 2.1, z], [0, 3.0, z], 0.045, 0.045, 'steeldark');
+          break;
+        }
+        if (kind === 'flail') {
+          // кистень: кольцо на конце рукояти, звенья цепи поочерёдно в двух плоскостях, гиря в шипах
+          add(ringY([0, 1.75, 0], 0.16, 0.05), 'steeldark', null);
+          const c0 = [0, 1.85, 0], c1 = [-0.95, 0.95, 0.3];
+          for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6, p = [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t - Math.sin(t * Math.PI) * 0.25, c0[2] + (c1[2] - c0[2]) * t]; add(ringN(p, i % 2 ? [0, 0, 1] : [0.7, 0.7, 0], 0.12, 0.035), 'steeldark', [p[0] - 0.2, p[1] - 0.2, p[2] - 0.2, p[0] + 0.2, p[1] + 0.2, p[2] + 0.2]); }
+          const c = [-1.05, 0.8, 0.32];
+          add(sphere(c, 0.5), 'steeldark', [c[0] - 0.52, c[1] - 0.52, c[2] - 0.52, c[0] + 0.52, c[1] + 0.52, c[2] + 0.52]);
+          for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, -0.7, 0], [0.7, 0, 0.7], [-0.7, 0, -0.7], [0, 0.7, 0.7], [0, -0.7, -0.7]]) cap([c[0] + d[0] * 0.42, c[1] + d[1] * 0.42, c[2] + d[2] * 0.42], [c[0] + d[0] * 0.82, c[1] + d[1] * 0.82, c[2] + d[2] * 0.82], 0.11, 0.012, 'steel');
+          break;
+        }
+        // булава: семь граней-перьев вокруг навершия, шишак сверху, оковка рукояти
+        const c = [0, 3.45, 0];
+        add(cylY(0, 0, 2.7, 3.0, 0.24), 'steeldark', null);
+        add(capsule([0, 2.95, 0], [0, 3.95, 0], 0.32, 0.24), 'steeldark', [-0.36, 2.6, -0.36, 0.36, 4.25, 0.36]);
+        for (let k = 0; k < 7; k++) {
+          const a = k / 7 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+          const poly = [[0.18, 2.95], [0.5, 3.2], [0.66, 3.55], [0.46, 3.92], [0.18, 4.0]];
+          const fl = plate(poly, 0.06, 0.12, 0.01);
+          add((x, y, z) => fl(x * ca + z * sa, y, -x * sa + z * ca), 'steel', [-0.7, 2.9, -0.7, 0.7, 4.05, 0.7]);
+        }
+        cap([0, 3.95, 0], [0, 4.4, 0], 0.16, 0.03, 'steel');
         break;
       }
       case 'spear': case 'trident': {
         haft(-1.25, 6.2, 0.18);
-        if (kind === 'trident') { for (const x of [-0.5, 0, 0.5]) add(bladeY(6.1, x ? 7.1 : 7.5, 0.1, 0.05, 0.35), 'steel', null); cap([-0.52, 6.15, 0], [0.52, 6.15, 0], 0.09, 0.09, 'steeldark'); }
-        else { blade([[0, 6.0], [0.36, 6.55], [0.3, 7.1], [0, 7.95], [-0.3, 7.1], [-0.36, 6.55]], 0.1, 0.2, /sun/.test(b) ? 'sun' : 'steel'); add(cylY(0, 0, 5.8, 6.15, 0.21), 'steeldark', [-0.22, 5.78, -0.22, 0.22, 6.17, 0.22]); }
+        add(wrapY(-0.9, 0.9, 0.185, 0.03, 0.18, 0.3), 'strap', [-0.24, -0.95, -0.24, 0.24, 0.95, 0.24]);
+        add(cylY(0, 0, -1.45, -1.2, 0.2), 'steeldark', null); cap([0, -1.45, 0], [0, -1.7, 0], 0.12, 0.03, 'steeldark');
+        if (kind === 'trident') { for (const x of [-0.5, 0, 0.5]) add(bladeY(6.1, x ? 7.1 : 7.5, 0.1, 0.05, 0.35), 'steel', null); for (const x of [-0.5, 0.5]) cap([x, 6.95, 0], [x * 1.35, 6.75, 0], 0.05, 0.015, 'steel'); cap([-0.52, 6.15, 0], [0.52, 6.15, 0], 0.09, 0.09, 'steeldark'); }
+        else {
+          // копьё: лавровый лист с ребром, длинная втулка с кольцами и гвоздём, лангеты по древку
+          blade([[0, 6.25], [0.38, 6.75], [0.34, 7.25], [0, 8.0], [-0.34, 7.25], [-0.38, 6.75]], 0.12, 0.24, /sun/.test(b) ? 'sun' : 'steel');
+          add(capsule([0, 5.55, 0], [0, 6.35, 0], 0.21, 0.1), 'steeldark', [-0.23, 5.3, -0.23, 0.23, 6.5, 0.23]);
+          for (const y of [5.6, 5.95]) add(ringY([0, y, 0], 0.2, 0.035), 'steeldark', null);
+          add(sphere([0, 5.75, 0.2], 0.05), 'steel', null);
+          for (const z of [-0.17, 0.17]) cap([0, 4.9, z], [0, 5.6, z], 0.04, 0.04, 'steeldark');
+        }
         break;
       }
       case 'staff': {
@@ -657,23 +856,33 @@
         break;
       }
       case 'bow': {
+        // лук: плечи с изгибом на концах (рекурв), роговые накладки, кожаная рукоять с полочкой, тетива с узлами
+        const LB = b === 'longbow', H0 = LB ? 3.9 : 3.0, D0 = LB ? 0.5 : 0.75;
         const pts = [];
-        for (let i = 0; i <= 12; i++) { const t = i / 12 * 2 - 1; pts.push([-0.15 - Math.cos(t * 1.25) * 0.75, t * 3.0, -0.1]); }
-        for (let i = 0; i < 12; i++) cap(pts[i], pts[i + 1], 0.13 - Math.abs(i - 6) * 0.008, 0.13 - Math.abs(i + 1 - 6) * 0.008, 'wood');
+        for (let i = 0; i <= 16; i++) { const t = i / 16 * 2 - 1, rec = LB ? 0 : Math.max(0, Math.abs(t) - 0.82) * 2.4; pts.push([-0.15 - Math.cos(t * 1.25) * D0 + rec, t * H0, -0.1]); }
+        for (let i = 0; i < 16; i++) { const th = 0.15 - Math.abs(i - 8) * 0.009; cap(pts[i], pts[i + 1], th, 0.15 - Math.abs(i + 1 - 8) * 0.009, LB ? 'ash' : 'wood'); }
+        for (const e of [0, 16]) { const p = pts[e]; add(sphere(p, 0.1), 'bone', null); }
+        add(rbox([-0.85 + (LB ? 0.25 : 0), 0, -0.1], [0.2, 0.62, 0.18], 0.1), 'strap', [-1.1, -0.7, -0.32, -0.5, 0.7, 0.12]);
         grip(-0.55, 0.55, 0.17, 'wrap');
-        cap([pts[0][0] + 0.02, pts[0][1], -0.1], [pts[12][0] + 0.02, pts[12][1], -0.1], 0.025, 0.025, 'bone');
+        add(wrapY(-0.5, 0.5, 0.175, 0.03, 0.14, 0.2), 'strap', null);
+        cap([pts[0][0] + 0.02, pts[0][1], -0.1], [pts[16][0] + 0.02, pts[16][1], -0.1], 0.022, 0.022, 'lace');
+        for (const e of [1, 15]) add(sphere([pts[e][0] + 0.03, pts[e][1], -0.1], 0.04), 'lace', null);
         break;
       }
       case 'crossbow': {
-        // ложе вверх от кулака, дуга поперёк, тетива натянута, болт в жёлобе
+        // арбалет: ложе с прикладом, стальная дуга, стремя спереди, орех и спусковой рычаг, болт в жёлобе
         add(rbox([0, 1.25, 0], [0.17, 2.45, 0.22], 0.06), 'wood', [-0.25, -1.3, -0.3, 0.25, 3.8, 0.3]);
+        add(rbox([0, -0.9, 0.1], [0.2, 0.5, 0.36], 0.12), 'wooddark', [-0.25, -1.45, -0.3, 0.25, -0.35, 0.5]);
         const arcP = [];
-        for (let i = 0; i <= 10; i++) { const t = i / 10 * 2 - 1; arcP.push([t * 1.7, 3.35 - t * t * 0.45, -0.25 + Math.abs(t) * 0.05]); }
-        for (let i = 0; i < 10; i++) cap(arcP[i], arcP[i + 1], 0.13, 0.13, 'steeldark');
-        cap(arcP[0], [0, 2.55, -0.2], 0.025, 0.025, 'bone'); cap(arcP[10], [0, 2.55, -0.2], 0.025, 0.025, 'bone');
-        cap([0, 2.5, -0.26], [0, 3.95, -0.26], 0.05, 0.045, 'wood'); cap([0, 3.95, -0.26], [0, 4.2, -0.26], 0.07, 0.01, 'steel');
-        add(rbox([0, 3.35, -0.05], [0.2, 0.18, 0.22], 0.04), 'steeldark', [-0.25, 3.1, -0.3, 0.25, 3.6, 0.25]);
-        cap([0.05, -0.4, 0.2], [0.05, -0.9, 0.35], 0.05, 0.04, 'steeldark');
+        for (let i = 0; i <= 12; i++) { const t = i / 12 * 2 - 1; arcP.push([t * 1.75, 3.35 - t * t * 0.45, -0.25 + Math.abs(t) * 0.05]); }
+        for (let i = 0; i < 12; i++) cap(arcP[i], arcP[i + 1], 0.13 - Math.abs(i - 6) * 0.006, 0.13 - Math.abs(i + 1 - 6) * 0.006, 'steeldark');
+        cap(arcP[0], [0, 2.4, -0.2], 0.025, 0.025, 'lace'); cap(arcP[12], [0, 2.4, -0.2], 0.025, 0.025, 'lace');
+        add(ringN([0, 3.85, -0.15], [1, 0, 0], 0.3, 0.05), 'steeldark', [-0.1, 3.5, -0.5, 0.1, 4.2, 0.2]);
+        add(cylZ(0, 2.4, -0.32, 0.05, 0.14), 'bone', null);
+        cap([0, 2.42, -0.26], [0, 3.95, -0.26], 0.05, 0.045, 'wood'); cap([0, 3.95, -0.26], [0, 4.2, -0.26], 0.07, 0.01, 'steel');
+        for (const s of [-1, 1]) cap([s * 0.06, 2.5, -0.26], [s * 0.14, 2.75, -0.3], 0.02, 0.06, 'redcloth');
+        add(rbox([0, 3.35, -0.05], [0.22, 0.2, 0.24], 0.04), 'steeldark', [-0.27, 3.1, -0.32, 0.27, 3.6, 0.27]);
+        cap([0.05, 0.0, 0.25], [0.05, -0.85, 0.5], 0.05, 0.04, 'steeldark');
         break;
       }
       case 'rod': {
@@ -761,18 +970,51 @@
         break;
       }
       case 'shield': {
+        // круглый щит: доски с щелями, железный обод на заклёпках, умбон с фланцем, кожаная оковка по краю
         const c = [0.3, 0.35, 1.05];
-        add(capsule([c[0], c[1], c[2] - 0.07], [c[0], c[1], c[2] + 0.07], 1.55, 1.55), 'wood', [c[0] - 1.65, c[1] - 1.65, c[2] - 1.7, c[0] + 1.65, c[1] + 1.65, c[2] + 1.7]);
-        for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2; cap([c[0] + Math.cos(a0) * 1.58, c[1] + Math.sin(a0) * 1.58, c[2] + 0.06], [c[0] + Math.cos(a1) * 1.58, c[1] + Math.sin(a1) * 1.58, c[2] + 0.06], 0.1, 0.1, 'steeldark'); }
-        for (const a of [0.6, 2.2, 3.8, 5.3]) add(sphere([c[0] + Math.cos(a) * 1.1, c[1] + Math.sin(a) * 1.1, c[2] + 0.12], 0.08), 'steel', null);
-        add(sphere([c[0], c[1], c[2] + 0.12], 0.4), 'steel', [c[0] - 0.42, c[1] - 0.42, c[2] - 0.3, c[0] + 0.42, c[1] + 0.42, c[2] + 0.55]);
+        add(cylZ(c[0], c[1], c[2] - 0.08, c[2] + 0.08, 1.55), 'wood', [c[0] - 1.6, c[1] - 1.6, c[2] - 0.12, c[0] + 1.6, c[1] + 1.6, c[2] + 0.12]);
+        for (const dx of [-0.95, -0.38, 0.19, 0.76]) { const h = Math.sqrt(Math.max(0, 1.5 * 1.5 - dx * dx)); cap([c[0] + dx, c[1] - h, c[2] + 0.085], [c[0] + dx, c[1] + h, c[2] + 0.085], 0.02, 0.02, 'wooddark'); }
+        add(ringN([c[0], c[1], c[2]], [0, 0, 1], 1.56, 0.1), 'steeldark', [c[0] - 1.7, c[1] - 1.7, c[2] - 0.12, c[0] + 1.7, c[1] + 1.7, c[2] + 0.12]);
+        for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; add(sphere([c[0] + Math.cos(a) * 1.42, c[1] + Math.sin(a) * 1.42, c[2] + 0.09], 0.055), 'steel', null); }
+        add(cylZ(c[0], c[1], c[2] + 0.06, c[2] + 0.14, 0.55), 'steeldark', [c[0] - 0.57, c[1] - 0.57, c[2] + 0.04, c[0] + 0.57, c[1] + 0.57, c[2] + 0.16]);
+        add(sphere([c[0], c[1], c[2] + 0.08], 0.42), 'steel', [c[0] - 0.44, c[1] - 0.44, c[2] - 0.2, c[0] + 0.44, c[1] + 0.44, c[2] + 0.52]);
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(sphere([c[0] + Math.cos(a) * 0.49, c[1] + Math.sin(a) * 0.49, c[2] + 0.15], 0.045), 'steel', null); }
         break;
       }
       case 'small': add(rbox([0, 0.6, 0], [0.32, 0.5, 0.26], 0.08), 'burlap', null); break;
       case 'sling': cap([0, 0.6, 0], [-0.25, -2.2, 0.3], 0.06, 0.06, 'strap'); add(sphere([-0.28, -2.4, 0.32], 0.25), 'bracer', null); break;
-      case 'pick': haft(-1.25, 3.5, 0.2); cap([0, 3.7, 0], [-1.35, 3.4, 0], 0.17, 0.05, 'steeldark'); cap([0, 3.7, 0], [1.35, 3.4, 0], 0.17, 0.05, 'steeldark'); add(rbox([0, 3.68, 0], [0.24, 0.24, 0.24], 0.05), 'steeldark', null); break;
-      case 'shovel': haft(-1.25, 3.3, 0.18); add(rbox([0, 3.95, 0], [0.5, 0.62, 0.05], 0.12), 'steeldark', [-0.55, 3.25, -0.1, 0.55, 4.6, 0.1]); break;
-      case 'torch': haft(-1.2, 2.5, 0.17, 'wood'); add(capsule([0, 2.3, 0], [0, 2.95, 0], 0.3, 0.33), 'rag', [-0.36, 1.95, -0.36, 0.36, 3.3, 0.36]); break;
+      case 'pick': {
+        // кирка: изогнутые клювы — острый и плоский, проушина с клином, лангеты
+        haft(-1.25, 3.5, 0.2);
+        add(wrapY(-1.0, 0.6, 0.205, 0.035, 0.18, 0.3), 'strap', null);
+        const L = arc(0, 2.4, 1.4, 1.3, Math.PI * 0.9, Math.PI * 0.55, 8), R = arc(0, 2.4, 1.4, 1.3, Math.PI * 0.1, Math.PI * 0.45, 8);
+        for (let i = 0; i < 8; i++) { const t = i / 8; cap([L[i][0], L[i][1], 0], [L[i + 1][0], L[i + 1][1], 0], 0.18 - t * 0.15, 0.18 - (t + 0.125) * 0.15, 'steeldark'); cap([R[i][0], R[i][1], 0], [R[i + 1][0], R[i + 1][1], 0], 0.18 - t * 0.07, 0.18 - (t + 0.125) * 0.07, 'steeldark'); }
+        add(rbox([0, 3.68, 0], [0.26, 0.26, 0.26], 0.06), 'steeldark', null);
+        add(sphere([0, 3.95, 0], 0.08), 'wood', null);
+        for (const z of [-0.2, 0.2]) cap([0, 2.7, z], [0, 3.4, z], 0.04, 0.04, 'steeldark');
+        break;
+      }
+      case 'shovel': {
+        // лопата: тулья с заклёпками, штык с наступом и ребром, ручка-перекладина
+        haft(-1.0, 3.2, 0.17);
+        add(capsule([0, 2.9, 0], [0, 3.4, 0], 0.17, 0.23), 'steeldark', null);
+        for (const y of [3.0, 3.25]) add(sphere([0, y, 0.2], 0.04), 'steel', null);
+        const sp = plate([[-0.52, 3.35], [0.52, 3.35], [0.52, 4.2], [0.25, 4.55], [0, 4.62], [-0.25, 4.55], [-0.52, 4.2]], 0.05, 0.25, 0.012, [0.08, 3.4, 4.3, -0.03]);
+        add((x, y, z) => sp(x, y, z - Math.pow(x / 0.55, 2) * 0.08), 'steeldark', [-0.56, 3.3, -0.15, 0.56, 4.66, 0.15]);
+        cap([-0.52, 3.37, 0], [0.52, 3.37, 0], 0.05, 0.05, 'steel');
+        cap([-0.4, -1.25, 0], [0.4, -1.25, 0], 0.12, 0.12, 'wood');
+        for (const s of [-1, 1]) cap([s * 0.05, -1.0, 0], [s * 0.38, -1.22, 0], 0.08, 0.08, 'wood');
+        break;
+      }
+      case 'torch': {
+        // факел: палка, промасленная тряпка в несколько слоёв, перевязь бечёвкой, обугленная верхушка
+        haft(-1.2, 2.5, 0.17, 'wood');
+        add(capsule([0, 2.15, 0], [0, 2.75, 0], 0.27, 0.3), 'rag', [-0.33, 1.85, -0.33, 0.33, 3.08, 0.33]);
+        add(wrapY(2.1, 2.7, 0.29, 0.04, 0.17, -0.5), 'rag', [-0.36, 2.0, -0.36, 0.36, 2.85, 0.36]);
+        for (const y of [2.08, 2.55]) add(ringY([0, y, 0], 0.3, 0.03), 'hemp', null);
+        add(capsule([0, 2.8, 0], [0, 2.95, 0], 0.27, 0.2), 'wooddark', [-0.3, 2.5, -0.3, 0.3, 3.2, 0.3]);
+        break;
+      }
     }
   }
 
@@ -976,7 +1218,7 @@
   // Что в руке
   // ============================================================
   // вещи, что держат по-своему (своя модель — в UNIQ)
-  const ID_KIND = { wand: 'wand', a_wyrmfang: 'dagger', a_tourney: 'spear', lute: 'lute', flute: 'flute', rope: 'rope', mortar: 'mortar', flint: 'flint', bedroll: 'bedroll', lockpick: 'lockpick', boat: 'oar', a_mirrorshield: 'shield', basilisk_shield: 'shield', a_voidlantern: 'lantern', lantern_crystal: 'lantern', paper_lantern: 'lantern', house_plan: 'scroll' };
+  const ID_KIND = { wand: 'wand', a_wyrmfang: 'dagger', a_tourney: 'spear', lute: 'lute', flute: 'flute', rope: 'rope', mortar: 'mortar', flint: 'flint', bedroll: 'bedroll', lockpick: 'lockpick', boat: 'oar', a_mirrorshield: 'shield', basilisk_shield: 'shield', a_voidlantern: 'lantern', lantern_crystal: 'lantern', paper_lantern: 'lantern', house_plan: 'scroll', hatchet: 'axe', cleaver: 'knife', rondel: 'dagger', falchion: 'sword', saber: 'sword', rapier: 'sword', claymore: 'longsword', halberd: 'spear', glaive: 'spear', morningstar: 'mace', war_pick: 'pick', quarterstaff: 'staff', longbow: 'bow' };
   function weaponKind(it) {
     if (!it) return 'fist';
     const b = it.b || '';
@@ -1075,7 +1317,7 @@
   // где у оружия верх (для пламени факела и следа удара)
   const TIP = { hand: 1.4, crossbow: 4.2, rod: 6.4, lantern: 2.9, candle: 1.72, potion: 2.6, book: 2.0, scroll: 1.9, pouch: 2.1, key: 3.2, compass: 1.85, herbs: 2.3, bread: 2.2, mug: 0.9, horn: 2.6, shield: 1.9, small: 1.1, fist: 0.8, knife: 2.85, dagger: 3.75, sword: 5.75, longsword: 6.55, axe: 4.5, waraxe: 4.5, hammer: 3.7, mace: 4.45, club: 3.9, flail: 1.9, spear: 7.95, trident: 7.5, staff: 6.3, sickle: 2.2, scythe: 5.8, bow: 3, crossbow: 3, sling: 0.6, pick: 3.7, shovel: 4.6, torch: 2.95, wand: 3.3, lute: 4.6, flute: 3.2, rope: 2.2, mortar: 1.5, flint: 1.4, bedroll: 2.1, lockpick: 2.6, oar: 5.7 };
   // у отдельных вещей верх — свой
-  const TIPB = { shortsword: 4.6, heir_sword: 4.6, a_dawnblade: 6.0, a_starblade: 5.8, a_wyrmfang: 3.9, a_whisper: 4.1, a_tourney: 7.7, a_moonsickle: 2.3, a_sunspear: 8.1, a_dragonbone: 4.2, warhammer: 3.8, old_hammer: 3.0, a_tidetrident: 7.5, paper_lantern: 2.9 };
+  const TIPB = { shortsword: 4.6, heir_sword: 4.6, a_dawnblade: 6.0, a_starblade: 5.8, a_wyrmfang: 3.9, a_whisper: 4.1, a_tourney: 7.7, a_moonsickle: 2.3, a_sunspear: 8.1, a_dragonbone: 4.2, warhammer: 3.8, old_hammer: 3.0, a_tidetrident: 7.5, paper_lantern: 2.9, hatchet: 3.0, cleaver: 2.75, rondel: 4.0, falchion: 5.2, saber: 5.3, rapier: 7.0, claymore: 6.85, halberd: 8.2, glaive: 8.0, morningstar: 4.5, war_pick: 4.1, quarterstaff: 4.1, longbow: 3.9 };
   const tipOf = (kind, b) => TIPB[b] || TIP[kind] || 1.2;
   // эффекты вещей в руке: m — как летят искры (rise — вверх, fall — капают, orbit — вокруг верха,
   // twinkle — мерцают по клинку, swirl — кружат вдоль, burst — снопом, glint — редкий блик);
