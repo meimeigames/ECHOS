@@ -136,7 +136,7 @@
           t.fill(x0 + 1, y, W - 2, 1, ' ', COL.text, bg);
           t.text(x0 + 2, y, r.n, on ? COL.selfg : r.act ? COL.accent : COL.text, bg, W - 4);
           const v = valOf(r), b = bar(r), room = W - 5 - r.n.length;
-          if (b) { t.text(x0 + W - 18, y, b, on ? COL.selfg : '#8a7a5a', bg); t.text(x0 + W - 5, y, v.slice(0, 4), on ? COL.selfg : COL.dim, bg); }
+          if (b) { if (t.skin && E.Skin.bar) { const [ra, rb] = r.r, kk = U.clamp(((+FX[r.id]) - ra) / (rb - ra), 0, 1), bx = x0 + W - 18; t.post.push((ctx) => E.Skin.bar(ctx, bx * t.cw, y * t.ch, 12 * t.cw, t.ch, kk, on ? COL.accent : '#a08a5a')); } else t.text(x0 + W - 18, y, b, on ? COL.selfg : '#8a7a5a', bg); t.text(x0 + W - 5, y, v.slice(0, 4), on ? COL.selfg : COL.dim, bg); }
           else t.text(x0 + W - 2 - Math.min(v.length, room), y, v.slice(0, room), on ? COL.selfg : COL.accent, bg);
           t.hot(x0 + 1, y, W - 2, 1, (h, cx) => { s.sel = i; step(r, cx != null && cx < x0 + W / 2 ? -1 : 1); UI.render(); });
         }

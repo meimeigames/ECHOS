@@ -49,6 +49,7 @@
         // клетки над картой — без фона, иначе они закроют картинку
         t.fill(0, 1, t.cols, t.rows - 2, ' ', '#c8c8d0', null);
         t.fill(0, 0, t.cols, 1, ' ', '#c8c8d0', '#04060b'); t.fill(0, t.rows - 1, t.cols, 1, ' ', '#c8c8d0', '#04060b');
+        if (t.skin) { t.panel(0, 0, t.cols, 1, 'strip', { bg: '#04060b' }); t.panel(0, t.rows - 1, t.cols, 1, 'strip', { bg: '#04060b', flip: 1 }); }
         const dpr = t.dpr || 1;
         const vx0 = 0, vy0 = t.ch, vw = t.cols * t.cw, vh = (t.rows - 2) * t.ch;
         // пока тянешь карту — картинка крупнее (быстрее), отпустил — через миг дорисуется чётко

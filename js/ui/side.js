@@ -103,7 +103,7 @@
     const x = b.x * t.cw, y = b.y * t.ch + t.ch * 0.18, w = b.w * t.cw, h = t.ch * 0.64, k = U.clamp(b.v / Math.max(1, b.max), 0, 1);
     const r = Math.min(h / 2, 4);
     const rr = (xx, yy, ww, hh) => { ctx.beginPath(); ctx.moveTo(xx + r, yy); ctx.lineTo(xx + ww - r, yy); ctx.quadraticCurveTo(xx + ww, yy, xx + ww, yy + r); ctx.lineTo(xx + ww, yy + hh - r); ctx.quadraticCurveTo(xx + ww, yy + hh, xx + ww - r, yy + hh); ctx.lineTo(xx + r, yy + hh); ctx.quadraticCurveTo(xx, yy + hh, xx, yy + hh - r); ctx.lineTo(xx, yy + r); ctx.quadraticCurveTo(xx, yy, xx + r, yy); ctx.closePath(); };
-    ctx.fillStyle = COL.panel; ctx.fillRect(x - 1, b.y * t.ch, w + 2, t.ch);
+    if (!t.skin) { ctx.fillStyle = COL.panel; ctx.fillRect(x - 1, b.y * t.ch, w + 2, t.ch); }
     rr(x, y, w, h); ctx.fillStyle = mix(b.col, '#000000', 0.72); ctx.fill();
     if (k > 0) {
       const g = ctx.createLinearGradient(0, y, 0, y + h);
@@ -160,7 +160,7 @@
     if (!L.wide) return UI.drawStatusNarrow(t, L);
     const x = L.sx, w = L.sw, TH = UI.THEME;
     t.fill(x, 1, w, t.rows - 1, ' ', COL.text, COL.panel);
-    for (let y = 1; y < t.rows; y++) t.put(x, y, '│', COL.border, COL.panel);
+    t.panel(x, 1, w, t.rows - 1, 'side');
     const X = x + 2, IW = w - 3;
     const head = (y, s) => { const line = '─'.repeat(Math.max(0, IW - s.length - 4)); t.text(X, y, TH.orn + ' ' + s + ' ', COL.accent, COL.panel); t.text(X + s.length + 3, y, line, COL.border, COL.panel); };
     let y = 1;
@@ -178,7 +178,7 @@
     // полосы
     const bars = [];
     const bw = IW - 9;
-    const barRow = (lab, v, max, col, txt) => { t.text(X, y, lab, COL.dim, COL.panel); UI.bar(t, X + 9, y, bw, v, max, col); bars.push({ x: X + 9, y, w: bw, v, max, col, txt }); y++; };
+    const barRow = (lab, v, max, col, txt) => { t.text(X, y, lab, COL.dim, COL.panel); if (!t.skin) UI.bar(t, X + 9, y, bw, v, max, col); bars.push({ x: X + 9, y, w: bw, v, max, col, txt }); y++; };
     barRow('Здоровье', P.hp, P.mhp, COL.hp, Math.ceil(P.hp) + ' / ' + P.mhp);
     barRow('Дух', P.mp, P.mmp, COL.mp, Math.floor(P.mp) + ' / ' + P.mmp);
     barRow('Сытость', P.hunger, 100, COL.food, P.hunger < 20 ? 'голод' : '');

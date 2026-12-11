@@ -18,6 +18,7 @@
   UI.render = function () {
     const t = UI.t;
     if (!t) return;
+    t.skin = UI.SKIN_OFF ? null : { panel: COL.panel, bar: COL.bar, logbg: COL.logbg, sel: COL.sel, accent: COL.accent, border: COL.border, title: COL.title };
     t.clear(null);
     // рисуем снизу вверх: нижний «полноэкранный» и всё, что над ним
     let start = 0;
@@ -50,6 +51,12 @@
   // ---------- полосы и текст ----------
   UI.bar = function (t, x, y, w, v, max, col, label) {
     const n = Math.max(0, Math.min(w, Math.round(w * v / Math.max(1, max))));
+    if (t.skin && E.Skin && E.Skin.bar) {
+      const k = Math.max(0, Math.min(1, v / Math.max(1e-6, max)));
+      t.post.push((ctx) => E.Skin.bar(ctx, x * t.cw, y * t.ch, w * t.cw, t.ch, k, col));
+      if (label) t.text(x + w + 1, y, label, COL.text);
+      return;
+    }
     for (let i = 0; i < w; i++) t.put(x + i, y, i < n ? '█' : '░', i < n ? col : U.shade(col, 0.35));
     if (label) t.text(x + w + 1, y, label, COL.text);
   };
@@ -190,7 +197,7 @@
   };
   UI.drawTop = function (t, L) {
     const m = G.map, S = G.S;
-    t.fill(0, 0, t.cols, 1, ' ', COL.text, COL.bar);
+    t.fill(0, 0, t.cols, 1, ' ', COL.text, COL.bar); t.panel(0, 0, t.cols, 1, 'strip');
     const place = UI.placeName();
     const time = Time.fmt(S.time) + ' ' + Time.dayWord(S.time);
     const date = Time.date(S.time);
@@ -289,8 +296,8 @@
   UI.drawLog = function (t, L) {
     if (L.phone || L.lh <= 0) return;
     const x = L.lx, y0 = L.ly, w = L.lw - 1, h = L.lh;
-    t.fill(x, y0, L.lw, h, ' ', COL.text, COL.logbg);
-    t.hline(x, y0, L.lw, COL.border, '─');
+    t.fill(x, y0, L.lw, h, ' ', COL.text, COL.logbg); t.panel(x, y0, L.lw, h, 'log');
+    if (!t.skin) t.hline(x, y0, L.lw, COL.border, '─');
     const lines = [];
     for (let i = G.log.length - 1; i >= 0 && lines.length < h - 1; i--) {
       const e = G.log[i];

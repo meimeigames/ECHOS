@@ -646,7 +646,7 @@
         const W = t.cols - 4;
         const all = [];
         for (const [l, c] of s.lines()) { for (const w of U.wrap(fmt(l), W)) all.push([w, c]); all.push(['', c]); }
-        const H = t.rows - 3;
+        const H = t.rows - (t.skin ? 4 : 3);
         s.max = Math.max(0, all.length - H);
         s.scroll = U.clamp(s.scroll, 0, s.max);
         for (let k = 0; k < H && k + s.scroll < all.length; k++) t.text(2, 2 + k, all[k + s.scroll][0], all[k + s.scroll][1]);
@@ -672,9 +672,10 @@
         t.center(0, title, COL.title);
         const W = Math.min(t.cols - 4, 100);
         const x0 = Math.floor((t.cols - W) / 2);
+        if (t.skin) { const tt = ' ' + title + ' '; t.panel(Math.max(0, x0 - 2), 0, Math.min(t.cols, W + 4), t.rows - 1, 'box', { bg: COL.bg, base: COL.panel, title: tt, tx: Math.floor((t.cols - tt.length) / 2) }); }
         const all = [];
         for (const l of lines) { const [txt, c] = Array.isArray(l) ? l : [l, COL.text]; if (!txt) { all.push(['', c]); continue; } for (const w of U.wrap(fmt(txt), W)) all.push([w, c]); }
-        const H = t.rows - 3;
+        const H = t.rows - (t.skin ? 4 : 3);
         s.max = Math.max(0, all.length - H);
         s.scroll = U.clamp(s.scroll, 0, s.max);
         for (let k = 0; k < H && k + s.scroll < all.length; k++) t.rich(x0, 2 + k, all[k + s.scroll][0], all[k + s.scroll][1], W);
@@ -893,6 +894,7 @@
         }));
       },
       draw(t) {
+        if (t.skin && E.Skin && E.Skin.title) return s.drawNew(t);
         t.fill(0, 0, t.cols, t.rows, ' ', COL.text, COL.bg);
         const now = performance.now();
         // падающий пепел
@@ -921,6 +923,27 @@
           t.hot(x, y, lbl.length, 1, () => { s.sel = ii; it[ii].f(); UI.render(); });
         });
         t.text(1, t.rows - 1, 'v1.1', COL.faint);
+      },
+      // нарисованная заставка: небо, горы, туман, угли; меню на плашках
+      drawNew(t) {
+        t.fill(0, 0, t.cols, t.rows, ' ', COL.text, null);
+        const it = s.items();
+        s.it = it;
+        s.sel = U.clamp(s.sel, 0, it.length - 1);
+        const my = Math.max(Math.floor(t.rows * 0.5), Math.floor(t.rows / 2) + 1);
+        const bw = Math.min(t.cols - 4, Math.max(30, ...it.map((o) => o.t.length + 8)));
+        const bx = Math.floor((t.cols - bw) / 2);
+        const rows = [];
+        it.forEach((o, i) => {
+          const y = my + i * 2;
+          if (y >= t.rows - 1) return;
+          rows.push({ y, on: i === s.sel });
+          t.text(Math.floor((t.cols - o.t.length) / 2), y, o.t, i === s.sel ? '#fff0c8' : '#d8ccb8');
+          const ii = i;
+          t.hot(bx, y, bw, 1, () => { s.sel = ii; it[ii].f(); UI.render(); });
+        });
+        t.text(1, t.rows - 1, 'v1.1', '#6a6070');
+        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx, bw, rows, now: performance.now(), sub: '«Мир, который никогда ничего не объясняет.»' });
       },
       key(c) {
         const n = s.it ? s.it.length : 1;

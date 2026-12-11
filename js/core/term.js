@@ -49,7 +49,11 @@
       this.c.fill(' '); this.f.fill('#cccccc'); this.b.fill(bg || null);
       this.hots.length = 0;
       this.under = null; this.over = null; this.post = [];
+      this.panels = [];
     }
+    // Стилизованная подложка (рисуется под сеткой, над объёмной картинкой):
+    // kind — 'box' (окно), 'side' (боковая панель), 'strip' (полоса статуса), 'log' (журнал)
+    panel(x, y, w, h, kind, o) { this.panels.push(Object.assign({ x, y, w, h, kind: kind || 'box' }, o || {})); }
     put(x, y, ch, fg, bg) {
       if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return;
       const i = y * this.cols + x;
@@ -88,6 +92,14 @@
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.put(i, j, ch, fg, bg);
     }
     box(x, y, w, h, fg, bg, title, dbl) {
+      if (this.skin && dbl !== false && w >= 4 && h >= 3) {
+        // окно в новом стиле: рамка, тень и табличка заголовка — подложкой, ячейки прозрачны
+        this.fill(x, y, w, h, ' ', fg, null);
+        const t = title ? ' ' + title + ' ' : '';
+        this.panel(x, y, w, h, bg === null || bg === undefined ? 'bare' : 'box', { fg, bg, title: t, tx: x + Math.max(1, Math.floor((w - t.length) / 2)) });
+        if (t) this.text(x + Math.max(1, Math.floor((w - t.length) / 2)), y, t, this.skin.title || fg);
+        return;
+      }
       const [tl, tr, bl, br, hz, vt] = dbl === false ? ['┌', '┐', '└', '┘', '─', '│'] : ['╔', '╗', '╚', '╝', '═', '║'];
       if (bg !== undefined) this.fill(x, y, w, h, ' ', fg, bg);
       for (let i = x + 1; i < x + w - 1; i++) { this.put(i, y, hz, fg); this.put(i, y + h - 1, hz, fg); }
@@ -117,15 +129,31 @@
       ctx.fillRect(0, 0, cols * cw, rows * ch);
       // слой под сеткой (объёмная карта) — сетка рисуется поверх него
       if (this.under) { ctx.save(); this.under(ctx, this); ctx.restore(); ctx.globalAlpha = 1; }
+      // подложки панелей; внутри них «плоские» фоны панели не закрашиваются
+      const SK = this.skin, mask = SK && this.panels.length ? new Uint8Array(cols * rows) : null;
+      if (mask) {
+        const P = this.panels;
+        P.forEach((p, i) => {
+          for (let j = Math.max(0, p.y); j < Math.min(rows, p.y + p.h); j++) mask.fill(1, j * cols + Math.max(0, p.x), j * cols + Math.min(cols, p.x + p.w));
+          ctx.save();
+          // «голые» окна выше по стопке рисуют себя сами (слой under) — их не закрываем
+          const above = P.slice(i + 1).filter((q) => q.kind === 'bare');
+          if (above.length) { ctx.beginPath(); ctx.rect(0, 0, cols * cw, rows * ch); for (const q of above) ctx.rect(q.x * cw, q.y * ch, q.w * cw, q.h * ch); ctx.clip('evenodd'); }
+          E.Skin.paint(ctx, this, p, SK); ctx.restore();
+        });
+      }
+      const flat = SK ? [SK.panel, SK.bar, SK.logbg].concat(this.panels.map((p) => p.bg).filter(Boolean)) : [];
       // фоны
       for (let y = 0; y < rows; y++) {
         let x = 0;
         const row = y * cols;
         while (x < cols) {
           const b = this.b[row + x];
-          if (!b) { x++; continue; }
+          if (!b || (mask && mask[row + x] && flat.indexOf(b) >= 0)) { x++; continue; }
           let x2 = x + 1;
-          while (x2 < cols && this.b[row + x2] === b) x2++;
+          const mk = mask ? mask[row + x] : 0;
+          while (x2 < cols && this.b[row + x2] === b && (!mask || mask[row + x2] === mk)) x2++;
+          if (SK && b === SK.sel) { E.Skin.sel(ctx, x * cw, y * ch, (x2 - x) * cw, ch, SK); x = x2; continue; }
           ctx.fillStyle = b;
           ctx.fillRect(Math.floor(x * cw), y * ch, Math.ceil((x2 - x) * cw), ch);
           x = x2;
