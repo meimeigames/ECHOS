@@ -1272,6 +1272,8 @@
     const LL = E.Gm.lanternLight ? E.Gm.lanternLight() : E.Gm.lanternHeld && E.Gm.lanternHeld() ? { r: 7, col: [1, 0.82, 0.55], i: 1.25 } : null;
     if (LL && !(P.light > 0)) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25, y: eye.y + 0.05, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25, r: LL.r, col: LL.col, i: LL.i });
     else if (P.light > 0) lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.25 * torchSide, y: eye.y + 0.1, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.25 * torchSide, r: 7.5, col: [1, 0.66, 0.36], i: 1.4 * (0.9 + 0.1 * Math.sin(now / 70)) });
+    // светится то, что в руке (клинок зари, лунный серп, фонарь Пустоты…)
+    else if (UI.handGlow && (FX3.hand === 1 || FX3.hand === 3)) { const g = UI.handGlow; lights.unshift({ x: eye.x + fx * 0.3 + Math.cos(V3.yaw) * 0.2, y: eye.y, z: eye.z + fz * 0.3 + Math.sin(V3.yaw) * 0.2, r: 4.5, col: [g[0], g[1], g[2]], i: g[3] * (0.92 + 0.08 * Math.sin(now / 160)) + 0.4 * dark }); }
     else if (dark > 0.15) lights.unshift({ x: eye.x, y: eye.y + 0.3, z: eye.z, r: 5, col: [0.5, 0.55, 0.78], i: 0.6 * dark });
     // спрайты этого кадра
     const PX = Gfx.PX, dyn = P3.bmesh();

@@ -32,6 +32,7 @@
     bow: 'bow', crossbow: 'crossbow', rod: 'rod', shovel: 'shovel', pick: 'pick', sickle: 'pick3', scythe: 'pick2', sling: 'pouch',
     torch: 'torch', candle: 'torch', lantern: 'lantern', potion: 'potion', scroll: 'scroll', book: 'book', pouch: 'pouch', small: 'pouch',
     key: 'key', compass: 'compass', herbs: 'herbs', bread: 'bread', mug: 'mug', horn: 'horn', shield: 'shield',
+    wand: 'rod', flute: 'rod', oar: 'shovel', lute: 'pouch', rope: 'pouch', mortar: 'mug', flint: 'pouch', bedroll: 'pouch', lockpick: 'key',
   };
   // рука без оружия: рукав по одежде (номер в верхнем ряду листа)
   function idleIndex(P) {

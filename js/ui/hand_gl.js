@@ -589,7 +589,7 @@
   const shown = {};
   UI.handGL = function (now, v) {
     const P = G.P;
-    if (!P || P.dead || UI.HAND_GL_OFF) return null;
+    if (!P || P.dead || UI.HAND_GL_OFF) { UI.handGlow = null; return null; }
     pump(UI.HAND_GL_SYNC ? 1e9 : 10);
     if (jobs.size) UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
     const RT = E.RT, cam = v.cam;
@@ -631,7 +631,84 @@
     const HO = E.Hold, CP = HO ? HO.frame(now) : null;
     if (sdy || CP || (swM >= 0 && swM < 1) || (swO >= 0 && swO < 1)) UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
     const list = [], dyn = [];
+    let glow = null;
     UI.handGLAnchors = [];
+    // искорка — ромб к глазу (у блика — крестик из двух тонких ромбов)
+    const spark = (p, sz, col, cross) => {
+      const V = (q) => dyn.push(q[0], q[1], q[2], 2.5, 0.5, 0, 0, 0, 1, 0, 1, 15, col[0], col[1], col[2]);
+      const dia = (a, b) => {
+        const r = [R[0] * a, R[1] * a, R[2] * a], u = [U[0] * b, U[1] * b, U[2] * b];
+        const pr = [p[0] + r[0], p[1] + r[1], p[2] + r[2]], pl = [p[0] - r[0], p[1] - r[1], p[2] - r[2]], pu = [p[0] + u[0], p[1] + u[1], p[2] + u[2]], pd = [p[0] - u[0], p[1] - u[1], p[2] - u[2]];
+        V(pl); V(pd); V(pr); V(pl); V(pr); V(pu);
+      };
+      if (cross) { dia(sz * 1.8, sz * 0.22); dia(sz * 0.22, sz * 1.8); } else dia(sz, sz);
+    };
+    const hsh = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const cW = Math.cos(H.WR), sW = Math.sin(H.WR);
+    // fx — из H.ITEM_FX; точки берутся вдоль вещи (её оси), потом летят по миру
+    function sparks(fx, hand, mirror, t, ws) {
+      const n = fx.n, sp = fx.sp || 1, y0 = fx.y0, y1 = fx.y1, r = fx.r, bx = fx.x || 0, bz = fx.z || 0;
+      const toWorld = (x, y, z) => offW(at(hand, [x * cW - z * sW, y, x * sW + z * cW]), mirror);
+      const base = 0.09 * ws * (fx.s || 1);
+      for (let i = 0; i < n; i++) {
+        const h1 = hsh(i, 1), h2 = hsh(i, 2), h3 = hsh(i, 3);
+        let p, k = 1, cross = false;
+        switch (fx.m) {
+          case 'rise': case 'sink': {
+            const u = (t * 0.45 * Math.abs(sp) + h1) % 1;
+            p = toWorld(bx + (h2 - 0.5) * 2 * r, y0 + (y1 - y0) * h3, bz + (hsh(i, 4) - 0.5) * r);
+            const dy = (fx.m === 'rise' ? 1 : -1) * u * 1.6 * ws, sw = Math.sin(t * 2.3 + i * 1.7) * 0.3 * ws * u;
+            p = [p[0] + R[0] * sw, p[1] + dy, p[2] + R[2] * sw];
+            k = Math.sin(u * Math.PI) * (1 - u * 0.4);
+            break;
+          }
+          case 'fall': {
+            const u = (t * 0.6 * sp + h1) % 1;
+            p = toWorld(bx + (h2 - 0.5) * 2 * r, y0 + (y1 - y0) * h3, bz);
+            p = [p[0], p[1] - u * u * 4.0 * ws, p[2]];
+            k = u < 0.1 ? u / 0.1 : 1 - Math.max(0, u - 0.75) / 0.25;
+            break;
+          }
+          case 'twinkle': {
+            p = toWorld(bx + (h2 - 0.5) * r, y0 + (y1 - y0) * h3, bz + (hsh(i, 4) - 0.5) * 0.3);
+            k = Math.pow(Math.max(0, Math.sin(t * 2.6 * sp + h1 * 40)), 6);
+            cross = true;
+            break;
+          }
+          case 'swirl': {
+            const a = t * 2.2 * sp + i / n * Math.PI * 2, u = (t * 0.25 * sp + h1) % 1;
+            p = toWorld(bx + Math.cos(a) * r * (0.6 + 0.4 * h2), y0 + (y1 - y0) * u, bz + Math.sin(a) * r * 0.6);
+            k = Math.sin(u * Math.PI);
+            break;
+          }
+          case 'orbit': {
+            const a = t * 2.5 * sp + i / n * Math.PI * 2;
+            p = toWorld(bx + Math.cos(a) * r, y0 + Math.sin(a * 2 + h1 * 6) * r * 0.45, bz + Math.sin(a) * r);
+            k = 0.6 + 0.4 * Math.sin(t * 7 + i * 2.1);
+            break;
+          }
+          case 'burst': {
+            const cyc = t / 1.7, u = cyc % 1, c = Math.floor(cyc);
+            if (u > 0.3) { k = 0; break; }
+            const e = u / 0.3, a = hsh(i + c * 13, 5) * Math.PI * 2, el = hsh(i + c * 13, 6) * 1.2 - 0.2;
+            p = toWorld(bx, y0, bz);
+            const d = e * r * 3.2 * ws;
+            p = [p[0] + Math.cos(a) * Math.cos(el) * d, p[1] + Math.sin(el) * d - e * e * 1.5 * ws, p[2] + Math.sin(a) * Math.cos(el) * d];
+            k = 1 - e;
+            break;
+          }
+          case 'glint': {
+            const per = 2.2 + h1 * 2.5, u = (t / per + h2) % 1;
+            if (u > 0.1) { k = 0; break; }
+            const c = Math.floor(t / per + h2);
+            p = toWorld(bx + (hsh(i + c * 7, 7) - 0.5) * 2 * r, y0 + (y1 - y0) * hsh(i + c * 7, 8), bz);
+            k = Math.sin(u / 0.1 * Math.PI); cross = true;
+            break;
+          }
+        }
+        if (k > 0.03 && p) spark(p, base * (cross ? 1.2 : 0.55 + 0.45 * k), fx.c.map((c) => c * (0.35 + 0.65 * k)), cross);
+      }
+    }
     const one = (it, sw, mirror, o) => {
       let kind = it ? H.weaponKind(it) : 'hand';
       if (it && it.b === 'lantern_crystal') kind = 'lantern';
@@ -669,7 +746,7 @@
       }
       if (im && im.item) list.push({ h: im.item, rot: rotW(po.hand.A, mirror), off: offW(po.hand.t, mirror) });
       // верх вещи: оттуда пламя, крошки и капли
-      const tipY = H.TIP[kind] || 1.2;
+      const tipY = H.tipOf(kind, it && it.b);
       const tipV = at(po.hand, [0, tipY, 0]), tipW = offW(tipV, mirror);
       UI.handGLAnchors.push({ w: tipW, it, cp: !!o.cp });
       if (kind === 'torch' || kind === 'candle' || (it && /candle/.test(it.b || ''))) {
@@ -682,6 +759,13 @@
         const fh = Math.hypot(F[0], F[2]) || 1;
         const rot = new Float32Array([R[0] * sc * fw, 0, R[2] * sc * fw, lean * R[0] * sc * fl, sc * fl, lean * R[2] * sc * fl, -F[0] / fh * sc * fw, 0, -F[2] / fh * sc * fw]);
         list.push({ h: FLAME, rot, off: [tipW[0], tipW[1] - sc * 0.15, tipW[2]] });
+      }
+      // свои эффекты вещи: искры, капли, звёзды, дымка
+      const fx = it && (H.ITEM_FX[it.b] || (kind === 'staff' ? H.ITEM_FX.$staff(H.itemOpt(kind, it, P)) : null));
+      if (fx) {
+        sparks(fx, po.hand, mirror, t, (o.k || 1) * HOLD.s);
+        if (fx.lt && !(glow && glow[3] >= fx.lt[3])) glow = fx.lt;
+        UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
       }
       // след взмаха: дуга, по которой прошёл клинок
       if (po.smear && it && SLASH.has(kind)) {
@@ -718,6 +802,7 @@
     one(P.eq.hand, swM, left, base);
     // свет на руке: под крышей и в подземелье неба нет
     if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0, off: Array.from(m.off).map((v) => +v.toFixed(3)), r0: Array.from(m.rot).slice(0, 3).map((v) => +v.toFixed(4)) }));
+    UI.handGlow = glow;
     return { list, dyn: dyn.length ? { a: new Float32Array(dyn), n: dyn.length / 15 } : null, skyOff: 1 - clamp(v.skyK == null ? 1 : v.skyK, 0, 1) };
   };
   // для проверок: сколько треугольников у руки и вещи
