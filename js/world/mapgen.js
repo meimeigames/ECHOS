@@ -309,6 +309,7 @@
       const s = W.settlements[sid];
       if (s.type !== 'sea') buildSettlement(m, W, s, rng);
     }
+    else if (g.suburb != null && variant !== 'n' && W.settlements[g.suburb]) buildSuburb(m, W, W.settlements[g.suburb], g, rng);
     const reserved = (x, y) => m.reserve && m.reserve[I(x, y)];
     // особенности: место ищем так, чтобы вся постройка (w×h вокруг точки) не задела посёлок
     const clearOf = (p, w, h) => { if (!m.reserve) return true; for (let y = p.y - h; y <= p.y + h; y++) for (let x = p.x - w; x <= p.x + w; x++) if (inb(x, y) && m.reserve[I(x, y)]) return false; return true; };
@@ -1047,6 +1048,79 @@
   // Село по-живому: кривые улицы от околицы к площади, дома вдоль улиц дверью к дороге,
   // разные отступы и просветы, деревья во дворах, огороды за домами; река остаётся рекой — через неё мостки
   // ============================================================
+  // посад большого города: улицы от городских ворот, дома тесными рядами, огороды и поля дальше от стен
+  function buildSuburb(m, W, s, g, rng) {
+    const cg = W.regions[s.region], dx = Math.sign(cg.x - g.x), dy = Math.sign(cg.y - g.y);
+    const cap = s.type === 'capital';
+    const cx = Math.floor(MW / 2), cy = Math.floor(MH / 2);
+    m.reserve = new Uint8Array(MW * MH);
+    m.stalls = m.stalls || {};
+    m.suburbOf = s.id;
+    const cu = E.Realms && E.Realms.cultOf ? E.Realms.cultOf(W, s.id) : null;
+    m.race = cu ? (cu.succ ? 'succubus' : cu.race || 'human') : 'human';
+    // застроенная часть — ближе к городу; дальний край — поля
+    const ax0 = dx > 0 ? 18 : dx < 0 ? 2 : 6, ax1 = dx < 0 ? MW - 19 : dx > 0 ? MW - 3 : MW - 7;
+    const ay0 = dy > 0 ? 9 : dy < 0 ? 1 : 3, ay1 = dy < 0 ? MH - 10 : dy > 0 ? MH - 2 : MH - 4;
+    const free = (x, y) => inb(x, y) && !m.reserve[I(x, y)] && !TL[get(m, x, y)].water && !TL[get(m, x, y)].link && get(m, x, y) !== T.DOWN;
+    // расчистка
+    const ground = m.biome === 'desert' ? T.SAND : m.biome === 'tundra' || m.biome === 'ice' ? T.SNOW : T.GRASS;
+    for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (free(x, y)) set(m, x, y, rng.chance(0.06) ? T.TALLGRASS : ground);
+    // улицы: главная — к городу (через середину), поперечные — каждые 7–9 клеток
+    const pave = (x, y) => { if (!inb(x, y)) return; const t = get(m, x, y); if (TL[t].link) return; set(m, x, y, TL[t].water ? T.BRIDGE : T.COBBLE); m.reserve[I(x, y)] = 1; };
+    // главные улицы доходят до края, что смотрит на город
+    for (let x = dx < 0 ? 0 : ax0; x <= (dx > 0 ? MW - 1 : ax1); x++) pave(x, cy);
+    for (let y = dy < 0 ? 0 : ay0; y <= (dy > 0 ? MH - 1 : ay1); y++) pave(cx, y);
+    const vs = [], hs = [];
+    for (let x = ax0 + 8; x < ax1 - 4; x += rng.int(8, 11)) if (Math.abs(x - cx) > 4) vs.push(x);
+    for (let y = ay0 + 6; y < ay1 - 3; y += rng.int(7, 9)) if (Math.abs(y - cy) > 3) hs.push(y);
+    for (const x of vs) for (let y = ay0; y <= ay1; y++) pave(x, y);
+    for (const y of hs) for (let x = ax0; x <= ax1; x++) pave(x, y);
+    // кварталы между улицами — заполняем домами вдоль улиц
+    const xsL = [ax0 - 1].concat(vs, [cx], [ax1 + 1]).sort((a, b) => a - b), ysL = [ay0 - 1].concat(hs, [cy], [ay1 + 1]).sort((a, b) => a - b);
+    let nb = 0;
+    const blockFree = (bx, by, bw, bh) => { for (let y = by - 1; y <= by + bh; y++) for (let x = bx - 1; x <= bx + bw; x++) { if (!inb(x, y)) return false; if (y >= by && y < by + bh && x >= bx && x < bx + bw && !free(x, y)) return false; } return true; };
+    for (let i = 0; i < xsL.length - 1; i++) for (let j = 0; j < ysL.length - 1; j++) {
+      const qx0 = xsL[i] + 1, qx1 = xsL[i + 1] - 1, qy0 = ysL[j] + 1, qy1 = ysL[j + 1] - 1;
+      if (qx1 - qx0 < 4 || qy1 - qy0 < 3) continue;
+      // дома лицом к верхней и нижней улице квартала
+      for (const top of [true, false]) {
+        const bh = rng.int(4, 5);
+        if (qy1 - qy0 + 1 < bh * (top ? 1 : 2) + (top ? 0 : 1)) continue;
+        const by = top ? qy0 : qy1 - bh + 1;
+        for (let x = qx0; x + 4 <= qx1 + 1;) {
+          const bw = Math.min(rng.int(5, 7), qx1 - x + 1);
+          if (bw < 5) break;
+          if (blockFree(x, by, bw, bh) && rng.chance(cap ? 0.92 : 0.8)) {
+            const rich = cap && rng.chance(0.3);
+            buildBuilding(m, rng, 'home', x, by, bw, bh, T.WALL, cx, cy, s, top ? 't' : 'b', rich ? 'mid' : 'poor');
+            for (let y = by; y < by + bh; y++) for (let xx = x; xx < x + bw; xx++) m.reserve[I(xx, y)] = 2;
+            nb++;
+          }
+          x += bw + (rng.chance(0.3) ? 2 : 1);
+        }
+      }
+    }
+    // площадь у главного перекрёстка: колодец, у столицы — торговые ряды
+    set(m, cx + 2, cy - 1, T.WELL); m.reserve[I(cx + 2, cy - 1)] = 3;
+    m.spots.square = [];
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 3; x <= cx + 3; x++) if (TL[get(m, x, y)].walk) m.spots.square.push({ x, y });
+    if (cap) {
+      const sx = dx > 0 ? cx - 12 : cx + 4, sy = cy + 2;
+      if (blockFree(sx, sy, 8, 3)) { buildBuilding(m, rng, 'flea', sx, sy, 8, 3, T.WALL, cx, cy, s, 't'); for (let y = sy; y < sy + 3; y++) for (let x = sx; x < sx + 8; x++) m.reserve[I(x, y)] = 2; }
+    }
+    // фонари вдоль главной улицы
+    for (let k = ax0 + 3; k < ax1; k += 6) if (free(k, cy - 1) && get(m, k, cy - 2) !== T.DOOR && TL[get(m, k, cy - 1)].walk) { set(m, k, cy - 1, T.LAMPPOST); m.reserve[I(k, cy - 1)] = 3; }
+    // поля за посадом — со стороны, дальней от города
+    m.spots.field = m.spots.field || [];
+    const fx0 = dx > 0 ? 2 : dx < 0 ? MW - 16 : 3, fx1 = dx > 0 ? 15 : dx < 0 ? MW - 3 : MW - 4;
+    const fy0 = dy > 0 ? 1 : dy < 0 ? MH - 8 : 1, fy1 = dy > 0 ? 7 : dy < 0 ? MH - 2 : MH - 2;
+    if (dx || dy) for (let k = 0; k < 6; k++) {
+      const w = rng.int(4, 7), h = rng.int(2, 4), x0 = rng.int(fx0, Math.max(fx0, fx1 - w)), y0 = rng.int(fy0, Math.max(fy0, fy1 - h));
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (free(x, y) && TL[get(m, x, y)].walk) { set(m, x, y, T.FIELD); m.spots.field.push({ x, y }); m.reserve[I(x, y)] = 3; }
+    }
+    m.settCenter = { x: cx, y: cy };
+    m.suburbHouses = nb;
+  }
   function organicVillage(m, W, s, rng, o) {
     const { x0, y0, aw, ah, cx, cy, T0, wallT, street, ground } = o;
     const ex = aw / 2, ey = ah / 2;

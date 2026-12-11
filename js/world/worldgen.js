@@ -9,7 +9,7 @@
   // версия 3 — мир в ~50 раз больше (177×177 регионов) и жители поселений «ленивые»: у каждого поселения своя
   // вилка номеров, а сами люди появляются, когда к ним впервые обращаются (подошёл к поселению, кто-то о них
   // спросил). Появляются всегда одни и те же — их задаёт зерно мира и номер поселения.
-  World.VER = 5; // 4 — те же земли, что у 3, плюс новые народы; 5 — сёла вдоль кривых улиц, города в стенах со срезанными углами, сшитые реки
+  World.VER = 6; // 6 — поселения разнесены (вокруг села — пустые земли), большие города с посадами в соседних землях // 4 — те же земли, что у 3, плюс новые народы; 5 — сёла вдоль кривых улиц, города в стенах со срезанными углами, сшитые реки
   World.BIG = 177;
   World.genVer = World.VER;
   World.generate = function (seed, ver) {
@@ -186,20 +186,74 @@
       if (capitals.every((c) => Math.abs(c.x - g.x) + Math.abs(c.y - g.y) >= gap)) capitals.push(g);
     }
     const used = new Set();
-    for (const [g, kind] of cand) {
-      let type;
+    // новый мир (6): поселения не жмутся друг к другу — вокруг каждого свои земли; у городов — посады в соседних землях
+    if (World.genVer >= 6) {
+      const typed = [];
+      for (const [g, kind] of cand) {
+        let type;
+        if (kind === 'vanish') type = 'vanish';
+        else if (capitals.includes(g)) type = 'capital';
+        else if (g.id === W.start) type = 'village';
+        else if (g.biome === 'ancient') type = 'tree';
+        else if (g.biome === 'sky') type = 'hamlet';
+        else type = r.weighted([['town', 16], ['village', 46], ['hamlet', 27], ['farm', 14]]);
+        if (type === 'town' && ['ice', 'desert', 'swamp', 'mountain'].includes(g.biome) && r.chance(0.5)) type = 'village';
+        typed.push([g, kind, type]);
+      }
+      const GAP = { capital: 5, town: 4 }, gapOf = (t) => GAP[t] || 3;
+      const rank = (e) => (e[0].id === W.start ? 0 : e[2] === 'capital' ? 1 : 2);
+      r.shuffle(typed);
+      typed.sort((a, b) => rank(a) - rank(b));
+      const grid = new Int8Array(C.WS * C.WS);
+      const keep = [];
+      for (const e of typed) {
+        const [g, , type] = e, gp = gapOf(type);
+        let ok = true;
+        for (let dy = -5; dy <= 5 && ok; dy++) for (let dx = -5; dx <= 5; dx++) {
+          const x = g.x + dx, y = g.y + dy;
+          if (x < 0 || y < 0 || x >= C.WS || y >= C.WS) continue;
+          const o = grid[idx(x, y)];
+          if (o && Math.max(Math.abs(dx), Math.abs(dy)) < Math.max(gp, o)) { ok = false; break; }
+        }
+        if (!ok) continue;
+        grid[idx(g.x, g.y)] = gp;
+        keep.push(e);
+      }
+      // порядок как был (по земле), чтобы номера поселений шли по карте
+      keep.sort((a, b) => a[0].id - b[0].id);
+      cand.length = 0;
+      for (const [g, kind, type] of keep) cand.push([g, kind, type]);
+    }
+    for (const [g, kind, pre] of cand) {
+      let type = pre;
+      if (type) { /* уже решено выше */ } else
       if (kind === 'vanish') type = 'vanish';
       else if (capitals.includes(g)) type = 'capital';
       else if (g.id === W.start) type = 'village';
       else if (g.biome === 'ancient') type = 'tree';
       else if (g.biome === 'sky') type = 'hamlet';
       else type = r.weighted(World.genVer >= 2 ? [['town', 25], ['village', 44], ['hamlet', 21], ['farm', 10]] : [['town', 16], ['village', 46], ['hamlet', 26], ['farm', 12]]);
-      if (type === 'town' && ['ice', 'desert', 'swamp', 'mountain'].includes(g.biome) && r.chance(0.5)) type = 'village';
+      if (!pre && type === 'town' && ['ice', 'desert', 'swamp', 'mountain'].includes(g.biome) && r.chance(0.5)) type = 'village';
       const nm = N.settlementName(r, used);
       const s = { id: W.settlements.length, region: g.id, rx: g.x, ry: g.y, type, nom: nm.nom, gen: nm.gen, loc: 'в ' + nm.loc, fac: -1, npcs: [], b: {} };
       if (type === 'tree') { s.nom = 'Древоград ' + nm.nom; s.gen = 'Древограда ' + nm.nom; s.loc = 'в Древограде ' + nm.nom; }
       g.settlement = s.id;
       W.settlements.push(s);
+      // посады: столица занимает все соседние земли, город — две-три
+      if (World.genVer >= 6 && (type === 'capital' || type === 'town')) {
+        const nb = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const x = g.x + dx, y = g.y + dy;
+          if (x < 0 || y < 0 || x >= C.WS || y >= C.WS) continue;
+          const h = W.regions[idx(x, y)];
+          if (h.biome === 'ocean' || h.biome === 'sky' || h.exist !== 'always' || h.settlement >= 0 || h.suburb != null) continue;
+          nb.push(h);
+        }
+        const take = type === 'capital' ? nb : r.shuffle(nb.filter((h) => h.x === g.x || h.y === g.y)).slice(0, r.int(2, 3));
+        s.parts = [];
+        for (const h of take) { h.suburb = s.id; s.parts.push(h.id); }
+      }
     }
     // особые поселения: подводные города
     const seaRegs = r.sample(W.regions.filter((g) => g.biome === 'ocean' && g.exist === 'always'), 3);
@@ -476,9 +530,10 @@
     ss.forEach((s, i) => at.set(s.ry * C.WS + s.rx, i));
     const cand = [];
     ss.forEach((a, i) => {
-      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+      const RD = World.genVer >= 6 ? 10 : 6;
+      for (let dy = -RD; dy <= RD; dy++) for (let dx = -RD; dx <= RD; dx++) {
         const d = Math.abs(dx) + Math.abs(dy);
-        if (!d || d > 6) continue;
+        if (!d || d > RD) continue;
         const x = a.rx + dx, y = a.ry + dy;
         if (x < 0 || y < 0 || x >= C.WS || y >= C.WS) continue;
         const j = at.get(y * C.WS + x);

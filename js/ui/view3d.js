@@ -941,6 +941,16 @@
         for (const [tx, tz] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) tower(M, cx + tx, ground - 1, cz + tz, 1.7, 12, 'brick:s', 'roof_palace', kind);
         tower(M, cx, ground + 8, cz, 2.2, 7, 'brick:s', 'roof_palace', kind);
       } else tower(M, cx + 4, ground - 1, cz - 2, 1.5, 9, 'brick:s', 'roof_tiles', kind);
+      // посады в соседних землях: тесные ряды домов под крышами — издалека город огромный
+      for (const pid of s.parts || []) {
+        const h = G.W.regions[pid], hx0 = h.x * MW + MW / 2, hz0 = h.y * MH + MH / 2;
+        for (let i = 0; i < 18; i++) {
+          const ox = hx0 + rnd(pid * 7 + i * 3) * (MW / 2 - 8), oz = hz0 + rnd(pid * 7 + i * 3 + 1) * (MH / 2 - 5);
+          const gr = Math.max(0.3, HGT.base(ox, oz) + HGT.hills(ox, oz) * 0.15), w = 2.6 + Math.abs(rnd(pid + i * 11)) * 2, d = 2.2 + Math.abs(rnd(pid + i * 13)) * 1.5, hh = 1.3 + Math.abs(rnd(pid + i * 17)) * 1.1;
+          box(M, ox - w / 2, gr - 0.5, oz - d / 2, ox + w / 2, gr + hh, oz + d / 2, 'timber', null, kind);
+          gable(M, ox - w / 2 - 0.2, gr + hh, oz - d / 2 - 0.2, ox + w / 2 + 0.2, oz + d / 2 + 0.2, roofs, 'timber', kind);
+        }
+      }
     } else if (T0 === 'tree') {
       tower(M, cx, ground - 1, cz, 3.5, 26, 'bark', 'bark', kind);
     } else {
