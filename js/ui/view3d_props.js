@@ -38,9 +38,35 @@
     return { P, N };
   }
   // брусок в осях входа
+  // Брусок со скошенными рёбрами: верхние и вертикальные рёбра срезаны фаской — на них ловится свет,
+  // вещь выглядит сделанной, а не склеенной из кубиков. Совсем мелкие детали (тоньше 5 см) — без фаски.
+  PR.bevel = 1;
   function box(M, F, x0, y0, z0, x1, y1, z1, tex, sky, kind, top) {
     const P3 = Gfx.P3, P = F.P, N = F.N;
     const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+    const mn = Math.min(w, h, d);
+    if (PR.bevel && mn >= 0.05) {
+      const e = Math.min(0.025, mn * 0.14), a = x0 + e, b = x1 - e, c = z0 + e, f = z1 - e, t = y1 - e, tt = top || tex;
+      const S = 0.7071, C3 = 0.5774;
+      // грани
+      P3.quad(M, P(a, y0, z1), P(b, y0, z1), P(b, t, z1), P(a, t, z1), [0, h], [w, 0], tex, N(0, 0, 1), sky, kind);
+      P3.quad(M, P(b, y0, z0), P(a, y0, z0), P(a, t, z0), P(b, t, z0), [0, h], [w, 0], tex, N(0, 0, -1), sky, kind);
+      P3.quad(M, P(x0, y0, c), P(x0, y0, f), P(x0, t, f), P(x0, t, c), [0, h], [d, 0], tex, N(-1, 0, 0), sky, kind);
+      P3.quad(M, P(x1, y0, f), P(x1, y0, c), P(x1, t, c), P(x1, t, f), [0, h], [d, 0], tex, N(1, 0, 0), sky, kind);
+      P3.quad(M, P(a, y1, f), P(b, y1, f), P(b, y1, c), P(a, y1, c), [0, 0], [w, d], tt, N(0, 1, 0), sky, kind);
+      // вертикальные фаски
+      for (const [px, pz, qx, qz, nx, nz] of [[b, z1, x1, f, S, S], [x1, c, b, z0, S, -S], [a, z0, x0, c, -S, -S], [x0, f, a, z1, -S, S]])
+        P3.quad(M, P(px, y0, pz), P(qx, y0, qz), P(qx, t, qz), P(px, t, pz), [0, h], [e * 1.4, 0], tex, N(nx, 0, nz), sky, kind);
+      // верхние фаски
+      P3.quad(M, P(a, t, z1), P(b, t, z1), P(b, y1, f), P(a, y1, f), [0, 0], [w, e], tt, N(0, S, S), sky, kind);
+      P3.quad(M, P(b, t, z0), P(a, t, z0), P(a, y1, c), P(b, y1, c), [0, 0], [w, e], tt, N(0, S, -S), sky, kind);
+      P3.quad(M, P(x0, t, c), P(x0, t, f), P(a, y1, f), P(a, y1, c), [0, 0], [d, e], tt, N(-S, S, 0), sky, kind);
+      P3.quad(M, P(x1, t, f), P(x1, t, c), P(b, y1, c), P(b, y1, f), [0, 0], [d, e], tt, N(S, S, 0), sky, kind);
+      // уголки
+      for (const [cx, cz, ox, oz, sx, sz] of [[b, f, x1, z1, 1, 1], [b, c, x1, z0, 1, -1], [a, c, x0, z0, -1, -1], [a, f, x0, z1, -1, 1]])
+        P3.tri(M, P(cx, t, oz), P(ox, t, cz), P(cx, y1, cz), [0, 0], [e, 0], [0, e], tt, N(sx * C3, C3, sz * C3), sky, kind);
+      return;
+    }
     P3.quad(M, P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), [0, h], [w, 0], tex, N(0, 0, 1), sky, kind);
     P3.quad(M, P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), [0, h], [w, 0], tex, N(0, 0, -1), sky, kind);
     P3.quad(M, P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), [0, h], [d, 0], tex, N(-1, 0, 0), sky, kind);

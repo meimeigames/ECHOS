@@ -34,34 +34,54 @@
     for (const [dx, dy] of D4) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < m.w && b < m.h && tids.includes(m.tiles[b * m.w + a])) return [dx, dy]; }
     return null;
   }
+  // круглое — гладкое: граней вдвое больше, свет по кругу плавный; явные 4–6 граней (пирамида, кристалл) — гранёные
+  const segs = (n) => (n && n <= 6 ? n : Math.min(24, Math.max(16, (n || 8) * 2)));
+  const smooth = (n) => !(n && n <= 6);
   // восьмигранный столб (бочка, колонна, сруб колодца)
   function prism(M, F, r, y0, y1, tex, sky, top, n, cz) {
-    const P3 = Gfx.P3, k = n || 8, z0 = cz || 0;
+    const P3 = Gfx.P3, k = segs(n), sm = smooth(n), z0 = cz || 0;
     for (let i = 0; i < k; i++) {
       const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2, am = (a0 + a1) / 2;
       const p0 = [Math.cos(a0) * r, Math.sin(a0) * r + z0], p1 = [Math.cos(a1) * r, Math.sin(a1) * r + z0];
-      P3.quad(M, F.P(p1[0], y0, p1[1]), F.P(p0[0], y0, p0[1]), F.P(p0[0], y1, p0[1]), F.P(p1[0], y1, p1[1]), [i / k * 2, y1 - y0], [(i + 1) / k * 2, 0], tex, F.N(Math.cos(am), 0, Math.sin(am)), sky);
+      side(M, F, p0, p1, a0, a1, am, y0, y1, [i / k * 2, y1 - y0], [(i + 1) / k * 2, 0], tex, sky, sm);
       if (top) P3.tri(M, F.P(0, y1, z0), F.P(p1[0], y1, p1[1]), F.P(p0[0], y1, p0[1]), [0.5, 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5], top, F.N(0, 1, 0), sky);
     }
   }
+  // бок круглого между углами a0 и a1 (с плавной нормалью — по углу каждой вершины)
+  function side(M, F, p0, p1, a0, a1, am, y0, y1, l0, l1, tex, sky, sm) {
+    const P3 = Gfx.P3, A = F.P(p1[0], y0, p1[1]), B = F.P(p0[0], y0, p0[1]), C = F.P(p0[0], y1, p0[1]), D = F.P(p1[0], y1, p1[1]);
+    if (!sm) { P3.quad(M, A, B, C, D, l0, l1, tex, F.N(Math.cos(am), 0, Math.sin(am)), sky); return; }
+    const n0 = F.N(Math.cos(a0), 0, Math.sin(a0)), n1 = F.N(Math.cos(a1), 0, Math.sin(a1));
+    P3.quadN(M, [A, B, C, D], [[l1[0], l0[1]], [l0[0], l0[1]], [l0[0], l1[1]], [l1[0], l1[1]]], tex, [n1, n0, n0, n1], sky);
+  }
   // кольцо (сруб колодца): внешняя и внутренняя стенки, верх
   function ring(M, F, r0, r1, y0, y1, tex, sky) {
-    const P3 = Gfx.P3, k = 10;
+    const P3 = Gfx.P3, k = 20;
     for (let i = 0; i < k; i++) {
       const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2, am = (a0 + a1) / 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      P3.quad(M, F.P(c1 * r1, y0, s1 * r1), F.P(c0 * r1, y0, s0 * r1), F.P(c0 * r1, y1, s0 * r1), F.P(c1 * r1, y1, s1 * r1), [0, y1 - y0], [1, 0], tex, F.N(Math.cos(am), 0, Math.sin(am)), sky);
-      P3.quad(M, F.P(c0 * r0, y0, s0 * r0), F.P(c1 * r0, y0, s1 * r0), F.P(c1 * r0, y1, s1 * r0), F.P(c0 * r0, y1, s0 * r0), [0, y1 - y0], [1, 0], tex, F.N(-Math.cos(am), 0, -Math.sin(am)), sky * 0.6);
+      side(M, F, [c0 * r1, s0 * r1], [c1 * r1, s1 * r1], a0, a1, am, y0, y1, [0, y1 - y0], [1, 0], tex, sky, true);
+      P3.quadN(M, [F.P(c0 * r0, y0, s0 * r0), F.P(c1 * r0, y0, s1 * r0), F.P(c1 * r0, y1, s1 * r0), F.P(c0 * r0, y1, s0 * r0)], [[0, y1 - y0], [1, y1 - y0], [1, 0], [0, 0]], tex, [F.N(-c0, 0, -s0), F.N(-c1, 0, -s1), F.N(-c1, 0, -s1), F.N(-c0, 0, -s0)], sky * 0.6);
       P3.quad(M, F.P(c0 * r0, y1, s0 * r0), F.P(c1 * r0, y1, s1 * r0), F.P(c1 * r1, y1, s1 * r1), F.P(c0 * r1, y1, s0 * r1), [0, 0], [1, 0.3], tex, F.N(0, 1, 0), sky);
     }
   }
   // колесо: восьмигранный диск вдоль оси x
   function wheel(M, F, cx, cy, cz, r, w, sky) {
-    const P3 = Gfx.P3, k = 10;
+    // обод с плавным светом, ступица и спицы — на обеих сторонах
+    const P3 = Gfx.P3, k = 20, ri = r * 0.8;
     for (let i = 0; i < k; i++) {
       const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2;
-      const y0 = cy + Math.sin(a0) * r, z0 = cz + Math.cos(a0) * r, y1 = cy + Math.sin(a1) * r, z1 = cz + Math.cos(a1) * r;
-      for (const sx of [-1, 1]) P3.tri(M, F.P(cx + sx * w, cy, cz), F.P(cx + sx * w, sx > 0 ? y1 : y0, sx > 0 ? z1 : z0), F.P(cx + sx * w, sx > 0 ? y0 : y1, sx > 0 ? z0 : z1), [0.5, 0.5], [0, 0], [1, 0], 'wood:d', F.N(sx, 0, 0), sky);
-      P3.quad(M, F.P(cx - w, y0, z0), F.P(cx + w, y0, z0), F.P(cx + w, y1, z1), F.P(cx - w, y1, z1), [0, 0], [1, 0.2], 'iron', F.N(0, Math.sin((a0 + a1) / 2), Math.cos((a0 + a1) / 2)), sky);
+      const s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1);
+      const y0 = cy + s0 * r, z0 = cz + c0 * r, y1 = cy + s1 * r, z1 = cz + c1 * r;
+      for (const sx of [-1, 1]) P3.quad(M, F.P(cx + sx * w, cy + s0 * ri, cz + c0 * ri), F.P(cx + sx * w, y0, z0), F.P(cx + sx * w, y1, z1), F.P(cx + sx * w, cy + s1 * ri, cz + c1 * ri), [0, 0], [1, 0.2], 'wood:d', F.N(sx, 0, 0), sky);
+      P3.quadN(M, [F.P(cx - w, y0, z0), F.P(cx + w, y0, z0), F.P(cx + w, y1, z1), F.P(cx - w, y1, z1)], [[0, 0], [1, 0], [1, 0.2], [0, 0.2]], 'iron', [F.N(0, s0, c0), F.N(0, s0, c0), F.N(0, s1, c1), F.N(0, s1, c1)], sky);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI, s = Math.sin(a), c = Math.cos(a), t = r * 0.07;
+      for (const sx of [-1, 1]) P3.quad(M, F.P(cx + sx * w * 0.6, cy + s * ri - c * t, cz + c * ri + s * t), F.P(cx + sx * w * 0.6, cy - s * ri - c * t, cz - c * ri + s * t), F.P(cx + sx * w * 0.6, cy - s * ri + c * t, cz - c * ri - s * t), F.P(cx + sx * w * 0.6, cy + s * ri + c * t, cz + c * ri - s * t), [0, 0], [1, 0.1], 'wood', F.N(sx, 0, 0), sky);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a0 = i / 10 * Math.PI * 2, a1 = (i + 1) / 10 * Math.PI * 2, h = r * 0.2;
+      for (const sx of [-1, 1]) P3.tri(M, F.P(cx + sx * w * 1.6, cy, cz), F.P(cx + sx * w * 0.6, cy + Math.sin(a0) * h, cz + Math.cos(a0) * h), F.P(cx + sx * w * 0.6, cy + Math.sin(a1) * h, cz + Math.cos(a1) * h), [0.5, 0.5], [0, 0], [1, 0], 'iron', F.N(sx, 0, 0), sky);
     }
   }
   const CL_COL = ['r', 'b', 'g', 'y', 'p', 'o'];
@@ -507,20 +527,25 @@
   }
   // восьмигранник не в середине клетки
   function prismAt(M, F, cx, cz, r, y0, y1, tex, sky, top, n) {
-    const P3 = Gfx.P3, k = n || 8;
+    const P3 = Gfx.P3, k = segs(n), sm = smooth(n);
     for (let i = 0; i < k; i++) {
       const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2, am = (a0 + a1) / 2;
       const p0 = [cx + Math.cos(a0) * r, cz + Math.sin(a0) * r], p1 = [cx + Math.cos(a1) * r, cz + Math.sin(a1) * r];
-      P3.quad(M, F.P(p1[0], y0, p1[1]), F.P(p0[0], y0, p0[1]), F.P(p0[0], y1, p0[1]), F.P(p1[0], y1, p1[1]), [i / k * 3, y1 - y0], [(i + 1) / k * 3, 0], tex, F.N(Math.cos(am), 0, Math.sin(am)), sky);
+      side(M, F, p0, p1, a0, a1, am, y0, y1, [i / k * 3, y1 - y0], [(i + 1) / k * 3, 0], tex, sky, sm);
       if (top) P3.tri(M, F.P(cx, y1, cz), F.P(p1[0], y1, p1[1]), F.P(p0[0], y1, p0[1]), [0.5, 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5], top, F.N(0, 1, 0), sky);
     }
   }
   // конус (крыша башни, шляпка гриба) не в середине клетки
   function coneAt(M, F, cx, cz, r, y0, y1, tex, sky, n) {
-    const P3 = Gfx.P3, k = n || 8, A = F.P(cx, y1, cz);
+    const P3 = Gfx.P3, k = segs(n), sm = smooth(n), A = F.P(cx, y1, cz);
+    // наклон бока — по самому конусу (у пологой крыши нормаль смотрит вверх, у шпиля — вбок)
+    const hh = Math.abs(y1 - y0) || 1e-3, L = Math.hypot(r, hh), ny = (y1 >= y0 ? 1 : -1) * r / L, nr = hh / L;
     for (let i = 0; i < k; i++) {
       const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2, am = (a0 + a1) / 2;
-      P3.tri(M, F.P(cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r), F.P(cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r), A, [0, 1], [1, 1], [0.5, 0], tex, F.N(Math.cos(am) * 0.7, 0.7, Math.sin(am) * 0.7), sky);
+      const B0 = F.P(cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r), B1 = F.P(cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r);
+      if (!sm) { P3.tri(M, B0, B1, A, [0, 1], [1, 1], [0.5, 0], tex, F.N(Math.cos(am) * nr, ny, Math.sin(am) * nr), sky); continue; }
+      const t = P3.tex(tex), nv = (a) => F.N(Math.cos(a) * nr, ny, Math.sin(a) * nr);
+      P3.vtx(M, B0, [0, 1], t, nv(a1), sky); P3.vtx(M, B1, [1, 1], t, nv(a0), sky); P3.vtx(M, A, [0.5, 0], t, nv(am), sky); M.n += 3;
     }
   }
   // ---------- костёр: камни кругом, поленья шалашом, угли; пламя — живое (спрайт поверх) ----------

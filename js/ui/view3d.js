@@ -401,11 +401,19 @@
       let glo = 1e9, ghi = -1e9;
       for (let tz = bz0; tz <= bz1; tz++) for (let tx = bx0; tx <= bx1; tx++) { const i = tz * W + tx; if (!cand[i]) continue; for (let q = 0; q < 16; q++) { const g = gq[i * 16 + q]; if (g < glo) glo = g; if (g > ghi) ghi = g; } }
       if (Math.min(y0, y1, y2) > ghi + 1.0 || Math.max(y0, y1, y2) < glo + 0.3) continue;
-      const L = Math.max(Math.hypot(x1 - x0, y1 - y0, z1 - z0), Math.hypot(x2 - x1, y2 - y1, z2 - z1), Math.hypot(x0 - x2, y0 - y2, z0 - z2));
-      const n = Math.min(48, Math.max(2, Math.ceil(L / 0.05)));
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
-        const u = i / n, w = j / n, q = 1 - u - w;
-        mark(x0 * q + x1 * u + x2 * w, y0 * q + y1 * u + y2 * w, z0 * q + z1 * u + z2 * w);
+      // точки с шагом 5 см: от вершины против самой короткой стороны — к этой стороне, поперёк — по ширине
+      // (длинный тонкий треугольник — фаска, ребро — даёт мало точек, а не квадрат по длине)
+      const l0 = Math.hypot(x2 - x1, y2 - y1, z2 - z1), l1 = Math.hypot(x0 - x2, y0 - y2, z0 - z2), l2 = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+      let A = [x0, y0, z0], B = [x1, y1, z1], Cc = [x2, y2, z2], base = l0;
+      if (l1 <= l0 && l1 <= l2) { A = [x1, y1, z1]; B = [x2, y2, z2]; Cc = [x0, y0, z0]; base = l1; }
+      else if (l2 <= l0 && l2 <= l1) { A = [x2, y2, z2]; B = [x0, y0, z0]; Cc = [x1, y1, z1]; base = l2; }
+      const nt = Math.min(48, Math.max(1, Math.ceil(Math.max(l0, l1, l2) / 0.05)));
+      for (let i = 0; i <= nt; i++) {
+        const t = i / nt, ns = Math.max(1, Math.ceil(base * t / 0.05));
+        for (let j = 0; j <= ns; j++) {
+          const sj = j / ns, wb = t * (1 - sj), wc = t * sj, wa = 1 - t;
+          mark(A[0] * wa + B[0] * wb + Cc[0] * wc, A[1] * wa + B[1] * wb + Cc[1] * wc, A[2] * wa + B[2] * wb + Cc[2] * wc);
+        }
       }
     }
     // у утвари нарисован только контур — нутро заливаем: всё, куда не пройти от края клетки, занято
@@ -1213,7 +1221,7 @@
       KP = 1; fw = cols * gw; fh = rows * gh;
       AS = { cols, rows, gw, gh, ssx: 3, ssy: 5 };
     } else {
-      KP = FX3.pix ? Math.max(1, FX3.pix) : THIRD ? Math.max(1, Math.round(vh * dpr / 520)) : Math.max(2, Math.round(vh * dpr / 260));
+      KP = FX3.pix ? Math.max(1, FX3.pix) : THIRD ? Math.max(1, Math.round(vh * dpr / 520)) : Math.max(2, Math.round(vh * dpr / 360));
       fw = Math.max(64, Math.ceil(vw * dpr / KP)); fh = Math.max(48, Math.ceil(vh * dpr / KP));
     }
     const dw = fw * KP / dpr, dh = fh * KP / dpr;
