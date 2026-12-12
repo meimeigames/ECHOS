@@ -153,9 +153,9 @@
   // Игра — только в 3D, от первого лица. Нужен WebGL.
   UI.gfxLevel = 6;
   // готовая сборка для Windows (её выкладывает .github/workflows/windows-exe.yml)
-  UI.EXE_URL = 'https://github.com/AbyzeR-1337/ECHOS/releases/tag/windows-build';
+  UI.EXE_URL = 'https://github.com/meimeigames/Infiniteventum-RPG/releases/tag/windows-build';
   // приложение для Android (.github/workflows/android-apk.yml)
-  UI.APK_URL = 'https://github.com/AbyzeR-1337/ECHOS/releases/tag/android-build';
+  UI.APK_URL = 'https://github.com/meimeigames/Infiniteventum-RPG/releases/tag/android-build';
   Object.defineProperty(UI, 'view3d', { get: () => false });
   const has3D = () => !!(E.Gfx && E.Gfx.P3 && E.Gfx.P3.supported());
   UI.has3D = has3D;

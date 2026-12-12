@@ -10,9 +10,9 @@ RPG с огромным открытым миром, который живёт �
 
 | Где | Что |
 |---|---|
-| **Windows** | [⬇ установщик](https://github.com/AbyzeR-1337/ECHOS/releases/download/windows-build/Infiniteventum-Setup.exe) · [⬇ без установки](https://github.com/AbyzeR-1337/ECHOS/releases/download/windows-build/Infiniteventum-portable.exe) · [все сборки](https://github.com/AbyzeR-1337/ECHOS/releases/tag/windows-build) |
-| **Android** | [⬇ Infiniteventum.apk](https://github.com/AbyzeR-1337/ECHOS/releases/download/android-build/Infiniteventum.apk) · [все сборки](https://github.com/AbyzeR-1337/ECHOS/releases/tag/android-build) |
-| **iPhone, iPad, любой браузер** | [▶ играть в браузере](https://abyzer-1337.github.io/ECHOS/) — в Safari «Поделиться» → «На экран „Домой“», и игра открывается во весь экран |
+| **Windows** | [⬇ установщик](https://github.com/meimeigames/Infiniteventum-RPG/releases/download/windows-build/Infiniteventum-Setup.exe) · [⬇ без установки](https://github.com/meimeigames/Infiniteventum-RPG/releases/download/windows-build/Infiniteventum-portable.exe) · [все сборки](https://github.com/meimeigames/Infiniteventum-RPG/releases/tag/windows-build) |
+| **Android** | [⬇ Infiniteventum.apk](https://github.com/meimeigames/Infiniteventum-RPG/releases/download/android-build/Infiniteventum.apk) · [все сборки](https://github.com/meimeigames/Infiniteventum-RPG/releases/tag/android-build) |
+| **iPhone, iPad, любой браузер** | [▶ играть в браузере](https://meimeigames.github.io/Infiniteventum-RPG/) — в Safari «Поделиться» → «На экран „Домой“», и игра открывается во весь экран |
 
 - **Windows:** работает без интернета. Windows может предупредить «неизвестный издатель» (у сборки нет платной подписи) — «Подробнее» → «Выполнить в любом случае». **F11** — во весь экран.
 - **Android:** открой файл на телефоне и разреши установку из этого источника. Игра идёт горизонтально и во весь экран, новая версия ставится поверх старой — сохранения остаются (все сборки подписаны одним открытым ключом сборки).
