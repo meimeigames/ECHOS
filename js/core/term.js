@@ -49,8 +49,10 @@
       this.c.fill(' '); this.f.fill('#cccccc'); this.b.fill(bg || null);
       this.hots.length = 0;
       this.under = null; this.over = null; this.post = [];
-      this.panels = [];
+      this.panels = []; this.marks = [];
     }
+    // начало нового слоя (экрана в стопке): рисунки «post» нижних экранов не лезут на окна верхних
+    layer() { this.marks.push({ p: this.post.length, q: this.panels.length }); }
     // Стилизованная подложка (рисуется под сеткой, над объёмной картинкой):
     // kind — 'box' (окно), 'side' (боковая панель), 'strip' (полоса статуса), 'log' (журнал)
     panel(x, y, w, h, kind, o) { this.panels.push(Object.assign({ x, y, w, h, kind: kind || 'box' }, o || {})); }
@@ -181,7 +183,23 @@
           ctx.fillText(c, px + cw / 2, py + ch / 2 + 1);
         }
       }
-      if (this.post) for (const f of this.post) { ctx.save(); f(ctx, this); ctx.restore(); }
+      if (this.post) {
+        const M = this.marks || [];
+        let li = -1, clip = null;
+        this.post.forEach((f, k) => {
+          // какой слой нарисовал этот кусок, и какие окна лежат выше него
+          let L = li;
+          while (L + 1 < M.length && M[L + 1].p <= k) L++;
+          if (L !== li) {
+            li = L;
+            const from = L + 1 < M.length ? M[L + 1].q : this.panels.length;
+            clip = this.panels.slice(from).filter((p) => p.kind !== 'bare' || p.bg != null);
+          }
+          ctx.save();
+          if (clip && clip.length) { ctx.beginPath(); ctx.rect(0, 0, cols * cw, rows * ch); for (const q of clip) ctx.rect(q.x * cw, q.y * ch, q.w * cw, q.h * ch); ctx.clip('evenodd'); }
+          f(ctx, this); ctx.restore();
+        });
+      }
       if (this.over) { ctx.save(); this.over(ctx, this); ctx.restore(); }
     }
     // Один символ в произвольной точке (fillStyle и font уже выставлены)

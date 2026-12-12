@@ -91,7 +91,7 @@
         const vis = H - 4;
         s.max = Math.max(0, lines.length - vis);
         for (let k = 0; k < vis + 1 && k + s.scroll < lines.length; k++) t.rich(x0 + 2, y0 + 1 + k, lines[k + s.scroll], COL.text, W - 4);
-        t.text(x0 + W - 14, y0 + H - 1, ' [дальше] ', COL.dim, COL.panel);
+        t.text(x0 + W - 18, y0 + H - 1, ' [дальше] ', COL.dim, COL.panel);
         t.hot(0, 0, t.cols, t.rows, () => { UI.pop(); if (o && o.then) o.then(); });
       },
       key(c) {
@@ -347,12 +347,14 @@
     const ck = key + '|' + c + '|' + asp;
     let pr = portraits.get(ck);
     if (!pr) {
-      const sp = Gfx.PX.sprite(key, { c, f: 0, seed: e.npc }, { yaw: 0.32, pitch: 0.06, ppu: 150, levels: 9 });
+      // у пришлых (торговцы, путники без записи жителя) зерно облика — от имени
+      const seed = e.npc != null ? e.npc : U.hash ? U.hash(String(e.name || key)) : String(e.name || key).split('').reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7);
+      const sp = Gfx.PX.sprite(key, { c, f: 0, seed }, { yaw: 0.32, pitch: 0.06, ppu: 150, levels: 9 });
       if (!sp) return;
       // голова и плечи: высота головы зависит от роста народа и возраста
       const v = UI.entVar(e) || 'h';
       const RV = Gfx.HF.RACEV && Gfx.HF.RACEV[v[0]];
-      const sc = (RV ? RV.h : 1) * (E.Sim.age(e.npc) < 13 ? 0.68 : 1);
+      const sc = (RV ? RV.h : 1) * (e.npc != null && E.Sim.age(e.npc) < 13 ? 0.68 : 1);
       // голова наверху, ниже — сколько влезет в рамку (плечи, грудь)
       const hz = 1.235 * sc * sp.ppu, cw = 0.5 * sc * sp.ppu, chh = Math.max(0.52 * sc * sp.ppu, Math.min(cw * asp, 0.7 * sc * sp.ppu));
       const sx = Math.max(0, Math.round(sp.ax - cw / 2)), sy = Math.max(0, Math.round(sp.ay - hz - 0.22 * sc * sp.ppu));
@@ -480,7 +482,7 @@
         const cols = [[x0 + 2, 'Товар', stock, (it) => Dlg.buyPrice(e, it)], [x0 + 3 + cw, 'Твои вещи', mine, (it) => Dlg.sellPrice(e, it)]];
         cols.forEach(([cx, title, list, price], ci) => {
           t.text(cx, y0 + 3, title, ci === s.col ? COL.title : COL.dim, COL.panel);
-          const h = H - 6;
+          const h = H - 7;
           s.sel[ci] = U.clamp(s.sel[ci], 0, Math.max(0, list.length - 1));
           const off = Math.max(0, s.sel[ci] - h + 1);
           for (let k = 0; k < h && k + off < list.length; k++) {
@@ -497,8 +499,9 @@
           if (!list.length) t.text(cx, y0 + 4, '(пусто)', COL.dim, COL.panel);
         });
         const cur = s.lists[s.col][s.sel[s.col]];
-        if (cur) { const tl = UI.itemTip(cur); t.text(x0 + 2, y0 + H - 2, tl[tl.length > 3 ? 3 : 1] || '', COL.dim, COL.panel, W - 4); }
-        t.text(x0 + 2, y0 + H - 1, ' ←→ — сторона, Enter — ' + (s.col ? 'продать' : 'купить') + ', Esc — уйти ', COL.dim, COL.panel);
+        const ft = '←→ — сторона · Enter — ' + (s.col ? 'продать' : 'купить') + ' · Esc — уйти';
+        if (cur) { const tl = UI.itemTip(cur); t.text(x0 + 2, y0 + H - 3, tl[tl.length > 3 ? 3 : 1] || '', COL.dim, COL.panel, W - 4); }
+        t.text(x0 + Math.max(2, Math.floor((W - ft.length) / 2)), y0 + H - 2, ft, COL.dim, COL.panel, W - 4);
       },
       act() {
         const list = s.lists[s.col];
@@ -792,10 +795,10 @@
       return 'keep';
     } });
   };
-  UI.fillMenu = function () {
+  UI.fillMenu = function (kind) {
     const c = G.P.inv.filter((i) => i.cont);
     const items = [{ t: 'Напиться', f: () => { UI.pop(); Gm.drinkHere(); UI.render(); return 'keep'; } }].concat(c.map((it) => ({ t: 'Набрать воды: ' + Items.name(it).toLowerCase(), it })));
-    UI.list({ title: 'Колодец', items, onSelect: (x) => { UI.pop(); Gm.fill(x.it); UI.render(); return 'keep'; } });
+    UI.list({ title: kind === 'spring' ? 'Святой источник' : 'Колодец', items, onSelect: (x) => { UI.pop(); Gm.fill(x.it); UI.render(); return 'keep'; } });
   };
   UI.altar = function (f) {
     const god = D.godById[f.god];

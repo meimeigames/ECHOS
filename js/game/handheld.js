@@ -93,19 +93,43 @@
   const consumable = (it) => { const d = D.items[it.b] || {}; return d.t === 'food' || d.t === 'potion' || it.t === 'potion' || !!(it.cont && it.water); };
   const drinkish = (it) => { const d = D.items[it.b] || {}; return d.t === 'potion' || d.drink || it.drink || !!(it.cont && it.water); };
   H.dry = (it) => !!it && !drinkish(it) && (DRY.test(it.b) || (it.b === 'dish' && (it.ing || []).some((b) => /rye|bread|rusk/.test(b))));
-  // как выглядит в руке: кружка, бутылка, хлеб, пучок
-  H.spriteOf = function (it) {
+  // как выглядит в руке: у каждой еды и питья — своя модель (js/ui/food3d.js); зелья и фляги — свои
+  const F3 = () => UI.FOOD3D;
+  // номер еды для руки: все стадии одной еды — «та же вещь» (в сохранение не попадает)
+  let eatN = 0;
+  const EID = new WeakMap();
+  H.spriteOf = function (it, stage) {
     const d = D.items[it.b] || {};
     if (d.t === 'potion' || it.cont) return it;
+    const rec = F3() && F3().recipe(it);
+    if (rec) return { b: it.b, ing: it.ing, drink: it.drink, _eat: EID.get(it) || (EID.set(it, ++eatN), eatN), _bite: stage | 0 };
     if (drinkish(it)) return { b: 'old_mug' };
     if (d.herb || /berr|mushroom|shroom|onion|lingon|blueb|cloudb|seaweed/.test(it.b)) return { b: 'mushrooms' };
     return { b: 'bread' };
   };
   // живой ли кадр от первого лица: рука рисовалась только что
   H.live = () => !!(E.RT && E.RT.on && G.P && !G.P.dead && performance.now() - H.lastFrame < 1500 && !window.EOF_TEST_MG && !H.off);
+  // как едят: сколько длится и когда «действия» (укус, глоток, горсть в рот, ложка)
+  const ANIM = {
+    bite: { dur: 2300, ev: [0.33, 0.5, 0.67] },
+    toss: { dur: 2100, ev: [0.38, 0.56, 0.72] },
+    spoon: { dur: 2500, ev: [0.32, 0.5, 0.68] },
+    gulp: { dur: 1900, ev: [0.38, 0.54, 0.7] },
+    sip: { dur: 2200, ev: [0.38, 0.56, 0.74] },
+    swig: { dur: 1800, ev: [0.36, 0.52, 0.68] },
+    potion: { dur: 1300, ev: [] },
+  };
   H.start = function (it, done) {
     const drink = drinkish(it);
-    const c = H.cur = { it, spr: H.spriteOf(it), drink, dry: H.dry(it), t0: performance.now(), dur: drink ? 1300 : 1550, done, bites: 0, fin: false };
+    const rec = F3() && F3().recipe(it), d = D.items[it.b] || {};
+    const own = rec && d.t !== 'potion' && !it.cont;
+    const anim = own ? F3().animOf(rec) : drink ? 'potion' : 'bite';
+    const A = ANIM[anim] || ANIM.bite;
+    const stages = own ? [0, 1, 2, 3].map((s) => H.spriteOf(it, s)) : null;
+    const dur = own ? A.dur : drink ? 1300 : 1550;
+    const c = H.cur = { it, rec: own ? rec : null, anim, ev: own ? A.ev : [], stages, spr: stages ? stages[0] : H.spriteOf(it), drink: own ? !!rec.v : drink, dry: H.dry(it), t0: performance.now(), dur, done, bites: 0, fin: false };
+    // все стадии собираются заранее — укус не мигает
+    if (stages && UI.handGLPrep) UI.handGLPrep(stages);
     setTimeout(() => H.finish(c), c.dur + 400);
     UI.animUntil = Math.max(UI.animUntil || 0, performance.now() + c.dur + 100);
     return c;
@@ -118,6 +142,14 @@
     try { c.done(); } catch (e) { console.error(e); }
     UI.render && UI.render();
   };
+  // что летит при действии: крошки (сухое), сок/капли (сочное, питьё), пар (горячее)
+  function burst(c, i) {
+    const r = c.rec;
+    if (!r) { if (c.dry) H.emitQ.push({ k: 'crumb', n: 5 + Math.floor(Math.random() * 4) }); return; }
+    if (r.v) { if (Math.random() < 0.7) H.emitQ.push({ k: 'drop', n: 1 + Math.floor(Math.random() * 3), c: [r.liq, r.foam || r.liq] }); return; }
+    if (r.cr) H.emitQ.push({ k: 'crumb', n: 4 + Math.floor(Math.random() * 5) + (i === 0 ? 2 : 0), c: r.cr });
+    if (r.juice) H.emitQ.push({ k: 'drop', n: 2 + Math.floor(Math.random() * 3), c: r.juice });
+  }
   // каждый кадр (из отрисовки руки): фаза, укусы, конец
   H.frame = function (now) {
     H.lastFrame = now;
@@ -126,17 +158,59 @@
     const ph = (now - c.t0) / c.dur;
     if (ph >= 1) { H.finish(c); return null; }
     // поднести → есть/пить → опустить
-    const up = ph < 0.28 ? ph / 0.28 : ph > 0.82 ? (1 - ph) / 0.18 : 1;
+    const r0 = c.rec ? 0.22 : 0.28, r1 = c.rec ? 0.84 : 0.82;
+    const up = ph < r0 ? ph / r0 : ph > r1 ? (1 - ph) / (1 - r1) : 1;
     const e = up * up * (3 - 2 * up);
-    let bob = 0, tilt = 0;
-    if (c.drink) tilt = ph > 0.28 && ph < 0.82 ? Math.sin((ph - 0.28) / 0.54 * Math.PI) : 0;
-    else {
-      const bites = ph > 0.3 ? Math.min(3, Math.floor((ph - 0.3) / 0.17) + 1) : 0;
-      if (bites > c.bites && ph < 0.82) { c.bites = bites; if (c.dry) H.emitQ.push({ k: 'crumb', n: 5 + Math.floor(Math.random() * 4) }); }
-      bob = ph > 0.3 && ph < 0.82 ? Math.abs(Math.sin((ph - 0.3) / 0.17 * Math.PI)) : 0;
+    let bob = 0, tilt = 0, jx = 0, jy = 0, jz = 0, roll = 0;
+    if (!c.rec) {
+      // зелья, фляги, прочее — как раньше
+      if (c.drink) tilt = ph > 0.28 && ph < 0.82 ? Math.sin((ph - 0.28) / 0.54 * Math.PI) : 0;
+      else {
+        const bites = ph > 0.3 ? Math.min(3, Math.floor((ph - 0.3) / 0.17) + 1) : 0;
+        if (bites > c.bites && ph < 0.82) { c.bites = bites; if (c.dry) H.emitQ.push({ k: 'crumb', n: 5 + Math.floor(Math.random() * 4) }); }
+        bob = ph > 0.3 && ph < 0.82 ? Math.abs(Math.sin((ph - 0.3) / 0.17 * Math.PI)) : 0;
+      }
+      if (c.drink && ph > 0.4 && ph < 0.75 && Math.random() < 0.08) H.emitQ.push({ k: 'drop', n: 1 });
+      return { it: c.spr, e, bob, tilt, drink: c.drink, ph };
     }
-    if (c.drink && ph > 0.4 && ph < 0.75 && Math.random() < 0.08) H.emitQ.push({ k: 'drop', n: 1 });
-    return { it: c.spr, e, bob, tilt, drink: c.drink, ph };
+    // действия: стадия растёт в самый момент укуса/глотка
+    let st = 0, pulse = 0, pi = -1;
+    for (let i = 0; i < c.ev.length; i++) {
+      if (ph >= c.ev[i]) st = i + 1;
+      const u = (ph - (c.ev[i] - 0.07)) / 0.13;
+      if (u > 0 && u < 1) { const p = Math.sin(u * Math.PI); if (p > pulse) { pulse = p; pi = i; } }
+    }
+    if (st > c.bites) { for (let i = c.bites; i < st; i++) burst(c, i); c.bites = st; }
+    const sgn = pi % 2 ? 1 : -1, after = (ph - (c.ev[0] || 0.3)) / Math.max(0.01, r1 - (c.ev[0] || 0.3));
+    // между действиями жуют: рука чуть опускается в такт
+    const chew = after > 0 && ph < r1 ? Math.abs(Math.sin(after * Math.PI * 9)) * (1 - pulse) : 0;
+    switch (c.anim) {
+      case 'bite':
+        // рывок ко рту, «оторвать» кусок с поворотом кисти, отвести
+        jz = 0.045 * pulse; jy = 0.012 * pulse - 0.008 * chew; jx = 0.012 * pulse;
+        roll = sgn * 0.16 * Math.max(0, Math.sin(Math.min(1, pulse * 1.4) * Math.PI)) * (ph > (c.ev[pi] || 0) ? 1 : 0.3);
+        bob = chew * 0.6;
+        break;
+      case 'toss':
+        // вскинуть горсть и опрокинуть в рот
+        jy = 0.05 * pulse; jz = 0.03 * pulse; tilt = 0.55 * pulse; bob = chew * 0.7;
+        break;
+      case 'spoon':
+        // ложку зачерпнуть (миска чуть ниже), поднести (выше и ближе)
+        // миску держат ниже — видно, что в ней; ложку подносят ко рту
+        jy = -0.075 * e + 0.04 * pulse - 0.004 * chew; jz = 0.02 * pulse - 0.02 * e; jx = 0.03 * e; bob = chew * 0.4;
+        break;
+      default: {
+        // питьё: наклон растёт к середине, на каждом глотке — ещё чуть больше
+        const big = c.anim === 'swig' ? 1.25 : c.anim === 'sip' ? 0.7 : 1;
+        const w = ph > r0 && ph < r1 ? Math.sin((ph - r0) / (r1 - r0) * Math.PI) : 0;
+        tilt = (0.75 * w + 0.25 * pulse) * big; jz = 0.02 * w; jy = 0.01 * pulse;
+      }
+    }
+    // горячее парит, пока в руке
+    if (c.rec.steam && ph < r1 && Math.random() < 0.22) H.emitQ.push({ k: 'steam', n: 1 });
+    c.spr = c.stages[Math.min(3, st)];
+    return { it: c.spr, e, bob, tilt, drink: c.drink, ph, jx, jy, jz, roll };
   };
   const use0 = Gm.use;
   Gm.use = function (it) {

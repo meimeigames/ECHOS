@@ -363,7 +363,7 @@
         const x0 = Math.floor((t.cols - W) / 2), y0 = Math.max(0, Math.floor((t.rows - H) / 2));
         // картинки нижних окон (портрет, полоски) не должны проступать сквозь сумку
         const narrow = W < 78;
-        const TW = narrow ? 14 : 20, IW = narrow ? 0 : 30;
+        const TW = narrow ? 16 : 20, IW = narrow ? 0 : 30;
         const prev = t.post.splice(0), rx = x0 * t.cw, ry = y0 * t.ch, rw = W * t.cw, rh = H * t.ch;
         for (const f of prev) t.post.push((ctx, T) => { ctx.beginPath(); ctx.rect(0, 0, t.cols * t.cw, t.rows * t.ch); ctx.rect(rx, ry, rw, rh); ctx.clip('evenodd'); f(ctx, T); });
         t.box(x0, y0, W, H, '#c8a868', PB, 'Сумка');
@@ -378,20 +378,23 @@
         // вкладки — во что сложено
         let ty = y0 + 3;
         const tabs = [];
+        // низкий экран: вкладки без зазора, чтобы под ними поместились «В руках» и «одежда»
+        const step = y0 + 3 + cont.length * 3 <= y0 + H - 6 ? 3 : 2;
         cont.forEach((c, i) => {
           const on = i === s.tab;
           tabs.push({ y: ty, on, hands: c.k === 'hands' });
           t.fill(x0 + 1, ty, TW, 2, ' ', COL.text, PB);
           const ic = c.bag ? UI.itemIcon(c.bag) : null, yy = ty;
           if (ic) t.post.push((ctx) => { ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, (x0 + 1.4) * t.cw, (yy + 0.15) * t.ch, t.ch * 1.7, t.ch * 1.7); });
-          t.text(x0 + 2 + (ic ? 3 : 0), ty, c.n.slice(0, TW - 4 - (ic ? 3 : 0)), on ? '#f0d890' : c.k === 'hands' ? '#e08070' : COL.text, PB);
+          t.text(x0 + 2 + (ic ? 3 : 0), ty, (c.n.length > TW - 3 - (ic ? 3 : 0) ? c.n.slice(0, TW - 4 - (ic ? 3 : 0)) + '.' : c.n), on ? '#f0d890' : c.k === 'hands' ? '#e08070' : COL.text, PB);
           t.text(x0 + 2 + (ic ? 3 : 0), ty + 1, c.items.length + (c.k === 'hands' ? '' : '/' + c.cap), c.items.length >= c.cap && c.k !== 'hands' ? '#e0a070' : COL.dim, PB);
           const ii = i;
           t.hot(x0 + 1, ty, TW, 2, () => { s.tab = ii; s.sel = 0; s.wheel = null; UI.render(); });
-          ty += 3;
+          ty += step;
         });
         // что на тебе: в руках и надетое
-        ty = Math.max(ty, y0 + H - 7);
+        // «В руках» с картинками (2 строки) — всегда над строкой «одежда»
+        ty = Math.min(Math.max(ty, y0 + H - 7), y0 + H - 6);
         t.text(x0 + 2, ty, 'В руках:', COL.dim, PB); ty++;
         const held = [P.eq.hand, P.eq.off].filter(Boolean);
         held.forEach((it, i) => { const ic = UI.itemIcon(it), yy = ty, xx = x0 + 2 + i * 5; t.post.push((ctx) => { ctx.imageSmoothingEnabled = !UI.iconPx(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, xx * t.cw, yy * t.ch, t.ch * 2, t.ch * 2); }); t.hot(xx, yy, 4, 2, (h, cx, cy, btn, px, py) => { s.wheel = mkWheel(it, px, py); UI.render(); }, { tip: () => UI.itemTip(it) }); });
@@ -493,7 +496,9 @@
             for (const l of U.wrap(tip.slice(1).join(' · '), gw).slice(0, 3)) t.text(gx0, yy++, l, COL.text, PB);
           }
         }
-        t.text(x0 + 2, y0 + H - 1, ' Клик/Enter — действия · стрелки — выбор · Tab — другая сумка · O — одежда · Esc ', COL.dim, PB, W - 4);
+        // подсказка — внутри окна, над рамкой; на узком экране короче
+        const foot = narrow ? 'Клик — действия · Tab — другая сумка · O — одежда' : 'Клик/Enter — действия · стрелки — выбор · Tab — другая сумка · O — одежда · Esc';
+        t.text(x0 + Math.max(2, Math.floor((W - foot.length) / 2)), y0 + H - 2, foot, COL.dim, PB, W - 4);
         // колесо действий — поверх всего
         if (s.wheel) drawWheel(t, s.wheel);
         if (moving || s.wheel && s.wheel.anim < 1) { if (!s.raf) s.raf = requestAnimationFrame(() => { s.raf = 0; if (UI.top() === s) UI.render(); }); }

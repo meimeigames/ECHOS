@@ -126,15 +126,18 @@ float wh(vec2 p, float t, float lod){
 }
 vec3 waveN(vec2 p, float t, float a, float lod){ float e = 0.07, h = wh(p, t, lod); return normalize(vec3((h - wh(p + vec2(e, 0.0), t, lod))/e*a, 1.0, (h - wh(p + vec2(0.0, e), t, lod))/e*a)); }
 float hw(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
+float vnz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hw(i), hw(i+vec2(1.0,0.0)), f.x), mix(hw(i+vec2(0.0,1.0)), hw(i+vec2(1.0,1.0)), f.x), f.y); }
 void main(){
   vec2 l = vLoc;
   bool water = (vKind > 0.5 && vKind < 1.5) || (vKind > 20.5 && vKind < 21.5);
   if (vKind > 1.5 && vKind < 9.5) { // край соседней земли: растворяется точками к середине клетки
-    vec2 q = fract(vLoc); vec2 tp = floor(vLoc*16.0);
+    vec2 q = fract(vLoc);
     float d = vKind < 2.5 ? q.y : vKind < 3.5 ? 1.0-q.x : vKind < 4.5 ? 1.0-q.y : vKind < 5.5 ? q.x
       : vKind < 6.5 ? length(vec2(1.0-q.x, q.y)) : vKind < 7.5 ? length(vec2(1.0-q.x, 1.0-q.y)) : vKind < 8.5 ? length(vec2(q.x, 1.0-q.y)) : length(q);
-    float nz = fract(sin(dot(floor(vLoc*8.0), vec2(12.9898,78.233)))*43758.5453);
-    if (1.0 - d/0.36 + (nz-0.5)*0.55 < bayer(tp)) discard;
+    // неровный край пятнами (плавный шум в двух масштабах), а не шахматка по клеткам
+    float nz = vnz(vW.xz*7.0)*0.62 + vnz(vW.xz*23.0 + 7.3)*0.38;
+    if (1.0 - d/0.4 + (nz-0.5)*0.9 < 0.5) discard;
   }
   if (water) l += vec2(uTime*0.03 + sin(uTime*0.6 + vW.z*0.9)*0.05, uTime*0.012);
   vec3 n = normalize(vN);

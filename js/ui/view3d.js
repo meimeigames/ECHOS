@@ -746,16 +746,36 @@
         V(lx - ca, gy, lz - sa, 0, 0, 14, br, bg, bb); V(lx + ca, gy, lz + sa, 1, 0, 14, br, bg, bb); V(tx + ca * 0.12, gy + h, tz + sa * 0.12, 1, 1, 14, tr, tgc, tb);
         V(lx - ca, gy, lz - sa, 0, 0, 14, br, bg, bb); V(tx + ca * 0.12, gy + h, tz + sa * 0.12, 1, 1, 14, tr, tgc, tb); V(tx - ca * 0.12, gy + h, tz - sa * 0.12, 0, 1, 14, tr, tgc, tb);
       }
-      // светлые точки: цветы и светлячки в траве
+      // цветы в траве: стебелёк, пять лепестков звездой и серединка (а не цветной квадратик в воздухе);
+      // в ночной траве — светлячки: маленькие светящиеся точки
       const ns = gk === 'flowers' || gk === 'nightflower' ? 3 : gk === 'nightgrass' ? 1 : hash2(gx, gz, 91) < 0.22 * far ? 1 : 0;
+      const night = gk === 'nightgrass' || gk === 'nightflower';
       for (let k = 0; k < ns; k++) {
-        const jx = hash2(gx, gz, k + 51), jz = hash2(gx, gz, k + 52), y = gyAt(jx, jz) + 0.2 + hash2(gx, gz, k + 53) * 0.25;
-        const c = gk === 'nightgrass' || gk === 'nightflower' ? [0.6, 0.85, 1] : SPECK[Math.floor(hash2(gx >> 1, gz >> 1, k + 54) * SPECK.length)];
-        const lx = gx + jx - gcx, lz = gz + jz - gcz, r = 0.028;
-        V(lx - r, y, lz - r, 0, 0, 15, c[0], c[1], c[2]); V(lx + r, y, lz - r, 1, 0, 15, c[0], c[1], c[2]); V(lx + r, y, lz + r, 1, 1, 15, c[0], c[1], c[2]);
-        V(lx - r, y, lz - r, 0, 0, 15, c[0], c[1], c[2]); V(lx + r, y, lz + r, 1, 1, 15, c[0], c[1], c[2]); V(lx - r, y, lz + r, 0, 1, 15, c[0], c[1], c[2]);
-        V(lx - r, y - r, lz, 0, 0, 15, c[0], c[1], c[2]); V(lx + r, y - r, lz, 1, 0, 15, c[0], c[1], c[2]); V(lx + r, y + r, lz, 1, 1, 15, c[0], c[1], c[2]);
-        V(lx - r, y - r, lz, 0, 0, 15, c[0], c[1], c[2]); V(lx + r, y + r, lz, 1, 1, 15, c[0], c[1], c[2]); V(lx - r, y + r, lz, 0, 1, 15, c[0], c[1], c[2]);
+        const jx = hash2(gx, gz, k + 51), jz = hash2(gx, gz, k + 52), g0 = gyAt(jx, jz), y = g0 + 0.16 + hash2(gx, gz, k + 53) * 0.2;
+        const c = night ? [0.6, 0.85, 1] : SPECK[Math.floor(hash2(gx >> 1, gz >> 1, k + 54) * SPECK.length)];
+        const lx = gx + jx - gcx, lz = gz + jz - gcz;
+        if (night && gk === 'nightgrass') {
+          const r = 0.014;
+          V(lx - r, y - r, lz, 0, 0, 15, c[0], c[1], c[2]); V(lx + r, y - r, lz, 1, 0, 15, c[0], c[1], c[2]); V(lx, y + r, lz, 1, 1, 15, c[0], c[1], c[2]);
+          V(lx, y - r, lz - r, 0, 0, 15, c[0], c[1], c[2]); V(lx, y - r, lz + r, 1, 0, 15, c[0], c[1], c[2]); V(lx, y + r, lz, 1, 1, 15, c[0], c[1], c[2]);
+          continue;
+        }
+        // стебель — узкая травинка до головки
+        const sa = hash2(gx, gz, k + 55) * Math.PI * 2, sw = 0.008, scx = Math.cos(sa) * sw, scz = Math.sin(sa) * sw;
+        const st = [tip[0] * 0.7, tip[1] * 0.75, tip[2] * 0.6];
+        V(lx - scx, g0, lz - scz, 0, 0, 14, st[0] * 0.4, st[1] * 0.4, st[2] * 0.4); V(lx + scx, g0, lz + scz, 1, 0, 14, st[0] * 0.4, st[1] * 0.4, st[2] * 0.4); V(lx, y, lz, 1, 0, 14, st[0], st[1], st[2]);   // верх не качается — головка на месте
+        // головка: звезда из пяти лепестков, чуть наклонена к свету; низ лепестка темнее
+        const R = 0.03 + hash2(gx, gz, k + 56) * 0.014, rot = hash2(gx, gz, k + 57) * 6.28, tl = 0.45 + hash2(gx, gz, k + 58) * 0.4, td = sa;
+        const P = (rr, a) => { const px = Math.cos(a) * rr, pz = Math.sin(a) * rr, d = px * Math.cos(td) + pz * Math.sin(td); return [lx + px, y + d * tl, lz + pz]; };
+        const dk = [c[0] * 0.72, c[1] * 0.68, c[2] * 0.7];
+        for (let q = 0; q < 5; q++) {
+          const a = rot + q / 5 * Math.PI * 2, A0 = P(R * 0.32, a - 0.63), A1 = P(R, a), A2 = P(R * 0.32, a + 0.63);
+          V(lx, y, lz, 0.5, 0.5, 15, dk[0], dk[1], dk[2]); V(A0[0], A0[1], A0[2], 0, 0, 15, dk[0], dk[1], dk[2]); V(A1[0], A1[1], A1[2], 1, 1, 15, c[0], c[1], c[2]);
+          V(lx, y, lz, 0.5, 0.5, 15, dk[0], dk[1], dk[2]); V(A1[0], A1[1], A1[2], 1, 1, 15, c[0], c[1], c[2]); V(A2[0], A2[1], A2[2], 0, 0, 15, dk[0], dk[1], dk[2]);
+        }
+        // серединка
+        const cc = c[2] > 0.9 && c[0] > 0.9 ? [1, 0.78, 0.25] : [1, 0.9, 0.45], cr = R * 0.3, C0 = P(cr, rot), C1 = P(cr, rot + 2.1), C2 = P(cr, rot + 4.2);
+        V(C0[0], C0[1] + 0.003, C0[2], 0, 0, 15, cc[0], cc[1], cc[2]); V(C1[0], C1[1] + 0.003, C1[2], 1, 0, 15, cc[0], cc[1], cc[2]); V(C2[0], C2[1] + 0.003, C2[2], 1, 1, 15, cc[0], cc[1], cc[2]);
       }
     }
     return { h: n ? P3.upload({ a: A.subarray(0, n), n: n / 15 }) : null, cx: gcx, cz: gcz, sea, R, dens };

@@ -21,6 +21,7 @@
     if (ft && ft.k === 'inscr') return ['Прочесть', 'надпись'];
     if (ft && ft.k === 'grave') return ['Осмотреть', 'могила'];
     if (t === T.WELL) return ['Набрать воды', 'колодец'];
+    if (T.SPRING != null && t === T.SPRING) return ['Напиться', TL[t].name];
     if (t === T.CAMPFIRE || t === T.HEARTH || t === T.OVEN || t === T.KILN) return ['Готовить', TL[t].name];
     if (t === T.BELFRY) return ['Ударить в колокол', 'колокольня'];
     if (t === T.WAYCROSS) return ['Постоять', 'придорожный знак'];
@@ -61,6 +62,8 @@
     }
     const ax = cx, ay = cy;
     const pill = (text, x, y, fg, bg) => {
+      // шрифт и выравнивание — свои: значки и подписи выше меняют их (подложка уезжала от текста)
+      ctx.font = '700 ' + fpx + 'px ' + t.family; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(text).width + fpx;
       ctx.fillStyle = bg || 'rgba(10,8,6,0.62)'; ctx.fillRect(Math.round(x - w / 2), Math.round(y - fpx * 0.75), Math.round(w), Math.round(fpx * 1.5));
       ctx.fillStyle = fg || '#f0e0b0'; ctx.fillText(text, x, y);

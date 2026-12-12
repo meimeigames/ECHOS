@@ -23,7 +23,13 @@
     // рисуем снизу вверх: нижний «полноэкранный» и всё, что над ним
     let start = 0;
     for (let i = UI.stack.length - 1; i >= 0; i--) if (UI.stack[i].full) { start = i; break; }
-    for (let i = start; i < UI.stack.length; i++) UI.stack[i].draw(t, i === UI.stack.length - 1);
+    for (let i = start; i < UI.stack.length; i++) {
+      if (t.layer) t.layer();
+      const ov = t.over, last = i === UI.stack.length - 1;
+      UI.stack[i].draw(t, last);
+      // «over» нижнего окна (портрет в разговоре) — в его слой, не поверх торговли или сумки сверху
+      if (!last && t.over && t.over !== ov) { t.post.push(t.over); t.over = ov; }
+    }
     if (UI.hoverTip) UI.hoverTip(t);
     t.render();
     // курсор в окне, когда мышь «взята» (в игре мышь не отпускается)
@@ -207,7 +213,16 @@
     let s = ' ' + place;
     const right = time + ' · ' + date + (wn ? ' · ' + wn : '') + ' ' + moon + ' ';
     if (L.wide) { t.text(0, 0, s, COL.title, COL.bar, t.cols - right.length - 1); t.text(t.cols - right.length, 0, right, COL.dim, COL.bar); }
-    else { t.text(0, 0, s, COL.title, COL.bar, t.cols - 13); t.text(t.cols - 12, 0, Time.fmt(S.time) + ' ' + moon + ' ', COL.dim, COL.bar); }
+    else {
+      // телефон в окне: справа сверху лежат кнопки ▲ ▼ OK Назад — часы уходят левее них
+      let r = 0;
+      if (UI.phone && UI.phone.on && UI.top() && UI.top().name !== 'game') {
+        const nav = document.querySelector('#phone .pnav'), cvr = t.cv && t.cv.getBoundingClientRect ? t.cv.getBoundingClientRect() : null;
+        const nr = nav && nav.offsetWidth ? nav.getBoundingClientRect() : null;
+        r = nr && cvr ? Math.max(0, Math.ceil((cvr.right - nr.left) / t.cw) + 1) : Math.ceil(236 / t.cw);
+      }
+      t.text(0, 0, s, COL.title, COL.bar, t.cols - 13 - r); t.text(t.cols - 12 - r, 0, Time.fmt(S.time) + ' ' + moon + ' ', COL.dim, COL.bar);
+    }
   };
 
   // ---------- боковая панель ----------

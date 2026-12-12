@@ -108,7 +108,8 @@
       case 'blueprint': r = ramp('#3a5a8a', 6, { shift: 0.04 }); break;
       case 'coral': r = ramp('#d06a5a', 6, { shift: 0.06 }); break;
       case 'ash': r = ramp('#c8b090', 6, { shift: 0.05 }); break;
-      default: r = ramp('#808080', 6);
+      // цвет прямо в имени: «c:#rrggbb/вид» (еда и питьё — js/ui/food3d.js)
+      default: r = mat && mat.startsWith('c:') ? ramp(mat.slice(2, 9), 6, { shift: 0.06, hi: /\/[ge]$/.test(mat) ? 0.65 : 0.45 }) : ramp('#808080', 6);
     }
     RAMPS[key] = r;
     return r;
@@ -1121,7 +1122,7 @@
           I = 0.24 * ao + 0.72 * dif * (0.35 + 0.65 * sh) * (0.7 + 0.3 * ao) + 0.16 * fil * ao + 0.4 * rim * ao;
         }
         job.lit[k] = I;
-        job.mat[k] = MATS.indexOf(p.mat);
+        job.mat[k] = matIdx(p.mat);
         job.pid[k] = p.id;
         job.dep[k] = z;
         // узоры по месту: ремешки наруча, обмотка рукояти, складки рукава, кольца кольчуги, стёжка, мех, волоски
@@ -1156,6 +1157,7 @@
     }
     return true;
   }
+  const matIdx = (m) => { let i = MATS.indexOf(m); if (i < 0) { MATS.push(m); i = MATS.length - 1; } return i; };
   const MATS = ['knuckle', 'nail', 'cuff', 'sleeve', 'lace', 'liquid', 'mail', 'fur', 'glass', 'parch', 'tome', 'bread', 'herb', 'flower', 'burlap', 'cork', 'ember', 'lampglass', 'redwhite', 'firecrystal', 'icecrystal', 'stormcrystal', 'holycrystal', 'skin', 'glove', 'wool', 'gauntlet', 'bracer', 'strap', 'wrap', 'wood', 'wooddark', 'bone', 'rag', 'steel', 'steeldark', 'gold', 'dawn', 'spite', 'gem', 'crystal', 'nightcrystal', 'sun'];
 
   // ============================================================

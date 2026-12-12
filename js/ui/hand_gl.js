@@ -79,6 +79,7 @@
     steel: ['hsteel', 18], steeldark: ['hsteel', 18], gold: ['hsteel', 18], dawn: ['hsteel', 18], spite: ['hsteel', 18], gem: ['hplain', 18],
   };
   const PAT = { mail: ['hmail', 18], quilt: ['hquilt', 17], fur: ['hfur', 17], plate: ['hsteel', 18], cloth: ['hcloth', 17], bracer: ['hleather', 17], cuff: ['hcloth', 17], hair: ['hhair', 17] };
+  const CTEX = { l: ['hleather', 17], w: ['hwood', 17], c: ['hcloth', 17], g: ['hplain', 18], p: ['hplain', 17], f: ['hfur', 17] };
   // насколько светлее брать цвет из ступеней (у металла — средняя ступень, блеск даёт свет)
   function matInfo(mat, pat, L) {
     const em = H.EMISSIVE.has(mat);
@@ -86,7 +87,9 @@
     const n = r.length;
     const c = r[clamp(Math.round((n - 1) * (em ? 0.5 : H.METAL.has(mat) ? 0.62 : 0.68)), 0, n - 1)];
     const k = em ? 1.3 / 255 : 1.08 / 255;
-    const tp = (pat && PAT[pat]) || MAT[mat] || ['hplain', 17];
+    // цвет в имени (еда, посуда): «c:#rrggbb/вид» — l корка, w дерево, c ткань, g блестит, p гладкое
+    const cv = /^c:#[0-9a-f]{6}\/(\w)/i.exec(mat || '');
+    const tp = (pat && PAT[pat]) || MAT[mat] || (cv ? CTEX[cv[1]] : null) || ['hplain', 17];
     // светящееся (кристаллы, стекло фонаря, угли) — вид 19: светится само, грани видны
     return { tint: [c[0] * k, c[1] * k, c[2] * k], tex: em ? 'hplain' : tp[0], kind: em ? 19 : tp[1] };
   }
@@ -459,8 +462,10 @@
   function itemMesh(kind, it, P) {
     if (!it || kind === 'hand' || kind === 'fist') return null;
     const opt = H.itemOpt(kind, it, P);
-    return want('i|' + kind + '|' + (it.b || '') + '|' + (opt.el || '') + '|' + (opt.liq || ''), () => buildItem(kind, it, P));
+    return want('i|' + kind + '|' + (it.b || '') + '|' + (opt.el || '') + '|' + (opt.liq || '') + (opt.bite != null ? '|b' + opt.bite + (opt.fk || '') : ''), () => buildItem(kind, it, P));
   }
+  // заранее собрать сетки (стадии укуса еды), чтобы укус не мигал
+  UI.handGLPrep = (list) => { const P = G.P; if (!P) return; for (const it of list || []) if (it) itemMesh(H.weaponKind(it), it, P); };
   UI.handGLBusy = () => jobs.size > 0;
   // для своего тела (js/ui/body_gl.js): те же материалы, кэш и сборка по кусочку
   UI.HGL = { H, matInfo, lookOf, want, pump, upload };
@@ -494,7 +499,7 @@
     slashS: UI.HAND_REAL ? { roll: 0.4, wrist: 0.9, pitch: -0.22, d: [-0.06, 0.01, -0.05] } : { roll: 0.42, wrist: 0.95, pitch: -0.34, d: [-0.075, -0.02, -0.05] },
     aim: { def: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: -0.6 }, hand: { fa: [0.34, -0.4, 0.85], up: [-0.9, 0.25, -0.4], roll: 0.5 } },
     // посуду и склянки держат прямо — не расплескать
-    upright: new Set(['mug', 'potion', 'horn', 'lantern', 'candle']), up: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: 0 },
+    upright: new Set(['mug', 'potion', 'horn', 'lantern', 'candle', 'drink', 'bowl']), up: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: 0 },
   };
   const SLASH = new Set(['sword', 'longsword', 'knife', 'dagger', 'axe', 'waraxe', 'hammer', 'mace', 'club', 'flail', 'pick', 'shovel', 'sickle', 'scythe']);
   const THRUST = new Set(['spear', 'trident', 'staff', 'rod']), RANGED = new Set(['bow', 'crossbow', 'sling']);
@@ -571,6 +576,10 @@
     bedroll: { up: [-0.05, 1, -0.05], roll: 0.2 },
     lockpick: { up: [-0.2, 0.65, -0.73], roll: 0.2 },
     flint: { up: [-0.2, 0.9, -0.2], roll: 0.4 },
+    // еду держат стоймя, верхом ко рту
+    food: { up: [-0.22, 0.93, -0.28], roll: -0.2 },
+    // миску и горшок наклоняют к себе — видно, что внутри
+    bowl: { up: [-0.12, 0.78, 0.6], roll: 0 },
   };
   // отдельные вещи
   const GRIPB = {
@@ -646,7 +655,7 @@
   UI.handGL = function (now, v) {
     const P = G.P;
     if (!P || P.dead || UI.HAND_GL_OFF) { UI.handGlow = null; return null; }
-    pump(UI.HAND_GL_SYNC ? 1e9 : 10);
+    pump(UI.HAND_GL_SYNC ? 1e9 : E.Hold && E.Hold.cur ? 22 : 10);
     if (jobs.size) UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
     const RT = E.RT, cam = v.cam;
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch || 0), sp = Math.sin(cam.pitch || 0);
@@ -777,7 +786,7 @@
       // не готово — пока та рука и та вещь, что были (рука за краем кадра при смене не видна)
       const last = shown[slot];
       if (!hm || (it && kind !== 'hand' && !im)) {
-        if (last && last.it === it) { hm = hm || last.hm; im = im || last.im; }
+        if (last && (last.it === it || (it && it._eat && last.it && last.it._eat === it._eat))) { hm = hm || last.hm; im = im || last.im; }
         else if (last && sdy > 0.05) { hm = last.hm; im = last.im; kind = last.kind; it = last.it; }
         else if (!hm) return;
       } else shown[slot] = { hm, im, kind, it };
@@ -804,7 +813,7 @@
       }
       if (im && im.item) list.push({ h: im.item, rot: rotW(po.hand.A, mirror), off: offW(sl ? at(po.hand, [0, sl, 0]) : po.hand.t, mirror) });
       // верх вещи: оттуда пламя, крошки и капли (кулак может лежать не на середине рукояти — сдвиг sl)
-      const tipY = H.tipOf(kind, it && it.b) + sl;
+      const tipY = H.tipOf(kind, it && it.b, it) + sl;
       const tipV = at(po.hand, [0, tipY, 0]), tipW = offW(tipV, mirror);
       UI.handGLAnchors.push({ w: tipW, it, cp: !!o.cp });
       if (kind === 'torch' || kind === 'candle' || (it && /candle/.test(it.b || ''))) {
@@ -855,7 +864,8 @@
     const offShow = offIt || torch || (swO >= 0 && swO < 1 && !twoH);
     if (CP) {
       const e = CP.e;
-      one(CP.it, -1, !left, Object.assign({}, base, { slot: 'o', cp: true, pos: HOLD.heldPos, d: [base.d[0] - 0.13 * e, base.d[1] + 0.1 * e + CP.bob * 0.012, 0.07 * e], wrist: CP.drink ? -(0.95 * CP.tilt + 0.2 * e) : -0.3 * e, k: scK * 0.97, yaw: base.yaw * -0.6 }));
+      // ко рту: подъём (e), рывок укуса/глотка (jx, jy, jz), жевание (bob), наклон посуды (tilt), поворот «оторвать кусок» (roll)
+      one(CP.it, -1, !left, Object.assign({}, base, { slot: 'o', cp: true, pos: HOLD.heldPos, d: [base.d[0] - 0.13 * e + (CP.jx || 0), base.d[1] + 0.1 * e + CP.bob * 0.012 + (CP.jy || 0), 0.07 * e + (CP.jz || 0)], wrist: CP.drink ? -(0.95 * CP.tilt + 0.2 * e) : -0.3 * e - (CP.tilt || 0) * 0.9, roll: (base.roll || 0) + (CP.roll || 0), k: scK * 0.97, yaw: base.yaw * -0.6 }));
     } else if (offShow) one(offIt || torch, swO, !left, Object.assign({}, base, { slot: 'o', pos: torch && !offIt ? HOLD.torchPos : HOLD.pos, d: [-base.d[0] * 0.6, base.d[1] * 0.6, 0], k: scK * 0.97, yaw: -base.yaw * 0.6, roll: -base.roll * 0.6 }));
     one(P.eq.hand, swM, left, base);
     // свет на руке: под крышей и в подземелье неба нет

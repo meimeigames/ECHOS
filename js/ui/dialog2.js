@@ -212,10 +212,11 @@
           const full = U.wrap(l.text, bwMax);
           blocks.push({ l, lines, h: Math.max(IH, full.length + 1) + 1, bw: Math.max(...full.map((x) => x.length), 8), typing });
         }
-        let yb = area[1] + 1;
         let skip = s.scroll;
         s.maxScroll = 0;
         let tot = 0; for (const b of blocks) tot += b.h;
+        // короткая беседа — сверху, как в начале разговора, а не прижатой ко дну с пустотой над ней
+        let yb = s.scroll ? area[1] + 1 : Math.min(area[1] + 1, area[0] + 1 + tot);
         s.maxScroll = Math.max(0, blocks.length - 1);
         for (const b of blocks) {
           if (skip-- > 0) continue;
@@ -256,7 +257,7 @@
             const sz = Math.min(pw, ph * 1.15);
             const qx = px + (pw - sz) / 2;
             try {
-              if (ic.who === 'npc') { if (e.npc != null && UI.portrait) UI.portrait(ctx, e, qx, py, sz, ph); else { ctx.fillStyle = '#2a2230'; ctx.fillRect(qx, py, sz, ph); } }
+              if (ic.who === 'npc') { ctx.fillStyle = '#2a2230'; ctx.fillRect(qx, py, sz, ph); if (UI.portrait) UI.portrait(ctx, e, qx, py, sz, ph); }
               else if (UI.heroFace) UI.heroFace(ctx, qx, py, sz, ph);
             } catch (er) { /* портрет не обязателен */ }
             if (ic.talk) { const a = 0.45 + 0.35 * Math.sin(T / 110); ctx.strokeStyle = 'rgba(240,200,120,' + a + ')'; ctx.lineWidth = 2; ctx.strokeRect(qx - 1, py - 1, sz + 2, ph + 2); }

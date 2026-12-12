@@ -167,7 +167,7 @@
   // Очевидное дело в клетке — то, что видно глазом: дверь вниз, сундук, очаг, алтарь.
   // Тайное, разрушение и ремёсла по наитию (руда, деревья, трещины, останки) не подсказываются.
   const PLAIN_FEAT = { shrine: 1, altar: 1, inscr: 1, grave: 1, throne: 1, lighthouse: 1, archive: 1, forge: 1 };
-  const PLAIN_TILE = new Set([T.CAMPFIRE, T.HEARTH, T.WELL, T.ANVIL, T.ALCHTABLE, T.SHELF, T.SIGN, T.OUTHOUSE, T.STALL, T.WORKBENCH, T.OVEN, T.BELFRY, T.WAYCROSS]);
+  const PLAIN_TILE = new Set([T.CAMPFIRE, T.HEARTH, T.WELL, T.ANVIL, T.ALCHTABLE, T.SHELF, T.SIGN, T.OUTHOUSE, T.STALL, T.WORKBENCH, T.OVEN, T.BELFRY, T.WAYCROSS, T.SPRING].filter((v) => v != null));
   Gm.plainUse = function (x, y) {
     const m = G.map, i = y * m.w + x, t = m.tiles[i], f = m.feat[i];
     if (m.chests[i]) return true;
@@ -253,6 +253,8 @@
     if (t === T.WINDMILL) { Gm.msg('Крылья скрипят над головой. Внутри стучат жернова и пахнет мукой.', '#c8b890'); return true; }
     if (t === T.WOODPILE) { Gm.msg('Чужая поленница. Возьмёшь полено — хозяин запомнит.', '#a09888'); return true; }
     if (t === T.WELL) { E.UI.fillMenu('well'); return true; }
+    // источник у святилища (без своей записи «места»): напиться и набрать воды, как у колодца
+    if (T.SPRING != null && t === T.SPRING) { E.UI.fillMenu('spring'); return true; }
     if (TL[t].stall || (m.stalls && m.stalls[i])) { Gm.stall(x, y); return true; }
     if (t === T.OUTHOUSE) { Gm.relieve(); return true; }
     if (t === T.ANVIL) { Gm.msg('Наковальня. Без мастера толку мало.'); return true; }
@@ -281,10 +283,30 @@
     const e = { kind: 'npc', npc: null, ghostShop: 'st:' + m.key + ':' + x + ':' + y, n: U.cap(m.tiles[y * m.w + x] === T.COUNTER ? (kind === 'inn' ? 'стойка' : 'прилавок мастерской') : STALL_NAME[kind] || 'прилавок'), stall: 1 };
     E.UI.trade(e, kind);
   };
+  // вышел наверх: не стоять внутри холма или домика над входом — шаг наружу, лицом от входа
+  Gm.outOfEntrance = function () {
+    const P = G.P, m = G.map;
+    if (!m || m.kind !== 'over' || m.tiles[P.y * m.w + P.x] !== T.DOWN) return;
+    const PR = E.UI && E.UI.V3props;
+    const d0 = PR && PR.facing ? PR.facing(m, P.x, P.y) : [0, 1];
+    const dirs = [d0, [d0[1], -d0[0]], [-d0[1], d0[0]], [-d0[0], -d0[1]]];
+    for (const [dx, dy] of dirs) {
+      const nx = P.x + dx, ny = P.y + dy;
+      if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) continue;
+      const tl = TL[m.tiles[ny * m.w + nx]];
+      if (!tl || !tl.walk || tl.water || tl.lava || (m.feat[ny * m.w + nx] && m.feat[ny * m.w + nx].k === 'link') || !Ent.passable(nx, ny)) continue;
+      P.x = nx; P.y = ny; P.posX = nx + 0.5; P.posY = ny + 0.5;
+      if (E.RT) E.RT.posMap = m.key;
+      const V3 = E.UI && E.UI.V3;
+      if (V3) { V3.yaw = Math.atan2(dx, -dy); V3.yawT = V3.yaw; }
+      if (Gm.computeFov) Gm.computeFov();
+      return;
+    }
+  };
   Gm.useLink = function (f, x, y) {
     const P = G.P, m = G.map;
     const to = f.to;
-    if (to === 'up') { const r = P.dunRet; P.dunRet = null; if (r) Gm.loadMap(r.key, r.x, r.y, 'walk'); else Gm.returnFromDim(); Gm.endTurn(1); return; }
+    if (to === 'up') { const r = P.dunRet; P.dunRet = null; if (r) { Gm.loadMap(r.key, r.x, r.y, 'walk'); Gm.outOfEntrance(); } else Gm.returnFromDim(); Gm.endTurn(1); return; }
     if (to === 'ret') { Gm.returnFromDim(); Gm.endTurn(1); return; }
     if (to === 'wake') { Gm.wake(); return; }
     if (m.kind === 'over' && !to.startsWith('dim:') && !to.startsWith('sea:')) P.dunRet = { key: m.key, x, y };
@@ -649,7 +671,7 @@
   Gm.fill = function (it) {
     const P = G.P, m = G.map;
     let idx = -1;
-    for (const [dx, dy] of [[0, 0]].concat(U.DIR8)) { const x = P.x + dx, y = P.y + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const t = m.tiles[y * m.w + x]; if (TL[t].water || t === T.WELL) { if (idx < 0 || t === T.STREAM) idx = y * m.w + x; } }
+    for (const [dx, dy] of [[0, 0]].concat(U.DIR8)) { const x = P.x + dx, y = P.y + dy; if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue; const t = m.tiles[y * m.w + x]; if (TL[t].water || t === T.WELL || (T.SPRING != null && t === T.SPRING)) { if (idx < 0 || t === T.STREAM) idx = y * m.w + x; } }
     if (idx < 0) { Gm.msg('Здесь нет воды.'); return; }
     it.water = 'plain';
     Gm.msg('Ты набираешь воды: ' + it.n.toLowerCase() + '.');

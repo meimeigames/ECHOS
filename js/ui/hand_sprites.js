@@ -322,13 +322,13 @@
     // крошки и капли: падают из руки
     if (HO && HO.emitQ.length) {
       const a = anchors.find((x) => x.cp) || anchors.find((x) => x.it && (HO.dry(x.it) || x.it.cont || (D.items[x.it.b] || {}).drink)) || anchors[0];
-      for (const q of HO.emitQ.splice(0)) for (let i = 0; i < q.n && a; i++) parts.push({ x: a.x + (Math.random() - 0.5) * 14 * u, y: a.y + (Math.random() - 0.5) * 8 * u, vx: (Math.random() - 0.5) * 60 * u, vy: (q.k === 'drop' ? -20 : -10) * u * Math.random(), k: q.k, t: v.now, life: 600 + Math.random() * 500, c: q.k === 'drop' ? (Math.random() < 0.3 ? '#e8f4ff' : '#7ab0e0') : (Math.random() < 0.5 ? '#c89850' : '#e0c080') });
+      for (const q of HO.emitQ.splice(0)) for (let i = 0; i < q.n && a; i++) parts.push({ x: a.x + (Math.random() - 0.5) * 14 * u, y: a.y + (Math.random() - 0.5) * 8 * u, vx: (Math.random() - 0.5) * 60 * u, vy: (q.k === 'drop' ? -20 : q.k === 'steam' ? -25 : -10) * u * Math.random(), k: q.k, t: v.now, life: q.k === 'steam' ? 900 + Math.random() * 600 : 600 + Math.random() * 500, c: q.c ? q.c[Math.floor(Math.random() * q.c.length)] : q.k === 'steam' ? 'rgba(235,235,240,0.35)' : q.k === 'drop' ? (Math.random() < 0.3 ? '#e8f4ff' : '#7ab0e0') : (Math.random() < 0.5 ? '#c89850' : '#e0c080') });
     }
     if (parts.length) {
       const dtp = Math.min(0.05, (v.now - (partsT || v.now)) / 1000);
-      for (const p of parts) { p.vy += 420 * u * dtp; p.x += p.vx * dtp; p.y += p.vy * dtp; }
+      for (const p of parts) { if (p.k === 'steam') { p.vy = -26 * u; p.vx *= 0.96; p.x += Math.sin((v.now - p.t) / 180 + p.life) * 6 * u * dtp; } else p.vy += 420 * u * dtp; p.x += p.vx * dtp * (p.k === 'steam' ? 0.25 : 1); p.y += p.vy * dtp; }
       for (let i = parts.length - 1; i >= 0; i--) if (v.now - parts[i].t > parts[i].life || parts[i].y > fh + 4) parts.splice(i, 1);
-      for (const p of parts) { hc.fillStyle = p.c; const sz = Math.max(1, Math.round((p.k === 'drop' ? 1.6 : 2.2) * u)); hc.fillRect(Math.round(p.x), Math.round(p.y), sz, sz); }
+      for (const p of parts) { hc.fillStyle = p.c; const sz = Math.max(1, Math.round((p.k === 'drop' ? 1.6 : p.k === 'steam' ? 3 + (v.now - p.t) / 300 : 2.2) * u)); hc.fillRect(Math.round(p.x), Math.round(p.y), sz, sz); }
       UI.animUntil = Math.max(UI.animUntil || 0, v.now + 40);
     }
     partsT = v.now;
