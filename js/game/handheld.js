@@ -118,18 +118,31 @@
     sip: { dur: 2200, ev: [0.38, 0.56, 0.74] },
     swig: { dur: 1800, ev: [0.36, 0.52, 0.68] },
     potion: { dur: 1300, ev: [] },
+    // со стола: блюдо перед собой, прибором — кусок за куском (три захода)
+    table: { dur: 3600, ev: [0.3, 0.52, 0.74] },
   };
+  // заход прибором: над блюдом → зачерпнуть (здесь блюдо убывает) → ко рту → снова над блюдом
+  const TCYC = 0.22, TDIP = 0.34, TMOUTH = 0.72;
   H.start = function (it, done) {
     const drink = drinkish(it);
     const rec = F3() && F3().recipe(it), d = D.items[it.b] || {};
     const own = rec && d.t !== 'potion' && !it.cont;
-    const anim = own ? F3().animOf(rec) : drink ? 'potion' : 'bite';
+    const tb = own && !H.noTable && F3().tableOf ? F3().tableOf(rec) : null;
+    const anim = tb ? 'table' : own ? F3().animOf(rec) : drink ? 'potion' : 'bite';
     const A = ANIM[anim] || ANIM.bite;
-    const stages = own ? [0, 1, 2, 3].map((s) => H.spriteOf(it, s)) : null;
+    const stages = own ? [0, 1, 2, 3].map((s) => (tb ? Object.assign(H.spriteOf(it, s), { _tb: 1 }) : H.spriteOf(it, s))) : null;
     const dur = own ? A.dur : drink ? 1300 : 1550;
     const c = H.cur = { it, rec: own ? rec : null, anim, ev: own ? A.ev : [], stages, spr: stages ? stages[0] : H.spriteOf(it), drink: own ? !!rec.v : drink, dry: H.dry(it), t0: performance.now(), dur, done, bites: 0, fin: false };
+    if (tb) {
+      // стол: тарелка или доска по размеру блюда, прибор пустой и с куском
+      const bx = F3().dishBox(stages[0]) || [-1, -0.5, -0.3, 1, 2, 0.3];
+      // лёжа поперёк: длина (свой Y) — слева направо, ширина (свой X) — вглубь
+      const len = (bx[4] - bx[1]) * 0.5, wid = (bx[3] - bx[0]) * 0.5;
+      const pl = tb.plate === 'board' ? (len + 0.3).toFixed(1) + '|board|' + Math.max(0.9, wid + 0.4).toFixed(1) : (Math.max(len, wid) + 0.25).toFixed(1) + '|' + tb.plate;
+      c.table = { tb, box: bx, plate: tb.plate ? { b: '$plate|' + pl } : null, ut0: { b: '$ut|' + tb.u }, ut1: { b: '$ut|' + tb.u + '|' + tb.mc + '|' + (tb.mi || '') + '|' + tb.mk, _bite: 1 } };
+    }
     // все стадии собираются заранее — укус не мигает
-    if (stages && UI.handGLPrep) UI.handGLPrep(stages);
+    if (stages && UI.handGLPrep) UI.handGLPrep(c.table ? stages.concat([c.table.plate, c.table.ut0, c.table.ut1].filter(Boolean)) : stages);
     setTimeout(() => H.finish(c), c.dur + 400);
     UI.animUntil = Math.max(UI.animUntil || 0, performance.now() + c.dur + 100);
     return c;
@@ -181,6 +194,7 @@
       if (u > 0 && u < 1) { const p = Math.sin(u * Math.PI); if (p > pulse) { pulse = p; pi = i; } }
     }
     if (st > c.bites) { for (let i = c.bites; i < st; i++) burst(c, i); c.bites = st; }
+    if (c.table) return tableFrame(c, ph, st);
     const sgn = pi % 2 ? 1 : -1, after = (ph - (c.ev[0] || 0.3)) / Math.max(0.01, r1 - (c.ev[0] || 0.3));
     // между действиями жуют: рука чуть опускается в такт
     const chew = after > 0 && ph < r1 ? Math.abs(Math.sin(after * Math.PI * 9)) * (1 - pulse) : 0;
@@ -212,6 +226,38 @@
     c.spr = c.stages[Math.min(3, st)];
     return { it: c.spr, e, bob, tilt, drink: c.drink, ph, jx, jy, jz, roll };
   };
+  // кадр «со стола»: где блюдо (dishE — выдвинуто), где рука с прибором (ud — сдвиг, uw — кисть), что на приборе
+  const sm = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+  const KF = {
+    // [dx, dy, dz, кисть, поворот]: над блюдом, в блюде, у рта
+    hover: [-0.07, -0.035, -0.06, 0.55, 0.1],
+    dip: [-0.1, 0.045, 0.0, 1.02, 0.18],
+    mouth: [-0.29, -0.04, 0.17, -0.05, -0.28],
+  };
+  H.TKF = KF;
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  function tableFrame(c, ph, st) {
+    const T = c.table, ev = c.ev;
+    // блюдо выдвигается снизу в начале и уходит в конце
+    const dishE = sm(ph / 0.14) * sm((1 - ph) / 0.1);
+    let kf = null, morsel = false, chew = 0;
+    const c0 = ev[0] - TDIP * TCYC, cN = ev[ev.length - 1] + (1 - TDIP) * TCYC;
+    if (ph < c0) kf = mix([0, 0, 0, 0, 0], KF.hover, sm((ph - 0.06) / (c0 - 0.06)));
+    else if (ph >= cN) kf = mix(KF.hover, [0, 0, 0, 0, 0], sm((ph - cN) / 0.1));
+    else {
+      // какой заход: тот, чьё «зачерпнуть» ближе всего впереди или только что прошло
+      let i = 0;
+      while (i < ev.length - 1 && ph >= ev[i] + (1 - TDIP) * TCYC) i++;
+      const u = (ph - (ev[i] - TDIP * TCYC)) / TCYC;
+      if (u < TDIP) kf = mix(KF.hover, KF.dip, sm(u / TDIP));
+      else if (u < TMOUTH) kf = mix(KF.dip, KF.mouth, sm((u - TDIP) / (TMOUTH - TDIP)));
+      else { kf = mix(KF.mouth, KF.hover, sm((u - TMOUTH) / (1 - TMOUTH))); chew = Math.sin((u - TMOUTH) / (1 - TMOUTH) * Math.PI); }
+      morsel = u >= TDIP && u < TMOUTH + 0.06;
+    }
+    if (c.rec.steam && Math.random() < 0.18 * dishE) H.emitQ.push({ k: 'steam', n: 1, at: 'dish' });
+    c.spr = c.stages[Math.min(3, st)];
+    return { it: c.spr, table: true, dish: c.spr, plate: T.plate, box: T.box, bowl: T.tb.bowl, ut: morsel ? T.ut1 : T.ut0, dishE, ud: kf.slice(0, 3), uw: kf[3], ur: kf[4], bob: chew * 0.5, e: 1, ph };
+  }
   const use0 = Gm.use;
   Gm.use = function (it) {
     if (it && isLamp(it)) { lampMenu(it); return; }

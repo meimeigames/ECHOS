@@ -684,6 +684,7 @@
   function recipe(it) {
     if (!it) return null;
     const b = it.b || '', d = D.items[b] || {};
+    if (b[0] === '$') return tableRec(b);
     if (b === 'dish') return dishRec(it);
     if (R[b]) return R[b];
     if (d.fd) return d.fd;
@@ -719,7 +720,7 @@
   H.itemOpt = function (kind, it, P) {
     if (kind !== 'food' && kind !== 'drink' && kind !== 'bowl') return io0(kind, it, P);
     const r = recipe(it) || {};
-    return { bite: (it && it._bite) | 0, fk: r.k || '', rec: r };
+    return { bite: (it && it._bite) | 0, fk: (r.k || '') + (it && it._tb ? 'T' : ''), rec: it && it._tb ? Object.assign({}, r, { noSpoon: true, dipper: false }) : r };
   };
   const wl0 = H.weaponLocal;
   H.weaponLocal = function (kind, b, out, opt) {
@@ -740,7 +741,93 @@
     const top = { loaf: 1.9, brick: 1.2, bun: 1.6, onigiri: 1.8, disc: 1.9, wedge: 1.7, cheese: 1.25, blin: 1.7, pretzel: 2.0, roll: 2.0, patty: 1.9, sandwich: 1.9, fish: 2.2, eel: 2.6, crayfish: 2.1, drum: 2.1, legs: 1.8, slab: 1.85, strip: 2.0, sausage: 2.0, skewer: 2.3, fruit: 1.7, root: 2.0, mush: 1.7, bunch: 1.7, heap: 1.4, egg: 1.65, jelly: 1.75, pickle: 1.9, lump: 1.65, comb: 1.85, candy: 2.1, bowl: 1.6, jar: 1.8 }[r.s] || 2;
     return r.s === 'bowl' || r.s === 'jar' || r.s === 'heap' ? top : top - (top - 0.6) * st / 3.4;
   };
-  UI.FOOD3D = { recipe, animOf, R, SH, VS, dishRec };
+  // ============================================================
+  // Еда со стола (как «погружённая» еда): блюдо стоит перед тобой на тарелке или доске,
+  // в руке — вилка, ложка или палочки; берёшь кусок, подносишь ко рту, блюдо убывает.
+  // Служебные вещи: «$plate|r|вид», «$ut|прибор|цвет|цвет|кусок».
+  // ============================================================
+  // тарелка, доска, поднос — Y вверх, верх на y = 0.12
+  SH.plate = function (B, o) {
+    const r = o.r || 1.3;
+    if (o.kind === 'board') {
+      const hx = r, hz = o.d || r * 0.7;
+      B.keep(wob(rbox([0, 0, 0], [hx, 0.12, hz], 0.06), 0.008, 9, 1.3), WOOD, [-hx - 0.1, -0.2, -hz - 0.1, hx + 0.1, 0.2, hz + 0.1]);
+      B.keep(cylY(hx - 0.25, 0, 0.1, 0.14, 0.08), WOODD);
+      for (let k = 0; k < 6; k++) B.keep(capsule([-hx * 0.8 + k * 0.33, 0.125, -hz * 0.6], [-hx * 0.75 + k * 0.33 + 0.2, 0.125, hz * 0.4], 0.012, 0.012), M('#7a5030', 'w'));
+    } else {
+      const col = o.kind === 'tin' ? IRON : o.kind === 'fine' ? M('#e8e4dc', 'g') : CLAY;
+      // плоское дно, пологий борт
+      B.keep((x, y, z) => { const rr = Math.hypot(x, z); const lip = Math.max(0, rr - r * 0.7) * 0.45; return Math.max(Math.abs(y - lip) - 0.07, rr - r); }, col, [-r - 0.05, -0.12, -r - 0.05, r + 0.05, 0.32, r + 0.05]);
+      B.keep(torusY([0, (r - r * 0.7) * 0.45, 0], r - 0.02, 0.06), o.kind === 'fine' ? M('#3a5a9a', 'g') : col);
+    }
+  };
+  // приборы: рукоять в кулаке (Y ≈ −0.6…0.6), рабочий конец наверху (Y ≈ 2.4)
+  SH.utensil = function (B, o) {
+    const u = o.u, tipY = 2.35;
+    if (u === 'chop') {
+      for (const s of [-1, 1]) B.keep(capsule([s * 0.09, -0.7, 0], [s * 0.035, tipY + 0.15, s * 0.03], 0.05, 0.025), M('#c8a060', 'w'));
+      B.keep(cylY(0, 0, -0.75, -0.45, 0.13), M('#8a2a1a', 'g'));
+    } else {
+      B.keep(SU(0.08, capsule([0, -0.7, 0], [0, 1.4, 0.05], 0.08, 0.06), ell([0, -0.55, 0], [0.12, 0.18, 0.07])), u === 'spoon' ? WOODD : IRON);
+      if (u === 'spoon') B.keep(cutOut(ell([0, tipY - 0.35, 0.12], [0.3, 0.46, 0.2]), ell([0, tipY - 0.32, 0.26], [0.25, 0.4, 0.17])), WOODD);
+      else {
+        B.keep(capsule([0, 1.35, 0.05], [0, 1.75, 0.12], 0.07, 0.11), IRON);
+        for (let k = 0; k < 3; k++) B.keep(capsule([(k - 1) * 0.11, 1.7, 0.12], [(k - 1) * 0.12, tipY + 0.1, 0.18], 0.035, 0.025), IRON);
+      }
+    }
+    if (!B.st || !o.mc) return;
+    // кусочек на приборе
+    const mc = M(o.mc, 'l'), mi = M(o.mi || o.mc, 'c');
+    if (u === 'spoon') {
+      B.add((x, y, z) => Math.max(ell([0, tipY - 0.32, 0.18], [0.26, 0.42, 0.17])(x, y, z), z - 0.28 - (o.mk === 'mound' ? 0.12 * Math.max(0, 1 - Math.hypot(x, y - tipY + 0.32) / 0.4) : 0)), M(o.mc, o.mk === 'mound' ? 'l' : 'g'), null);
+      if (o.mi) B.add(wob(sphere([0.06, tipY - 0.3, 0.3], 0.1), 0.02, 12, 1), M(o.mi, 'l'), null);
+    } else if (u === 'chop') {
+      if (o.mk === 'dumpling') B.add(ell([0, tipY - 0.05, 0.03], [0.24, 0.16, 0.2]), M(o.mc, 'p'), null);
+      else B.add(wob(rbox([0, tipY - 0.05, 0.03], [0.17, 0.13, 0.15], 0.06), 0.02, 10, 2), mc, null);
+    } else {
+      // кусок на зубцах: корка снаружи, мякоть на срезе
+      B.add(wob(rbox([0, tipY - 0.15, 0.17], [0.26, 0.2, 0.19], 0.07), 0.02, 9, 3), mc, null);
+      B.add(rbox([0, tipY - 0.15, 0.37], [0.21, 0.15, 0.02], 0.02), mi, null);
+    }
+  };
+  const TREC = {};
+  function tableRec(b) {
+    if (TREC[b]) return TREC[b];
+    const a = b.split('|');
+    let r = null;
+    if (a[0] === '$plate') r = { s: 'plate', r: +a[1] || 1.3, kind: a[2] || 'clay', d: +a[3] || 0, k: b };
+    else if (a[0] === '$ut') r = { s: 'utensil', u: a[1] || 'fork', mc: a[2] || '', mi: a[3] || '', mk: a[4] || '', k: b };
+    if (r) TREC[b] = r;
+    return r;
+  }
+  // что ставится на стол и чем есть
+  const FORK = new Set(['disc', 'wedge', 'cheese', 'blin', 'fish', 'slab', 'patty', 'jelly', 'roll']);
+  function tableOf(rec) {
+    if (!rec || rec.v || rec.hand) return null;
+    if (rec.s === 'bowl' || rec.s === 'jar') {
+      const chop = rec.dumpling || rec.chop;
+      return { u: chop ? 'chop' : 'spoon', plate: null, bowl: true, mc: rec.fill || '#a88060', mi: rec.lumps ? rec.lumps[0] : '', mk: chop ? 'dumpling' : rec.mound ? 'mound' : 'liq' };
+    }
+    if (!FORK.has(rec.s)) return null;
+    const meat = rec.s === 'fish' || rec.s === 'slab';
+    return { u: 'fork', plate: meat ? 'board' : rec.s === 'jelly' || rec.s === 'disc' && rec.glaze ? 'fine' : 'clay', bowl: false, mc: rec.c || rec.fill || '#a88060', mi: rec.i || rec.c || '', mk: 'chunk' };
+  }
+  // рамка блюда (по частям целого), чтобы поставить на тарелку
+  const BOXC = new Map();
+  function dishBox(it) {
+    const r = recipe(it);
+    if (!r) return null;
+    const key = (it.b || '') + '|' + (r.k || '');
+    if (BOXC.has(key)) return BOXC.get(key);
+    const out = [], B = builder(out, 0);
+    try { (SH[r.s] || SH.loaf)(B, Object.assign({}, r, { noSpoon: true, dipper: false })); } catch (e) { /* */ }
+    const bx = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+    for (const q of out) if (q.box) for (let i = 0; i < 3; i++) { bx[i] = Math.min(bx[i], q.box[i]); bx[i + 3] = Math.max(bx[i + 3], q.box[i + 3]); }
+    const v = bx[0] > bx[3] ? [-1, -0.5, -0.3, 1, 2, 0.3] : bx;
+    BOXC.set(key, v);
+    return v;
+  }
+  UI.FOOD3D = { recipe, animOf, R, SH, VS, dishRec, tableOf, dishBox };
   // для проверок
   UI.FOOD3D.ids = () => Object.keys(R);
 })(window.EOF);

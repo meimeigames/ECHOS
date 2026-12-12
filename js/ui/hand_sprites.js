@@ -309,7 +309,7 @@
     if (glOn) {
       // рука уже в 3D-кадре: здесь — только крошки и капли из её вещи
       const P3 = E.Gfx.P3;
-      for (const a of UI.handGLAnchors || []) { const p = P3.project(a.w[0], a.w[1], a.w[2]); if (p) anchors.push({ x: p[0], y: p[1], it: a.it, cp: a.cp }); }
+      for (const a of UI.handGLAnchors || []) { const p = P3.project(a.w[0], a.w[1], a.w[2]); if (p) anchors.push({ x: p[0], y: p[1], it: a.it, cp: a.cp, dish: a.dish }); }
     } else {
       // вторая рука: вещь, факел — слева (у левши — справа), чуть меньше
       const offIt = P.eq.off;
@@ -321,8 +321,8 @@
     }
     // крошки и капли: падают из руки
     if (HO && HO.emitQ.length) {
-      const a = anchors.find((x) => x.cp) || anchors.find((x) => x.it && (HO.dry(x.it) || x.it.cont || (D.items[x.it.b] || {}).drink)) || anchors[0];
-      for (const q of HO.emitQ.splice(0)) for (let i = 0; i < q.n && a; i++) parts.push({ x: a.x + (Math.random() - 0.5) * 14 * u, y: a.y + (Math.random() - 0.5) * 8 * u, vx: (Math.random() - 0.5) * 60 * u, vy: (q.k === 'drop' ? -20 : q.k === 'steam' ? -25 : -10) * u * Math.random(), k: q.k, t: v.now, life: q.k === 'steam' ? 900 + Math.random() * 600 : 600 + Math.random() * 500, c: q.c ? q.c[Math.floor(Math.random() * q.c.length)] : q.k === 'steam' ? 'rgba(235,235,240,0.35)' : q.k === 'drop' ? (Math.random() < 0.3 ? '#e8f4ff' : '#7ab0e0') : (Math.random() < 0.5 ? '#c89850' : '#e0c080') });
+      const a0 = anchors.find((x) => x.cp) || anchors.find((x) => x.it && (HO.dry(x.it) || x.it.cont || (D.items[x.it.b] || {}).drink)) || anchors[0];
+      for (const q of HO.emitQ.splice(0)) for (let i = 0, a = (q.at === 'dish' && anchors.find((x) => x.dish)) || a0; i < q.n && a; i++) parts.push({ x: a.x + (Math.random() - 0.5) * 14 * u, y: a.y + (Math.random() - 0.5) * 8 * u, vx: (Math.random() - 0.5) * 60 * u, vy: (q.k === 'drop' ? -20 : q.k === 'steam' ? -25 : -10) * u * Math.random(), k: q.k, t: v.now, life: q.k === 'steam' ? 900 + Math.random() * 600 : 600 + Math.random() * 500, c: q.c ? q.c[Math.floor(Math.random() * q.c.length)] : q.k === 'steam' ? 'rgba(235,235,240,0.35)' : q.k === 'drop' ? (Math.random() < 0.3 ? '#e8f4ff' : '#7ab0e0') : (Math.random() < 0.5 ? '#c89850' : '#e0c080') });
     }
     if (parts.length) {
       const dtp = Math.min(0.05, (v.now - (partsT || v.now)) / 1000);

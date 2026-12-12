@@ -447,7 +447,7 @@
           if (!v) { jobs.delete(key); failed.add(key); break; }
           v.ms = Math.round(j.ms);
           jobs.delete(key); cache.set(key, v);
-          while (cache.size > 18) { const k0 = cache.keys().next().value, o = cache.get(k0); cache.delete(k0); for (const x of Object.values(o)) freeAll(x); }
+          while (cache.size > 26) { const k0 = cache.keys().next().value, o = cache.get(k0); cache.delete(k0); for (const x of Object.values(o)) freeAll(x); }
           break;
         }
         if (performance.now() > until) return;
@@ -499,6 +499,8 @@
     slashS: UI.HAND_REAL ? { roll: 0.4, wrist: 0.9, pitch: -0.22, d: [-0.06, 0.01, -0.05] } : { roll: 0.42, wrist: 0.95, pitch: -0.34, d: [-0.075, -0.02, -0.05] },
     aim: { def: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: -0.6 }, hand: { fa: [0.34, -0.4, 0.85], up: [-0.9, 0.25, -0.4], roll: 0.5 } },
     // посуду и склянки держат прямо — не расплескать
+    // еда со стола: где блюдо в виде, размер, наклон подноса к глазу
+    table: { pos: [-0.01, -0.15, -0.37], s: 0.072, tilt: 0.62, tiltBowl: 0.5, yaw: 0.12 },
     upright: new Set(['mug', 'potion', 'horn', 'lantern', 'candle', 'drink', 'bowl']), up: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: 0 },
   };
   const SLASH = new Set(['sword', 'longsword', 'knife', 'dagger', 'axe', 'waraxe', 'hammer', 'mace', 'club', 'flail', 'pick', 'shovel', 'sickle', 'scythe']);
@@ -862,6 +864,34 @@
     const torch = !offIt && P.light > 0 ? { b: 'torch' } : null;
     const twoH = E.Gm.twoHanded && E.Gm.twoHanded(P.eq.hand);
     const offShow = offIt || torch || (swO >= 0 && swO < 1 && !twoH);
+    if (CP && CP.table) {
+      // со стола: блюдо внизу кадра, в основной руке — прибор, вторая рука и оружие убраны
+      const T = HOLD.table, kd = T.s * scK;
+      const dk = H.weaponKind(CP.dish);
+      let dm = itemMesh(dk, CP.dish, P);
+      if (dm) shown.dish = { im: dm, it: CP.dish }; else if (shown.dish && shown.dish.it && shown.dish.it._eat === CP.dish._eat) dm = shown.dish.im;
+      const pm = CP.plate ? itemMesh('food', CP.plate, P) : null;
+      const bx = CP.box, cx = (bx[0] + bx[3]) / 2, cyB = (bx[1] + bx[4]) / 2;
+      // поднос — наклонён к глазу, чтобы было видно, что на нём; въезжает снизу
+      const tilt = rotAxis([1, 0, 0], CP.bowl ? T.tiltBowl : T.tilt), yawR = rotAxis([0, 1, 0], T.yaw);
+      const base0 = mmul(tilt, yawR);
+      const pos = [T.pos[0] + base.d[0] * 0.5, T.pos[1] + base.d[1] * 0.5 - (1 - CP.dishE) * 0.3, T.pos[2]];
+      // сетка вещи собрана повёрнутой на WR вокруг Y (клинок плашмя к глазу) — здесь поворот снимаем
+      const cR = Math.cos(H.WR), sR = Math.sin(H.WR), MWR = [cR, 0, sR, 0, 1, 0, -sR, 0, cR];
+      const place = (h, A, anchor) => { const q = mvec(A, anchor).map((x) => x * kd), sA = mmul(A, MWR).map((x) => x * kd); list.push({ h, rot: rotW(sA, false), off: toW([pos[0] - q[0], pos[1] - q[1], pos[2] - q[2]]) }); };
+      if (CP.bowl) { if (dm && dm.item) place(dm.item, base0, [cx, bx[1] + 0.12, (bx[2] + bx[5]) / 2]); }
+      else {
+        if (pm && pm.item) place(pm.item, base0, [0, 0.12, 0]);
+        // плоское лёжа поперёк: свой +Z — вверх, свой +Y (откуда едят) — вправо, к руке с прибором
+        const flat = mmul(base0, left ? [0, -1, 0, 0, 0, 1, -1, 0, 0] : [0, 1, 0, 0, 0, 1, 1, 0, 0]);
+        if (dm && dm.item) place(dm.item, flat, [cx, cyB, bx[2] + 0.05]);
+      }
+      UI.handGLAnchors.push({ w: toW([pos[0], pos[1] + 0.03, pos[2]]), it: CP.dish, cp: false, dish: true });
+      one(CP.ut, -1, left, Object.assign({}, base, { pos: HOLD.heldPos, d: [base.d[0] + CP.ud[0], base.d[1] + CP.ud[1] + CP.bob * 0.01, base.d[2] + CP.ud[2]], wrist: CP.uw, roll: (base.roll || 0) + CP.ur, cp: true }));
+      if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0 }));
+      UI.handGlow = null;
+      return { list, dyn: dyn.length ? { a: new Float32Array(dyn), n: dyn.length / 15 } : null, skyOff: 1 - clamp(v.skyK == null ? 1 : v.skyK, 0, 1) };
+    }
     if (CP) {
       const e = CP.e;
       // ко рту: подъём (e), рывок укуса/глотка (jx, jy, jz), жевание (bob), наклон посуды (tilt), поворот «оторвать кусок» (roll)
