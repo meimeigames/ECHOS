@@ -212,7 +212,8 @@
     // посёлок стоит на ровном
     const sr = m.settRect;
     let setLevel = 0;
-    if (sr) { const cx = cd.ox + sr.x + sr.w / 2, cz = cd.oz + sr.y + sr.h / 2; setLevel = Math.max(0.3, HGT.base(cx, cz) + HGT.hills(cx, cz) * 0.15); }
+    // большой город на несколько земель — один уровень на весь город (от главной площади), чтобы на границе квартала не было ступеньки
+    if (sr) { const cl = m.cityLvl, cx = cl ? cl.x : cd.ox + sr.x + sr.w / 2, cz = cl ? cl.y : cd.oz + sr.y + sr.h / 2; setLevel = Math.max(0.3, HGT.base(cx, cz) + HGT.hills(cx, cz) * 0.15); }
     // ближайшая вода и её уровень (в том числе за краем куска) — берег сходит к ней полого, без обрывов
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, gx = cd.ox + x + 0.5, gz = cd.oz + y + 0.5, t = m.tiles[i];
@@ -944,6 +945,33 @@
     const ground = Math.max(0.3, HGT.base(cx, cz) + HGT.hills(cx, cz) * 0.15);
     const kind = K.FAROBJ;
     const roofs = g.biome === 'mountain' || g.biome === 'tundra' || g.biome === 'ice' ? 'roof_slate' : 'roof_tiles';
+    // город по плану (js/world/cityplan.js): издали — та же стена-многоугольник с башнями и те же крыши, что вблизи
+    let cp = null;
+    try { if ((T0 === 'capital' || T0 === 'town') && E.CityPlan && E.CityPlan.enabled(G.W, s)) cp = E.CityPlan.plan(G.W, s); } catch (e) { cp = null; }
+    if (cp && cp.far) {
+      const P3 = Gfx.P3, gl = Math.max(0.3, HGT.base(cp.lvl.x, cp.lvl.y) + HGT.hills(cp.lvl.x, cp.lvl.y) * 0.15), wh = cp.cap ? 3.4 : 2.6;
+      const pl = cp.far.poly;
+      for (let i = 0; i < pl.length; i++) {
+        const [ax, az] = pl[i], [bx, bz] = pl[(i + 1) % pl.length];
+        const L = Math.hypot(bx - ax, bz - az) || 1, nx = (bz - az) / L, nz = -(bx - ax) / L;
+        for (const sg of [1, -1]) {
+          const ox = nx * 0.5 * sg, oz = nz * 0.5 * sg;
+          const a0 = sg > 0 ? [ax + ox, az + oz] : [bx + ox, bz + oz], b0 = sg > 0 ? [bx + ox, bz + oz] : [ax + ox, az + oz];
+          P3.quad(M, [a0[0], gl - 1, a0[1]], [b0[0], gl - 1, b0[1]], [b0[0], gl + wh, b0[1]], [a0[0], gl + wh, a0[1]], [0, wh + 1], [L, 0], 'townwall', [nx * sg, 0, nz * sg], 1, kind);
+        }
+        P3.quad(M, [ax - nx * 0.5, gl + wh, az - nz * 0.5], [bx - nx * 0.5, gl + wh, bz - nz * 0.5], [bx + nx * 0.5, gl + wh, bz + nz * 0.5], [ax + nx * 0.5, gl + wh, az + nz * 0.5], [0, 0], [L, 1], 'townwall', [0, 1, 0], 1, kind);
+        tower(M, ax, gl - 1, az, 1.6, wh + 3.5, 'townwall', 'roof_tiles', kind);
+      }
+      for (const [x, z, w, d, k] of cp.far.blds) {
+        const hh = k === 2 ? 5.5 : k === 3 ? 5 : k === 1 ? 2.6 : 1.7 + ((x * 7 + z * 3) % 5) * 0.15;
+        const mat = k >= 2 ? 'brick:s' : 'timber';
+        box(M, x, gl - 0.5, z, x + w, gl + hh, z + d, mat, null, kind);
+        gable(M, x - 0.2, gl + hh, z - 0.2, x + w + 0.2, z + d + 0.2, k >= 2 ? 'roof_slate' : roofs, mat, kind);
+        if (k === 2) tower(M, x + 1.5, gl - 0.5, z + 1.5, 1.4, hh + 8, 'brick:s', 'roof_slate', kind);
+        if (k === 3) for (const [tx, tz] of [[0, 0], [w, 0], [0, d], [w, d]]) tower(M, x + tx, gl - 0.5, z + tz, 1.5, hh + 4, 'brick:s', 'roof_palace', kind);
+      }
+      return;
+    }
     if (T0 === 'capital' || T0 === 'town') {
       const hw = T0 === 'capital' ? 30 : 24, hd = T0 === 'capital' ? 14 : 12, wh = T0 === 'capital' ? 3.4 : 2.6;
       box(M, cx - hw, ground - 1, cz - hd, cx + hw, ground + wh, cz - hd + 1, 'townwall', 'townwall', kind);
@@ -1299,7 +1327,9 @@
     const spots = [].concat(sp.square || [], sp.street || [], night ? [] : sp.field || [], night ? [] : sp.dock || []);
     const out = [];
     if (spots.length) {
-      const ids = E.Sim.settAlive[sid];
+      let ids = E.Sim.settAlive[sid];
+      // большой город: в этом квартале — только те, кому сейчас здесь быть
+      if (E.CityLife && E.CityLife.planOf(m)) { try { ids = E.CityLife.here(m, ids, hour); } catch (e) { /* */ } }
       const n = Math.min(ids.length, night ? 3 : 16, spots.length);
       for (let k = 0; k < n; k++) {
         const id = ids[(k * 7 + hour) % ids.length], nn = E.Sim.npc(id);

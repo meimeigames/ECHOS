@@ -68,7 +68,7 @@
     if (j === 'guard' || j === 'veteran') return 'mil';
     // бедный квартал — беднота, даже если отец семейства подёнщик
     const m = G.map;
-    if (m && m.districts && m.sett === n.sett) { const h = Ent.homeOf(id); if (h && h.dist === 'poor' && sc < 40) return 'poor'; if (h && (h.dist === 'rich' || h.type === 'manor') && sc < 55) return 'mer'; }
+    if (m && m.districts && m.sett === n.sett) { const h = (E.CityLife && E.CityLife.homeInfo(id)) || Ent.homeOf(id); if (h && h.dist === 'poor' && sc < 40) return 'poor'; if (h && (h.dist === 'rich' || h.type === 'manor') && sc < 55) return 'mer'; }
     if (sc >= 30) return 'art';
     return s.type === 'capital' || s.type === 'town' ? 'com' : 'com';
   };

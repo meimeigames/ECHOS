@@ -73,9 +73,10 @@
     (e.kind === 'mon' || (e.kind === 'npc' && e.npc == null && !e.tgt));
   Seam.crossable = crossable;
   // перевести существо в соседнюю землю (из G.map, на клетку lx, ly за её краем)
-  function tryCross(e, lx, ly) {
+  // force — житель с делом в соседней земле (его ведёт js/game/citylife.js)
+  function tryCross(e, lx, ly, force) {
     const src = G.map, base = real || src;
-    if (!src || src.kind !== 'over' || !src.region || !crossable(e)) return false;
+    if (!src || src.kind !== 'over' || !src.region || !(force || crossable(e))) return false;
     const gx = src.region.x * MW + lx, gy = src.region.y * MH + ly;
     const rx = Math.floor(gx / MW), ry = Math.floor(gy / MH);
     let dst = null;
@@ -101,6 +102,7 @@
     return true;
   }
   Seam.cross = tryCross;
+  Seam.within = within;
 
   // в своей земле звери тоже бредут к краю и уходят за него
   const w0 = Ent.wander;

@@ -32,6 +32,8 @@
     if (W.lazy) {
       const g = k.t === 'o' && k.x >= 0 && k.y >= 0 && k.x < C.WS && k.y < C.WS ? W.regions[k.y * C.WS + k.x] : null;
       if (g && g.settlement >= 0) E.World.materialize(W, g.settlement);
+      // земля большого города: жители всего города нужны и здесь
+      if (g && g.suburb != null && g.settlement < 0) E.World.materialize(W, g.suburb);
       if (g && g.seaCity != null) E.World.materialize(W, g.seaCity);
       if (k.t === 'sea' && W.regions[k.r] && W.regions[k.r].seaCity != null) E.World.materialize(W, W.regions[k.r].seaCity);
     }
@@ -305,7 +307,10 @@
     for (const [ex, ey] of edges) (V5 ? routeRoad : drawRoad)(m, rng, cx, cy, ex, ey);
     // поселение
     const sid = variant === 'c' ? W.regions[g.id].settlement : (g.exist === 'cyclic' ? -1 : g.settlement);
-    if (sid >= 0 && !(variant === 'n')) {
+    // большой город: один план на все его земли (js/world/cityplan.js)
+    const cityP = !variant && E.CityPlan ? E.CityPlan.of(W, g) : null;
+    if (cityP) E.CityPlan.stamp(m, W, cityP, g, rng);
+    else if (sid >= 0 && !(variant === 'n')) {
       const s = W.settlements[sid];
       if (s.type !== 'sea') buildSettlement(m, W, s, rng);
     }
@@ -317,7 +322,8 @@
     if (variant !== 'n') {
       for (const f of g.features) {
         if (f === 'dungeon' && g.dun) {
-          const p = fpos(2, 2) || freeSpot(m, rng, reserved, 6); if (!p) continue;
+          // в городе — спуск в погреб во дворе
+          const p = fpos(2, 2) || freeSpot(m, rng, reserved, 6) || (m.cityFree && m.cityFree.length ? m.cityFree[rng.int(0, m.cityFree.length - 1)] : null); if (!p) continue;
           clearArea(m, p.x - 1, p.y - 1, 3, 3, floorOf(m));
           set(m, p.x, p.y, T.DOWN);
           const dn = { cave: 'вход в пещеру', mine_old: 'старая штольня', ruins: 'спуск в руины', crypt: 'вход в склеп', barrow: 'вход в курган', sunken: 'затопленный провал', tomb: 'вход в гробницу', flooded: 'морской грот', ice: 'ледяная пещера', lava: 'огненный провал', roots: 'лаз под корнями', flesh: 'пасть горы', abyss: 'Провал' }[g.dun.type] || 'спуск вниз';
@@ -1512,7 +1518,7 @@
     const b = m.biome, T0 = s.type, urban = T0 === 'capital' || T0 === 'town';
     const cold = ['tundra', 'ice', 'mountain'].includes(b), woody = ['forest', 'ancient', 'swamp', 'living'].includes(b), dry = ['desert', 'ash', 'volcanic'].includes(b);
     let mat, roof, tall = false, pitch = 0.46 + rng.next() * 0.12;
-    if (['temple', 'chapel', 'palace', 'crypt'].includes(type)) { mat = 'stone'; roof = type === 'palace' ? 'palace' : 'slate'; pitch = 0.66; tall = type === 'temple' || type === 'palace'; }
+    if (['temple', 'chapel', 'palace', 'crypt', 'hall'].includes(type)) { mat = 'stone'; roof = type === 'palace' ? 'palace' : 'slate'; pitch = 0.66; tall = type === 'temple' || type === 'palace' || type === 'hall'; }
     else if (type === 'guard' || type === 'smithy') { mat = cold || rng.chance(0.5) ? 'field' : 'stone'; roof = 'slate'; pitch = 0.5; }
     else if (type === 'barn') { mat = 'log'; roof = rng.chance(0.5) ? 'moss' : 'thatch'; pitch = 0.62; }
     else if (type === 'tavern') { mat = woody || cold ? 'log' : 'timber'; roof = urban ? 'tiles' : 'shingle'; tall = true; pitch = 0.55; }
@@ -1524,7 +1530,7 @@
     return { mat, roof, tall, pitch };
   }
   function buildBuilding(m, rng, type, bx, by, bw, bh, wallT, cx, cy, s, ds, dist) {
-    const floorT = type === 'temple' || type === 'palace' || type === 'guard' || type === 'bath' || (type === 'manor' && T.STONEFLOOR != null) ? T.STONEFLOOR : T.FLOOR;
+    const floorT = type === 'temple' || type === 'palace' || type === 'hall' || type === 'guard' || type === 'bath' || (type === 'manor' && T.STONEFLOOR != null) ? T.STONEFLOOR : T.FLOOR;
     const open = type === 'market' || type === 'flea';
     for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) {
       const edge = x === bx || y === by || x === bx + bw - 1 || y === by + bh - 1;
@@ -1703,6 +1709,14 @@
       place(far[0][0], far[0][1], T.CRATE); place(far[far.length - 1][0], far[far.length - 1][1], T.BARREL);
       // прилавок у входа: здесь продают инструменты
       for (const [x, y] of [[din[0] + (ddy ? 2 : ddx), din[1] + (ddx ? 2 : ddy)], [din[0] - (ddy ? 2 : 0), din[1] - (ddx ? 2 : 0)]]) if (free(x, y)) { set(m, x, y, T.COUNTER); m.stalls[I(x, y)] = 'tools'; break; }
+    } else if (type === 'hall') {
+      // ратуша и цеховая палата: длинный стол совета, кресло старшины у дальней стены, шкафы с грамотами, сундук казны
+      const tc = L(0, 0);
+      set(m, tc[0], tc[1], T.CHAIR);
+      for (let a = 2; a < DEP - 1; a++) { const c = L(a, 0); if (free(c[0], c[1])) { set(m, c[0], c[1], T.TABLE); for (const b of [-1, 1]) { const q = L(a, b); if (free(q[0], q[1])) set(m, q[0], q[1], T.CHAIR); } } }
+      for (const [x, y] of sideCells(sideA)) if ((x + y) % 2 === 0) place(x, y, T.SHELF);
+      for (const [x, y] of sideCells(sideB)) if ((x + y) % 3 === 0) place(x, y, T.SHELF);
+      const c0 = L(0, -HW); if (free(c0[0], c0[1])) addChest(m, c0[0], c0[1], [{ b: 'gold', q: 60 }], rng, { treasury: 1 });
     } else if (type === 'palace') {
       const tc = L(0, 0);
       set(m, tc[0], tc[1], T.THRONE);
@@ -2101,6 +2115,8 @@
     m.spawn = { biome: 'undersea', danger: g.danger + 2 };
     return m;
   }
+  // для плана большого города (js/world/cityplan.js)
+  MG._in = { biomeAt, riverAt, buildBuilding, ruinHouse, buildPier, floorOf };
   function buildSettlementSea(m, W, s, rng) {
     const saveBiome = m.biome;
     buildSettlement(m, W, s, rng);

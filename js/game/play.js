@@ -154,6 +154,9 @@
     const s = new Set();
     if (G.near) for (const k of G.near) { const o = G.cache.get(k); if (o && o !== m && o.live && o.ents) for (const e of o.ents) if (e.npc != null && !e.dead) s.add(e.npc); }
     if (G.map && G.map !== m && G.map.ents) for (const e of G.map.ents) if (e.npc != null && !e.dead) s.add(e.npc);
+    // земля, где стоит герой (пока считают соседнюю, G.map подменён на неё)
+    const pm = G.P && G.P.mapKey ? G.cache.get(G.P.mapKey) : null;
+    if (pm && pm !== m && pm !== G.map && pm.ents) for (const e of pm.ents) if (e.npc != null && !e.dead) s.add(e.npc);
     return s;
   };
   Gm.leaveMap = function () {

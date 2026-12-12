@@ -9,7 +9,7 @@
   // версия 3 — мир в ~50 раз больше (177×177 регионов) и жители поселений «ленивые»: у каждого поселения своя
   // вилка номеров, а сами люди появляются, когда к ним впервые обращаются (подошёл к поселению, кто-то о них
   // спросил). Появляются всегда одни и те же — их задаёт зерно мира и номер поселения.
-  World.VER = 6; // 6 — поселения разнесены (вокруг села — пустые земли), большие города с посадами в соседних землях // 4 — те же земли, что у 3, плюс новые народы; 5 — сёла вдоль кривых улиц, города в стенах со срезанными углами, сшитые реки
+  World.VER = 7; // 7 — большие города по плану (столица — 5×5 земель, город — 3×3), людей в них больше // 6 — поселения разнесены (вокруг села — пустые земли), большие города с посадами в соседних землях // 4 — те же земли, что у 3, плюс новые народы; 5 — сёла вдоль кривых улиц, города в стенах со срезанными углами, сшитые реки
   World.BIG = 177;
   World.genVer = World.VER;
   World.generate = function (seed, ver) {
@@ -200,7 +200,7 @@
         if (type === 'town' && ['ice', 'desert', 'swamp', 'mountain'].includes(g.biome) && r.chance(0.5)) type = 'village';
         typed.push([g, kind, type]);
       }
-      const GAP = { capital: 5, town: 4 }, gapOf = (t) => GAP[t] || 3;
+      const GAP = World.genVer >= 7 ? { capital: 7, town: 5 } : { capital: 5, town: 4 }, gapOf = (t) => GAP[t] || 3, GR = World.genVer >= 7 ? 7 : 5;
       const rank = (e) => (e[0].id === W.start ? 0 : e[2] === 'capital' ? 1 : 2);
       r.shuffle(typed);
       typed.sort((a, b) => rank(a) - rank(b));
@@ -209,7 +209,7 @@
       for (const e of typed) {
         const [g, , type] = e, gp = gapOf(type);
         let ok = true;
-        for (let dy = -5; dy <= 5 && ok; dy++) for (let dx = -5; dx <= 5; dx++) {
+        for (let dy = -GR; dy <= GR && ok; dy++) for (let dx = -GR; dx <= GR; dx++) {
           const x = g.x + dx, y = g.y + dy;
           if (x < 0 || y < 0 || x >= C.WS || y >= C.WS) continue;
           const o = grid[idx(x, y)];
@@ -241,8 +241,8 @@
       W.settlements.push(s);
       // посады: столица занимает все соседние земли, город — две-три
       if (World.genVer >= 6 && (type === 'capital' || type === 'town')) {
-        const nb = [];
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nb = [], RR = World.genVer >= 7 && type === 'capital' ? 2 : 1;
+        for (let dy = -RR; dy <= RR; dy++) for (let dx = -RR; dx <= RR; dx++) {
           if (!dx && !dy) continue;
           const x = g.x + dx, y = g.y + dy;
           if (x < 0 || y < 0 || x >= C.WS || y >= C.WS) continue;
@@ -250,7 +250,8 @@
           if (h.biome === 'ocean' || h.biome === 'sky' || h.exist !== 'always' || h.settlement >= 0 || h.suburb != null) continue;
           nb.push(h);
         }
-        const take = type === 'capital' ? nb : r.shuffle(nb.filter((h) => h.x === g.x || h.y === g.y)).slice(0, r.int(2, 3));
+        // с 7-й версии город занимает все восемь соседних земель; столица — земли на две вокруг (только те, что смыкаются с ней)
+        const take = World.genVer >= 7 ? (RR > 1 ? nb.filter((h) => Math.max(Math.abs(h.x - g.x), Math.abs(h.y - g.y)) === 1 || nb.some((q) => Math.max(Math.abs(q.x - g.x), Math.abs(q.y - g.y)) === 1 && Math.abs(q.x - h.x) <= 1 && Math.abs(q.y - h.y) <= 1)) : nb) : type === 'capital' ? nb : r.shuffle(nb.filter((h) => h.x === g.x || h.y === g.y)).slice(0, r.int(2, 3));
         s.parts = [];
         for (const h of take) { h.suburb = s.id; s.parts.push(h.id); }
       }
@@ -280,7 +281,7 @@
       if (s.id === W.regions[W.start].settlement) Object.assign(b, { tavern: 1, temple: 1, smith: 1, fields: 1, grave: 1 });
       if (coast && T !== 'sea') b.dock = 1;
       if (mineNear && T !== 'sea' && T !== 'vanish' && r.chance(0.8)) b.mine = 1;
-      const pop = { capital: [210, 260], town: [115, 150], village: [58, 88], tree: [70, 100], hamlet: [22, 34], farm: [6, 10], vanish: [30, 45], sea: [50, 70] }[T];
+      const pop = { capital: World.genVer >= 7 ? [330, 400] : [210, 260], town: World.genVer >= 7 ? [170, 220] : [115, 150], village: [58, 88], tree: [70, 100], hamlet: [22, 34], farm: [6, 10], vanish: [30, 45], sea: [50, 70] }[T];
       s.pop0 = r.int(pop[0], pop[1]);
       if (W.lazy) reserve(W, s); else genPeople(W, r, s, g);
     }

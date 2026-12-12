@@ -142,12 +142,17 @@
     const s = G.W.settlements[m.sett];
     if (!s || !s.npcs || !s.npcs.length) return null;
     const cnt = {};
+    // большой город по плану: кто где живёт — решает js/game/citylife.js
+    const cp = bd.pi != null && E.CityLife ? E.CityLife.planOf(m) : null;
+    const mine = cp ? cp.homes[bd.pi] : null;
     for (const id of s.npcs) {
       let n = null;
       try { n = G.W.npcs[id]; } catch (e) { n = null; }
       if (!n) continue;
-      const h = n.house == null || n.house < 0 ? id : n.house;
-      if (h % hs.length !== k) continue;
+      if (cp) { if (E.CityLife.homeB(cp, id) !== mine) continue; } else {
+        const h = n.house == null || n.house < 0 ? id : n.house;
+        if (h % hs.length !== k) continue;
+      }
       const rc = n.race || 'human';
       cnt[rc] = (cnt[rc] || 0) + (n.age >= 18 ? 2 : 1);
     }
