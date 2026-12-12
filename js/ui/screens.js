@@ -504,6 +504,8 @@
         t.text(x0 + Math.max(2, Math.floor((W - ft.length) / 2)), y0 + H - 2, ft, COL.dim, COL.panel, W - 4);
       },
       act() {
+        // Enter раньше первой отрисовки — списков ещё нет
+        if (!s.lists || !s.sel) return;
         const list = s.lists[s.col];
         const it = list[s.sel[s.col]];
         if (!it) return;
