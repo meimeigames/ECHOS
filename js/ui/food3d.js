@@ -433,6 +433,33 @@
       if (!o.noSpoon) { B.keep(capsule([0.2, fy, 0.15], [0.85, 2.55, 0.45], 0.05, 0.06), WOODD); B.keep(ell([0.12, fy - 0.02, 0.1], [0.2, 0.08, 0.28]), WOODD); }
       if (o.axe) { B.keep(slab([[-0.2, 1.3], [0.35, 1.25], [0.45, 2.0], [-0.3, 2.05]], 0.1, 0.06, 0.02), IRON); B.keep(capsule([0.0, 1.9, 0.1], [-0.6, 2.6, 0.2], 0.07, 0.07), WOODD); }
     },
+    // котёл с варевом: котелок (медь, дужка), казан (чугун, ушки), горшок (глина) — едят прямо из него
+    cauldron(B, o) {
+      const k = o.kind || 'pot', R = k === 'kazan' ? 1.3 : k === 'clay' ? 0.95 : 1.1, c1 = k === 'kazan' ? 1.35 : 1.6;
+      const L = [c1 - 0.18, c1 - 0.4, c1 - 0.62, 0.55][B.st];
+      const mat = k === 'kazan' ? M('#2e2c2c', 'g') : k === 'clay' ? CLAY : M('#a8603a', 'g');
+      const body = k === 'kazan'
+        ? (x, y, z) => Math.max(Math.abs(Math.hypot(x, (y - c1) * 1.35, z) - R) - 0.07, y - c1)
+        : k === 'clay'
+          ? (x, y, z) => { const rr = R * (0.78 + 0.32 * Math.sin(clamp((y - 0.2) / 1.6, 0, 1) * 3.0)); return Math.max(Math.abs(Math.hypot(x, z) - rr) - 0.07, Math.max(0.2 - y, y - c1)); }
+          : (x, y, z) => Math.max(Math.abs(Math.hypot(x, Math.min(0, y - 0.95) * 1.2, z) - R) - 0.06, Math.max(0.25 - y, y - c1));
+      B.keep(body, mat, [-R - 0.2, 0, -R - 0.2, R + 0.2, c1 + 0.1, R + 0.2]);
+      B.keep(torusY([0, c1, 0], R - 0.02, 0.07), k === 'clay' ? M('#8a4424', 'l') : mat);
+      if (k === 'pot') { B.keep((x, y, z) => Math.hypot(Math.hypot(x, y - c1) - R * 1.02, z) - 0.035, IRON, [-R - 0.1, c1 - 0.1, -0.1, R + 0.1, c1 + R + 0.1, 0.1]); }
+      if (k === 'kazan') for (const sx of [-1, 1]) B.keep(torusZ([sx * (R + 0.08), c1 - 0.08, 0], 0.16, 0.05), mat);
+      if (k === 'clay') B.keep(torusY([0, c1 - 0.25, 0], R * 0.95, 0.04), M('#6a3018', 'l'));
+      // варево: уровень падает от ложки к ложке
+      const inner = k === 'kazan' ? (x, y, z) => Math.hypot(x, (y - c1) * 1.35, z) - R + 0.09 : (x, y, z) => Math.hypot(x, z) - R + 0.1;
+      if (B.st < 3) {
+        const mound = o.mound && !B.st ? 0.16 : 0;
+        const fill = (x, y, z) => Math.max(inner(x, y, z), Math.max(0.3 - y, y - L - mound * Math.max(0, 1 - Math.hypot(x, z) / R)));
+        B.add(o.mound ? wob(fill, 0.02, 14, 0.5) : fill, M(o.fill, o.thin ? 'g' : 'l'), null);
+        const n = o.lumps ? o.lumps.length * 4 : 0;
+        for (let q = 0; q < n; q++) { const a = hsh(q, 54) * 6.28, rr = Math.sqrt(hsh(q, 55)) * (R - 0.35); B.add(wob(sphere([Math.cos(a) * rr, L + 0.02, Math.sin(a) * rr], 0.13), 0.02, 12, q), M(o.lumps[q % o.lumps.length], 'l'), null); }
+      } else B.add((x, y, z) => Math.max(inner(x, y, z), Math.max(0.3 - y, y - 0.42)), M(o.fill, 'g'), null);
+      // половник в котле
+      if (!o.noSpoon) { B.keep(capsule([0.25, L, 0.2], [0.95, c1 + 1.0, 0.5], 0.05, 0.06), WOODD); B.keep(ell([0.18, L - 0.02, 0.14], [0.24, 0.1, 0.3]), WOODD); }
+    },
     // горшочек / банка: мёд, маринады
     jar(B, o) {
       const L = [1.55, 1.3, 1.05, 0.7][B.st];
@@ -671,14 +698,58 @@
 
   // блюдо из котла: по составу
   const KCOL = { meat: '#8a4a24', fish: '#d8c8a0', grain: '#c8a060', veg: '#a8b860', fruit: '#b03040', nut: '#9a6a34', sweet: '#e0a030', dairy: '#f4f0e4', mush: '#8a6a40', herb: '#6a8a3a', drink: '#c88a28', spice: '#a85a2a', water: '#a8c0d0', misc: '#a88060' };
+  const shade = (h, k) => { const n = parseInt(h.slice(1), 16), f = (v) => Math.round(clamp(k >= 0 ? v + (255 - v) * k : v * (1 + k), 0, 255)); return '#' + [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
+  // свой вид у каждого рода блюда (js/game/cookery.js CK.dishStyle): похлёбка — в миске, жаркое — ломтём,
+  // рыба — целиком, пирог — клином, оладьи — стопкой, отвар — в кружке; и посуда — та, в которой подали
+  // (миска, тарелка) или в которой варилось (котелок, казан, горшок, сковорода, прутик)
+  const POT_KIND = { pot: 'pot', kazan: 'kazan', hearth_kazan: 'kazan', clay_pot: 'clay', oven_pot: 'clay', frypan: 'pan' };
   function dishRec(it) {
     const CK = E.Cook, ing = (it && it.ing) || [];
     const ks = ing.map((b) => (CK && CK.tag ? CK.tag(b).k : 'misc'));
     const main = ks.find((k) => k !== 'water' && k !== 'spice' && k !== 'herb') || ks[0] || 'misc';
     const wet = ks.includes('water') || ks.includes('dairy') || ks.includes('drink');
-    if (it && it.drink) return { v: 'cup', liq: KCOL[main] || '#a88060', a: 'sip', steam: 1 };
-    const lumps = [...new Set(ks.filter((k) => k !== 'water' && k !== main))].slice(0, 2).map((k) => KCOL[k]);
-    return { s: 'bowl', fill: KCOL[main] || '#a88060', thin: wet, mound: !wet, lumps: lumps.length ? lumps : null, steam: 1, a: 'spoon', cr: [KCOL[main] || '#a88060'], k: ks.slice().sort().join('') };
+    const dv = (it && it.dv) || {}, burnt = !!dv.burnt;
+    const col = (k) => { const c = KCOL[k] || '#a88060'; return burnt ? shade(c, -0.45) : c; };
+    const cm = col(main);
+    const lumps = [...new Set(ks.filter((k) => k !== 'water' && k !== main))].slice(0, 2).map(col);
+    const kk = ks.slice().sort().join('') + (dv.s || '') + (it && it.pot ? '@' + it.pot : '') + (it && it.vs ? '#' + it.vs : '') + (burnt ? '!' : '');
+    let sty = dv.s || (it && it.drink ? 'compote' : wet ? 'soup' : 'roast');
+    if (it && it.drink && !['compote', 'tea', 'milkdrink'].includes(sty)) sty = 'compote';
+    const bowlR = (o) => Object.assign({ s: 'bowl', fill: cm, lumps: lumps.length ? lumps : null, steam: 1, a: 'spoon', cr: [cm], k: kk }, o);
+    let r;
+    switch (sty) {
+      case 'compote': case 'tea': case 'milkdrink':
+        r = { v: 'cup', liq: sty === 'tea' ? '#b07a30' : sty === 'milkdrink' ? '#f0e8d8' : cm, a: 'sip', steam: sty !== 'compote' ? 1 : 0, k: kk }; break;
+      case 'soup': case 'fishsoup': r = bowlR({ thin: 1 }); break;
+      case 'stew': r = bowlR({ mound: 1 }); break;
+      case 'porridge': r = bowlR({ fill: ks.includes('dairy') ? shade(col('grain'), 0.35) : col('grain'), mound: 1, lumps: lumps.filter((c) => c !== col('grain')).slice(0, 1) }); break;
+      case 'salad': r = bowlR({ mound: 1, steam: 0, lumps: [col('veg'), col('herb')].concat(lumps).slice(0, 3), lumpR: 0.15 }); break;
+      case 'jar': r = { s: 'jar', fill: col('sweet'), lumps: lumps[0] || null, a: 'spoon', dipper: 1, k: kk }; break;
+      case 'pan': r = bowlR({ pan: 1, mound: 1, lumpR: 0.16 }); break;
+      case 'roast':
+        r = main === 'meat' ? { s: 'slab', c: shade(col('meat'), -0.25), i: shade(col('meat'), 0.35), grill: 1, steam: 1, juice: [cm], cr: [cm], k: kk } : bowlR({ mound: 1 }); break;
+      case 'cutlets': r = { s: 'patty', c: shade(cm, -0.2), i: shade(cm, 0.3), cr: [cm], steam: 1, k: kk }; break;
+      case 'fish': r = { s: 'fish', c: burnt ? '#3a2410' : '#b8782c', belly: '#d8a050', i: '#f4ecdc', grill: 1, cr: ['#d8a060'], steam: 1, k: kk }; break;
+      case 'crayfish': r = { s: 'crayfish', c: '#d03a1a', juice: ['#e8a080'], steam: 1, k: kk }; break;
+      case 'flat': r = { s: 'blin', c: burnt ? '#6a4020' : undefined, cr: ['#e0b060'], k: kk }; break;
+      case 'pie': r = { s: 'wedge', c: burnt ? '#5a3418' : '#c88a40', i: cm, cr: ['#d8a060', cm], k: kk }; break;
+      case 'sweetpie': r = { s: 'wedge', c: burnt ? '#5a3418' : '#d09a48', i: col(ks.includes('fruit') ? 'fruit' : 'sweet'), lattice: 1, cr: ['#d8a060'], k: kk }; break;
+      case 'loaf': r = { s: 'loaf', c: burnt ? '#4a2a10' : '#a8662a', i: '#e8d0a0', cr: ['#c89850'], k: kk }; break;
+      case 'pies': r = { s: 'patty', c: burnt ? '#5a3418' : '#c07a34', i: cm, cr: ['#d8a060'], k: kk }; break;
+      case 'sweets': r = { s: 'heap', cs: [cm].concat(lumps).concat(['#f0d8a0']).slice(0, 3), n: 12, pr: 0.15, cone: 'paper', a: 'toss', cr: [cm], k: kk }; break;
+      case 'skewer': r = { s: 'skewer', cs: [shade(cm, -0.2), shade(cm, -0.45)], is: [shade(cm, 0.3)], juice: [cm], steam: 1, k: kk }; break;
+      default: r = bowlR({ thin: wet ? 1 : 0, mound: wet ? 0 : 1 });
+    }
+    // подано: в миске — похлёбкой или горкой; на тарелке — как есть
+    if (it && it.vs === 'bowl' && r.s && r.s !== 'bowl' && r.s !== 'jar' && !r.v) r = bowlR({ mound: 1 });
+    if (it && it.vs === 'plate' && r.s === 'bowl' && !r.thin) r.plate = 'clay';
+    if (it && it.vs === 'plate') r.plate = r.plate || 'clay';
+    // в чём варилось: котелок, казан, горшок, сковорода — едят прямо оттуда
+    const pk = it && it.pot && POT_KIND[it.pot];
+    if (pk === 'pan') r = bowlR({ pan: 1, mound: 1, lumpR: 0.16 });
+    else if (pk) r = Object.assign(bowlR({ thin: wet ? 1 : 0, mound: wet ? 0 : 1 }), { s: 'cauldron', kind: pk, noSpoon: 0 });
+    r.k = kk;
+    return r;
   }
   // общий подбор: по таблице, по описанию нового (d.fd), по виду
   function recipe(it) {
@@ -701,7 +772,7 @@
     return R.bread;
   }
   // как съедается (по умолчанию — откусывать; посуда — глотками)
-  const animOf = (rec) => (rec ? rec.a || (rec.v ? 'gulp' : rec.s === 'bowl' || rec.s === 'jar' ? 'spoon' : rec.s === 'heap' ? 'toss' : 'bite') : 'bite');
+  const animOf = (rec) => (rec ? rec.a || (rec.v ? 'gulp' : rec.s === 'bowl' || rec.s === 'jar' || rec.s === 'cauldron' ? 'spoon' : rec.s === 'heap' ? 'toss' : 'bite') : 'bite');
 
   // ============================================================
   // Подключение к руке (js/ui/hand3d.js, js/ui/hand_gl.js)
@@ -712,7 +783,7 @@
       const d = D.items[it.b] || {};
       if (d.t === 'potion' || it.cont) return wk0(it);
       const r = recipe(it);
-      if (r) return r.v === 'piala' || r.v === 'jarDrink' ? 'bowl' : r.v ? 'drink' : r.s === 'bowl' || r.s === 'jar' ? 'bowl' : 'food';
+      if (r) return r.v === 'piala' || r.v === 'jarDrink' ? 'bowl' : r.v ? 'drink' : r.s === 'bowl' || r.s === 'jar' || r.s === 'cauldron' ? 'bowl' : 'food';
     }
     return wk0(it);
   };
@@ -738,8 +809,8 @@
     const r = (it && recipe(it)) || recipe({ b }) || {};
     if (r.v) return r.v === 'horn' ? 1.8 : r.v === 'bottle' ? 2.1 : r.v === 'goblet' || r.v === 'ladle' ? 1.9 : 0.8;
     const st = (it && it._bite) | 0;
-    const top = { loaf: 1.9, brick: 1.2, bun: 1.6, onigiri: 1.8, disc: 1.9, wedge: 1.7, cheese: 1.25, blin: 1.7, pretzel: 2.0, roll: 2.0, patty: 1.9, sandwich: 1.9, fish: 2.2, eel: 2.6, crayfish: 2.1, drum: 2.1, legs: 1.8, slab: 1.85, strip: 2.0, sausage: 2.0, skewer: 2.3, fruit: 1.7, root: 2.0, mush: 1.7, bunch: 1.7, heap: 1.4, egg: 1.65, jelly: 1.75, pickle: 1.9, lump: 1.65, comb: 1.85, candy: 2.1, bowl: 1.6, jar: 1.8 }[r.s] || 2;
-    return r.s === 'bowl' || r.s === 'jar' || r.s === 'heap' ? top : top - (top - 0.6) * st / 3.4;
+    const top = { loaf: 1.9, brick: 1.2, bun: 1.6, onigiri: 1.8, disc: 1.9, wedge: 1.7, cheese: 1.25, blin: 1.7, pretzel: 2.0, roll: 2.0, patty: 1.9, sandwich: 1.9, fish: 2.2, eel: 2.6, crayfish: 2.1, drum: 2.1, legs: 1.8, slab: 1.85, strip: 2.0, sausage: 2.0, skewer: 2.3, fruit: 1.7, root: 2.0, mush: 1.7, bunch: 1.7, heap: 1.4, egg: 1.65, jelly: 1.75, pickle: 1.9, lump: 1.65, comb: 1.85, candy: 2.1, bowl: 1.6, jar: 1.8, cauldron: 1.7 }[r.s] || 2;
+    return r.s === 'bowl' || r.s === 'jar' || r.s === 'heap' || r.s === 'cauldron' ? top : top - (top - 0.6) * st / 3.4;
   };
   // ============================================================
   // Еда со стола (как «погружённая» еда): блюдо стоит перед тобой на тарелке или доске,
@@ -804,13 +875,14 @@
   const FORK = new Set(['disc', 'wedge', 'cheese', 'blin', 'fish', 'slab', 'patty', 'jelly', 'roll']);
   function tableOf(rec) {
     if (!rec || rec.v || rec.hand) return null;
+    if (rec.s === 'cauldron') return { u: 'spoon', plate: null, bowl: true, pot: rec.kind, mc: rec.fill || '#a88060', mi: rec.lumps ? rec.lumps[0] : '', mk: rec.mound ? 'mound' : 'liq' };
     if (rec.s === 'bowl' || rec.s === 'jar') {
       const chop = rec.dumpling || rec.chop;
       return { u: chop ? 'chop' : 'spoon', plate: null, bowl: true, mc: rec.fill || '#a88060', mi: rec.lumps ? rec.lumps[0] : '', mk: chop ? 'dumpling' : rec.mound ? 'mound' : 'liq' };
     }
     if (!FORK.has(rec.s)) return null;
     const meat = rec.s === 'fish' || rec.s === 'slab';
-    return { u: 'fork', plate: meat ? 'board' : rec.s === 'jelly' || rec.s === 'disc' && rec.glaze ? 'fine' : 'clay', bowl: false, mc: rec.c || rec.fill || '#a88060', mi: rec.i || rec.c || '', mk: 'chunk' };
+    return { u: 'fork', plate: rec.plate || (meat ? 'board' : rec.s === 'jelly' || rec.s === 'disc' && rec.glaze ? 'fine' : 'clay'), bowl: false, mc: rec.c || rec.fill || '#a88060', mi: rec.i || rec.c || '', mk: 'chunk' };
   }
   // рамка блюда (по частям целого), чтобы поставить на тарелку
   const BOXC = new Map();

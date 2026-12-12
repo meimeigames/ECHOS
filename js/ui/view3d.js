@@ -1036,6 +1036,90 @@
     return out;
   }
 
+  // ---------- плавное время, смена погоды, молнии ----------
+  function smoothTime(dt) {
+    const RT = E.RT, tick = RT && RT.TICK ? U.clamp((RT.acc || 0) / RT.TICK, 0, 0.999) : 0;
+    const target = G.S.time + (RT && RT.on && RT.active && RT.active() ? tick : 0);
+    const d = target - (V3.sTime == null ? target : V3.sTime);
+    // догнать: мелочь — сразу; дело на час-другой — быстрой промоткой; сон и дорога — щелчком
+    if (V3.sTime == null || d < 0 || d > 240) V3.sTime = target;
+    else V3.sTime += d <= 1.2 ? d : Math.max(1.2, d * Math.min(1, dt * 2.5));
+    return V3.sTime;
+  }
+  function lerpSky(a, b, k) {
+    const o = Object.assign({}, b);
+    for (const key in b) {
+      const x = a[key], y = b[key];
+      if (typeof y === 'number' && typeof x === 'number') o[key] = x + (y - x) * k;
+      else if (Array.isArray(y) && Array.isArray(x) && x.length === y.length) o[key] = y.map((v, i) => x[i] + (v - x[i]) * k);
+    }
+    return o;
+  }
+  function stormFlash(now, on) {
+    const L = V3.lightning = V3.lightning || { next: now + 4000, t: -1e9 };
+    if (on <= 0) { L.next = Math.max(L.next, now + 3000); return 0; }
+    if (now > L.next) { L.t = now; L.next = now + (5000 + Math.random() * 14000) / on; L.two = Math.random() < 0.6; if (E.Gm && E.Gm.msg && Math.random() < 0.25) setTimeout(() => { try { if (E.UI.top() && E.UI.top().name === 'game') E.Gm.msg('Гром прокатывается над крышами.', '#a8b0c8'); } catch (e) { /* */ } }, 900 + Math.random() * 1500); }
+    const u = now - L.t;
+    if (u < 0 || u > 520) return 0;
+    const a = Math.max(0, 1 - u / 110), b = L.two && u > 170 ? Math.max(0, 1 - (u - 170) / 260) * 0.8 : 0;
+    return Math.max(a, b) * (0.85 + Math.random() * 0.15) * on;
+  }
+  // ---------- осадки в мире: столб над каждой клеткой вокруг героя ----------
+  // столб стоит от земли (над домом — от крыши, над стеной — от её верха) и уходит в небо;
+  // под крышей и в доме дождя нет, у ног — брызги. Как в объёмном мире из кубиков, только по нашим клеткам.
+  const hashI = (x, z) => { let h = (x * 374761393 + z * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function rainMesh(now, cam, m, gox, goz, kind, I, sky, flash) {
+    const R = kind === 1 ? 11 : 13, a = [];
+    const gx = cam.x + RO[0], gz = cam.z + RO[1];
+    const cx0 = Math.floor(gx), cz0 = Math.floor(gz);
+    const fwx = Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw);
+    const top = cam.y + 9, t = now / 1000;
+    const stop = (X, Z) => {
+      const ground = HGT.groundAt(X + 0.5, Z + 0.5), mx = X - gox, my = Z - goz;
+      if (mx < 0 || my < 0 || mx >= m.w || my >= m.h) return ground;
+      const tl = TL[m.tiles[my * m.w + mx]];
+      if (tl.indoor) return ground + WALL + 1.0;
+      if (tl.auto || tl.conn) return ground + WALL;
+      return ground;
+    };
+    const v = (x, y, z, u, vv, sd, k, al) => a.push(x, y, z, u, vv, sd, k, al);
+    let n = 0;
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      const X = cx0 + dx, Z = cz0 + dz, h = hashI(X, Z);
+      const px = X + 0.5 + (h - 0.5) * 0.3 - RO[0], pz = Z + 0.5 + (hashI(Z, X) - 0.5) * 0.3 - RO[1];
+      const ddx = px - cam.x, ddz = pz - cam.z, d = Math.hypot(ddx, ddz);
+      if (d > R || d < 0.25) continue;
+      if (d > 2.5 && (ddx * fwx + ddz * fwz) / d < -0.35) continue; // позади — не видно
+      const yb = stop(X, Z);
+      if (yb >= top - 0.5) continue;
+      const al = I * Math.min(1, (R - d) / 4) * (kind === 1 ? 1 : 0.9);
+      // столб повёрнут к глазу
+      const qx = -ddz / d * 0.5, qz = ddx / d * 0.5;
+      v(px - qx, yb, pz - qz, 0, yb, h, 0, al); v(px + qx, yb, pz + qz, 1, yb, h, 0, al); v(px + qx, top, pz + qz, 1, top, h, 0, al * 0.2);
+      v(px - qx, yb, pz - qz, 0, yb, h, 0, al); v(px + qx, top, pz + qz, 1, top, h, 0, al * 0.2); v(px - qx, top, pz - qz, 0, top, h, 0, al * 0.2);
+      n += 6;
+      // брызги у земли: капли бьют, венчик разлетается
+      if (kind === 1 && d < 7 && yb < cam.y + 0.5) {
+        for (let k = 0; k < 2; k++) {
+          const cyc = t * 1.6 + hashI(X * 3 + k, Z * 7 - k), ph = (cyc % 1) / 0.32;
+          if (ph >= 1 || hashI(X + Math.floor(cyc) * 17, Z + k * 31) > 0.35 + I * 0.5) continue;
+          const sx = X + 0.15 + hashI(X + Math.floor(cyc) * 3, Z + k) * 0.7 - RO[0], sz = Z + 0.15 + hashI(Z + Math.floor(cyc) * 5, X - k) * 0.7 - RO[1];
+          const sdx = sx - cam.x, sdz = sz - cam.z, sd = Math.hypot(sdx, sdz) || 1, w = 0.09 + ph * 0.05, hh = 0.1;
+          const ux = -sdz / sd * w, uz = sdx / sd * w, yy = stop(X, Z) + 0.005, sa = Math.min(1, (7 - d) / 3) * Math.min(1, I * 1.4);
+          v(sx - ux, yy, sz - uz, 0, 0, ph, 1, sa); v(sx + ux, yy, sz + uz, 1, 0, ph, 1, sa); v(sx + ux, yy + hh, sz + uz, 1, 1, ph, 1, sa);
+          v(sx - ux, yy, sz - uz, 0, 0, ph, 1, sa); v(sx + ux, yy + hh, sz + uz, 1, 1, ph, 1, sa); v(sx - ux, yy + hh, sz - uz, 0, 1, ph, 1, sa);
+          n += 6;
+        }
+      }
+    }
+    if (!n) return null;
+    // цвет струй — от неба: днём светло-серые, ночью едва видны, в грозу — вспыхивают
+    const day = U.clamp((sky.amb[0] + sky.amb[1] + sky.amb[2]) / 1.1, 0.12, 1);
+    const base = kind === 1 ? [0.72, 0.78, 0.9] : kind === 2 ? [0.96, 0.97, 1] : [0.5, 0.48, 0.46];
+    const col = base.map((c, i) => (c * 0.6 + sky.hor[i] * 0.4) * (kind === 2 ? 0.35 + 0.65 * day : 0.3 + 0.7 * day));
+    return { a: new Float32Array(a), n, kind, dens: 0.03 + I * 0.05, col, flash };
+  }
+
   // ============================================================
   // Кадр
   // ============================================================
@@ -1266,8 +1350,18 @@
     }
     // небо и свет
     const w = E.Gm.weather();
-    const hs = { time: G.S.time, outdoor: !!m.outdoor, dim: m.dimName || null, weather: m.outdoor && !m.dimName ? w : null, season: season(), cold: m.region && m.region.t < 0.55, fullMoon: E.Gm.fullMoon(), nightland: m.tint === 'night' };
-    const sky = V3.lastSky = Object.assign({}, skyOf(m, hs));
+    // время на небе течёт плавно: между ходами мира солнце не стоит, долгие дела проматываются, а не прыгают
+    const sT = smoothTime(dt);
+    const hs = { time: sT, outdoor: !!m.outdoor, dim: m.dimName || null, weather: m.outdoor && !m.dimName ? w : null, season: season(), cold: m.region && m.region.t < 0.55, fullMoon: E.Gm.fullMoon(), nightland: m.tint === 'night' };
+    // погода сменяется не щелчком: тучи наползают, свет гаснет, дождь набирает силу
+    const WS = V3.wsky = V3.wsky && V3.wsky.map === m.key ? V3.wsky : { map: m.key, w: hs.weather, from: hs.weather, k: 1 };
+    if (WS.w !== hs.weather) { WS.from = WS.k < 0.5 ? WS.from : WS.w; WS.w = hs.weather; WS.k = 0; }
+    WS.k = Math.min(1, WS.k + dt / 14);
+    const sky0 = skyOf(m, hs);
+    const sky = V3.lastSky = WS.k < 1 ? lerpSky(skyOf(m, Object.assign({}, hs, { weather: WS.from })), sky0, WS.k * WS.k * (3 - 2 * WS.k)) : Object.assign({}, sky0);
+    // гроза: молния высвечивает всё на миг (дважды, с дрожью)
+    const flash = stormFlash(now, hs.weather === 'storm' || (WS.from === 'storm' && WS.k < 1) ? (hs.weather === 'storm' ? 1 : 1 - WS.k) : 0);
+    if (flash > 0) { sky.amb = sky.amb.map((v) => v + flash * 0.55); sky.zen = sky.zen.map((v) => v + flash * 0.35); sky.hor = sky.hor.map((v) => v + flash * 0.4); sky.fog = sky.hor; sky.cloudLit = (sky.cloudLit || sky.zen).map((v) => v + flash * 0.6); }
     if (FX3.fog != null && FX3.fog !== 1) sky.fogD = sky.fogD * FX3.fog;
     const rects = X.roofsOf(m);
     const inside = rects.find((r) => P.x >= r.rect.x && P.y >= r.rect.y && P.x < r.rect.x + r.rect.w && P.y < r.rect.y + r.rect.h && X.roofIntact(m, r.rect)) || null;
@@ -1292,7 +1386,7 @@
     V3.third = false;
     // огни: ближние к камере + факел
     const lights = [];
-    const dayK = m.outdoor ? U.clamp((Time.light(G.S.time) - 0.15) / 0.6, 0, 1) : 0;
+    const dayK = m.outdoor ? U.clamp((Time.light(Math.floor(sT)) - 0.15) / 0.6, 0, 1) : 0;
     for (const ms of meshes) for (const l of ms.lights) {
       const lx = ms.cd.ox + l.x - RO[0], lz = ms.cd.oz + l.z - RO[1], d = (lx - eye.x) ** 2 + (lz - eye.z) ** 2;
       if (d >= 900 || (l.day && dayK < 0.05) || (l.night && dayK > 0.6)) continue;
@@ -1392,8 +1486,19 @@
       for (const p of crowdOf(cd)) add(p.key, { c: p.c, f: 0 }, cd.ox + p.x + 0.5 - RO[0], cd.oz + p.y + 0.5 - RO[1], p.hd, K_ENT, 1);
     }
     // погода
-    let wx = null;
-    if (m.outdoor && !m.dimName && !inside) {
+    let wx = null, rain = null;
+    if (m.outdoor && !m.dimName) {
+      const PR = { rain: [1, 0.75], storm: [1, 1], snow: [2, 0.6], blizzard: [2, 1], blacksnow: [2, 0.7], ashrain: [3, 0.6] };
+      const pr = PR[hs.weather], pf = PR[WS.from];
+      // сила осадков плавно растёт и спадает
+      const tgt = pr ? pr[1] : 0;
+      const PS = V3.prec = V3.prec || { kind: pr ? pr[0] : 0, I: tgt };
+      if (pr && PS.kind !== pr[0]) { PS.I = Math.max(0, PS.I - dt / 3); if (PS.I <= 0) PS.kind = pr[0]; }
+      else { if (pr) PS.kind = pr[0]; PS.I += U.clamp(tgt - PS.I, -dt / 8, dt / 10); }
+      if (!pr && pf && PS.I > 0 && !PS.kind) PS.kind = pf[0];
+      if (PS.I > 0.01 && PS.kind && P3.rainOk()) rain = rainMesh(now, cam, m, gox, goz, PS.kind, PS.I, sky, flash);
+    }
+    if (m.outdoor && !m.dimName && !inside && !P3.rainOk()) {
       if (w === 'rain') wx = { kind: 1, dens: 0.08, col: [0.65, 0.72, 0.9] };
       else if (w === 'storm') wx = { kind: 1, dens: 0.14, col: [0.7, 0.75, 0.95] };
       else if (w === 'snow') wx = { kind: 2, dens: 0.05, col: [0.95, 0.97, 1] };
@@ -1445,7 +1550,7 @@
     // своё тело: видно, когда смотришь вниз (js/ui/body_gl.js)
     const BG = FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
-      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide, hideK,
+      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, rain, near, hide, hideK,
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0, hand25: FX3.hand === 3,
       // своё тело и то, что стоит перед тобой в мире (блюдо, пустая посуда) — с обычной глубиной
       body: BG || (HG && HG.world && HG.world.length) ? (BG ? BG.list : []).concat(HG && HG.world ? HG.world : []) : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,

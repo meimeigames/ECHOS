@@ -141,7 +141,7 @@
       const pl = tb.plate === 'board' ? (len + 0.3).toFixed(1) + '|board|' + Math.max(0.9, wid + 0.4).toFixed(1) : (Math.max(len, wid) + 0.25).toFixed(1) + '|' + tb.plate;
       c.table = { tb, box: bx, plate: tb.plate ? { b: '$plate|' + pl } : null, ut0: { b: '$ut|' + tb.u }, ut1: { b: '$ut|' + tb.u + '|' + tb.mc + '|' + (tb.mi || '') + '|' + tb.mk, _bite: 1 } };
       // ставится в мир: на стол или стойку впереди, а нет — на землю у ног (тогда садишься)
-      c.table.at = placeDish(Math.max(len, wid) * 0.09 + 0.05);
+      c.table.at = (H.placeHook && H.placeHook(it)) || placeDish(Math.max(len, wid) * 0.09 + 0.05);
       // каждый раз чуть по-разному: темп и места, откуда берёшь
       const j = () => (Math.random() - 0.5) * 0.035;
       c.ev = [0.3 + j(), 0.52 + j(), 0.74 + j()];
@@ -160,7 +160,8 @@
     c.fin = true;
     if (H.cur === c) H.cur = null;
     // пустая посуда остаётся там, где ела (уходит из мира, только когда ушёл далеко)
-    if (c.table && c.table.at) { H.left.push({ at: c.table.at, dish: c.stages[3], plate: c.table.plate, box: c.table.box, bowl: c.table.tb.bowl }); if (H.left.length > 4) H.left.shift(); }
+    // посуда своя (миска, котёл) — забираешь с собой; на месте остаётся только трактирная
+    if (c.table && c.table.at && !(c.it && (c.it.pot || c.it.vsB))) { H.left.push({ at: c.table.at, dish: c.stages[3], plate: c.table.plate, box: c.table.box, bowl: c.table.tb.bowl }); if (H.left.length > 4) H.left.shift(); }
     try { c.done(); } catch (e) { console.error(e); }
     UI.render && UI.render();
   };

@@ -321,8 +321,8 @@
     return { name, generic, food, hp, mp, th, fx, cures: [...cures], bad, drink: wet && !solid, hits, list: list.slice(), oven: !!opt.oven };
   };
   // готовое блюдо → миски
-  function bowls(r, burnt) {
-    const servings = Math.max(1, Math.min(4, Math.round(r.food / 42)));
+  function bowls(r, burnt, cap) {
+    const servings = Math.max(1, Math.min(cap || 4, Math.round(r.food / 42)));
     const out = [];
     const ingr = r.list.map(shortN).join(', ');
     const fxl = Object.keys(r.fx).map((k) => [k, r.fx[k]]);
@@ -362,7 +362,8 @@
       return r;
     }
     const P = G.P;
-    Gm.removeItem(it);
+    // из котла — по порции; из миски — миска освобождается (js/game/cookware.js)
+    if (CK.afterEat) CK.afterEat(it); else Gm.removeItem(it);
     let f = (it.food || 10) * Gm.fxMul('food');
     for (const s in P.eq) { const x = P.eq[s]; if (x && x.b === 'a_frostheart') f *= 0.5; }
     P.hunger = Math.min(100, P.hunger + f);
@@ -375,7 +376,7 @@
     if (it.bad && Math.random() < 0.3 * it.bad) { Gm.fx('nausea', 60); Gm.msg('Странное сочетание. Желудок не согласен.', '#c0a060'); }
     if (Gm.day() === P.startDay) P.flags.ate_first_day = 1;
     const sum = [it.heal ? 'ОЗ +' + it.heal : '', it.mp ? 'ОМ +' + it.mp : ''].filter(Boolean).join(', ');
-    Gm.msg((it.drink ? 'Ты пьёшь: ' : 'Ты ешь: ') + it.n.toLowerCase() + '.' + (sum ? ' (' + sum + ')' : ''), '#e8d8a8');
+    Gm.msg((it.drink ? 'Ты пьёшь: ' : 'Ты ешь: ') + (it.n0 || it.n).toLowerCase() + (it.pot ? ' прямо из ' + (CK.potGen ? CK.potGen(it.pot) : 'котла') : '') + '.' + (sum ? ' (' + sum + ')' : ''), '#e8d8a8');
     Gm.cnt('eaten'); Gm.cnt('dishes_eaten'); Gm.gain('eat');
     Gm.fire('eat', { item: it });
     Gm.calc();
@@ -463,34 +464,49 @@
     UI.list({ title: (oven ? 'Печь' : 'Котелок') + ' — что смешать', header: 'Сочетания узнаются, когда приготовишь. Вода — для похлёбки, каши и отвара.', items });
   };
   function cookMix(list, oven) {
-    const P = G.P;
     const need = {};
     for (const b of list) if (b !== 'water') need[b] = (need[b] || 0) + 1;
     for (const b in need) if (Gm.count(b) < need[b]) { Gm.msg('Не хватает: ' + nm(b).toLowerCase() + '.'); return; }
     const nw = list.filter((b) => b === 'water').length;
     if (nw > waterLeft()) { Gm.msg('Не хватает воды.'); return; }
+    // в чём готовить: своя посуда или та, что есть у огня (js/game/cookware.js)
+    const vs = CK.vesselFor ? CK.vesselFor(list, oven) : null;
+    if (CK.vesselFor && !vs) { Gm.msg(CK.vesselWhy ? CK.vesselWhy(list, oven) : 'Не в чем готовить.', '#e0a070'); return; }
     const pre = CK.preview(list, oven), soup = list.includes('water');
     const o = oven ? { type: 'hold', title: 'Печь — ' + (pre.generic ? 'что-то выйдет' : '…'), hint: 'Держи жар в печи: зажми — подкинуть дров, отпусти — пусть остывает. Хлеб — в окошке.', scene: 'oven', col: '#e8c080', zone: 0.3, speed: 0.75, rate: 1.2 }
       : soup ? { type: 'rhythm', title: 'Котелок', hint: 'Помешивай в такт: жми, когда ложка над чертой.', need: 5, tries: 3, speed: 0.95, col: '#e0c890', scene: 'soup' }
         : { type: 'hold', title: 'Сковорода', hint: 'Держи огонь: зажми — сильнее, отпусти — слабее. Еда — в окошке.', scene: 'fry', col: '#ffc070', zone: 0.3, speed: 0.8, rate: 1.2 };
-    play(o, 'cooked', (r) => {
-      for (const b in need) if (Gm.count(b) < need[b]) return;
-      for (const b in need) Gm.take(b, need[b]);
-      for (let i = 0; i < nw; i++) useWater();
-      const res = CK.make(list, { oven, q: r.ok ? r.q : 0.2 });
-      const out = bowls(res, !r.ok);
-      for (const it of out) Gm.give(it);
-      P.known = P.known || {};
-      P.known.dishes = P.known.dishes || {};
-      const fresh = res.hits.filter((h) => !P.known.dishes[h]);
-      for (const h of res.hits) if (!P.known.dishes[h]) P.known.dishes[h] = list.map(shortN).join(' + ');
-      Gm.msg((r.ok ? 'Готово: ' : 'Подгорело, но есть можно: ') + out[0].n.toLowerCase() + (out.length > 1 ? ' — ' + out.length + ' ' + U.plural(out.length, 'миска', 'миски', 'мисок') : '') + '.', r.ok ? '#e8d890' : '#e09070');
-      if (fresh.length && r.ok) Gm.msg('Новое сочетание: ' + fresh.join(', ') + '. Запомнилось.', '#ffe08a');
-      if (r.ok && r.q >= 0.85) Gm.msg('Мастерски! Вкус — как у бабушки.', '#ffe08a');
-      Gm.cnt('cooked'); Gm.cnt('dishes'); Gm.gain('craft'); Gm.xp(3 + out.length + fresh.length * 4);
-      Gm.endTurn(oven ? 40 : 20);
-    });
+    play(o, 'cooked', (r) => CK.finish(list, oven, r, { vessel: vs }));
   }
+  CK.cookMix = cookMix;
+  // приготовить: забрать продукты, сварить, разложить. r — итог работы руками { ok, q }
+  // opt.vessel — в чём варилось: { id, n, cap, own, wet } (js/game/cookware.js)
+  CK.finish = function (list, oven, r, opt) {
+    const P = G.P;
+    opt = opt || {};
+    const need = {};
+    for (const b of list) if (b !== 'water') need[b] = (need[b] || 0) + 1;
+    for (const b in need) if (Gm.count(b) < need[b]) return null;
+    const nw = list.filter((b) => b === 'water').length;
+    for (const b in need) Gm.take(b, need[b]);
+    for (let i = 0; i < nw; i++) useWater();
+    const res = CK.make(list, { oven, q: r.ok ? r.q : 0.2 });
+    const vs = opt.vessel || null;
+    const out = bowls(res, !r.ok, vs && vs.cap);
+    // разложить: в миски и на тарелки, остаток — в котле (js/game/cookware.js)
+    const served = CK.serve ? CK.serve(out, res, vs) : (out.forEach((it) => Gm.give(it)), { bowls: out.length, pot: 0 });
+    P.known = P.known || {};
+    P.known.dishes = P.known.dishes || {};
+    const fresh = res.hits.filter((h) => !P.known.dishes[h]);
+    for (const h of res.hits) if (!P.known.dishes[h]) P.known.dishes[h] = list.map(shortN).join(' + ');
+    Gm.msg((r.ok ? 'Готово: ' : 'Подгорело, но есть можно: ') + out[0].n.toLowerCase() + (served.text ? ' — ' + served.text : out.length > 1 ? ' — ' + out.length + ' ' + U.plural(out.length, 'миска', 'миски', 'мисок') : '') + '.', r.ok ? '#e8d890' : '#e09070');
+    if (fresh.length && r.ok) Gm.msg('Новое сочетание: ' + fresh.join(', ') + '. Запомнилось.', '#ffe08a');
+    if (r.ok && r.q >= 0.85) Gm.msg('Мастерски! Вкус — как у бабушки.', '#ffe08a');
+    Gm.cnt('cooked'); Gm.cnt('dishes'); Gm.gain('craft'); Gm.xp(3 + out.length + fresh.length * 4);
+    Gm.endTurn(oven ? 40 : 20);
+    return { res, out, served };
+  };
+  CK.waterLeft = waterLeft; CK.waterFree = waterFree; CK.isIngr = isIngr; CK.ovenNear = ovenNear; CK.shortN = shortN; CK.play = play; CK.roastAll = roastAll;
 
   // ---------- где взять ----------
   const SH = E.Dlg && E.Dlg.SHOP;

@@ -375,6 +375,54 @@ void main(){
   gl_FragColor = vec4(uCol, a);
 }`;
 
+  // ---------- осадки в мире: столбы косых струй над каждой клеткой вокруг героя ----------
+  // как в объёмном мире из кубиков: столб стоит над клеткой от земли (или крыши) до неба, струи
+  // бегут вниз по нему, у земли — брызги. aU: x — поперёк столба 0..1, y — высота в мире, z — зерно столба
+  // aK: 0 — столб, 1 — брызги (aU.z — фаза), aA — прозрачность (дальше — слабее)
+  const VS_RAIN = `
+attribute vec3 aP; attribute vec3 aU; attribute float aK; attribute float aA;
+uniform mat4 uVP; varying vec3 vU; varying float vK; varying float vA; varying float vD;
+uniform vec3 uCam;
+void main(){ vU = aU; vK = aK; vA = aA; vD = length(aP - uCam); gl_Position = uVP*vec4(aP, 1.0); }`;
+  const FS_RAIN = PREC + `
+varying vec3 vU; varying float vK; varying float vA; varying float vD;
+uniform float uTime; uniform float uKind; uniform vec3 uCol; uniform float uDens; uniform float uFlash;
+float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+void main(){
+  float a = 0.0;
+  if (vK > 0.5) {
+    // брызги: капля ударила — венчик разлетается и гаснет
+    vec2 q = vec2(vU.x*2.0 - 1.0, vU.y);
+    float ph = vU.z;
+    float r = length(vec2(q.x, (q.y - 0.05)*1.6));
+    float ring = smoothstep(0.12, 0.0, abs(r - (0.25 + ph*0.75)));
+    float drops = 0.0;
+    for (int i = 0; i < 4; i++) { float fi = float(i); float dx = (h1(fi + 3.0) - 0.5)*1.6*ph; float dy = ph*(1.2 - ph*1.3)*(0.6 + h1(fi)*0.6); drops += smoothstep(0.1, 0.0, length(vec2(q.x - dx, (q.y - dy)*1.3))); }
+    a = (ring*step(q.y, 0.25) + drops)*(1.0 - ph)*0.7;
+  } else if (uKind < 1.5) {
+    // дождь: шесть дорожек струй на столб, у каждой своя скорость и сдвиг
+    float lanes = 6.0, ln = floor(vU.x*lanes), sd = vU.z*13.7 + ln*3.1;
+    float cx = 0.25 + h1(sd)*0.5, fx = fract(vU.x*lanes);
+    float wdt = 0.07 + 0.03*h1(sd + 1.0);
+    float sp = 10.0 + h1(sd + 2.0)*4.0;
+    float yy = (vU.y + uTime*sp + h1(sd + 3.0)*7.0)/(0.8 + h1(sd + 4.0)*0.6);
+    float seg = fract(yy), on = step(h1(floor(yy) + sd), 0.3 + uDens*6.0);
+    float line = smoothstep(wdt, 0.0, abs(fx - cx));
+    a = line*on*smoothstep(0.0, 0.06, seg)*smoothstep(0.5, 0.15, seg)*0.8;
+  } else {
+    // снег и пепел: хлопья кружат и медленно опускаются
+    float cells = 5.0, ln = floor(vU.x*cells), sd = vU.z*11.3 + ln*5.7;
+    float yy = (vU.y + uTime*(0.9 + h1(sd)*0.6))/0.3, row = floor(yy);
+    float fx = fract(vU.x*cells) - 0.5 - sin(uTime*1.3 + row*1.7 + sd)*0.22, fy = fract(yy) - 0.5;
+    float on = step(h1(row*1.3 + sd), 0.25 + uDens*4.0);
+    a = on*smoothstep(0.14, 0.05, length(vec2(fx, fy*1.4)))*0.9;
+  }
+  if (uKind > 1.5) a *= smoothstep(1.2, 2.6, vD);
+  a *= vA*smoothstep(0.35, 1.2, vD);
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(uCol*(1.0 + uFlash*2.0), a);
+}`;
+
   // ---------- постобработка: всё, что крутится в «Настройках 3D» ----------
   // кадр рисуется в текстуру, а потом проходит через этот шейдер: цвет, палитра, свечение,
   // контур, резкость, зерно, строки старого экрана, виньетка, изгиб кинескопа
@@ -551,6 +599,7 @@ void main(){
     } catch (e) { console.warn('px3d shaders', e); gl = null; return (ok = false); }
     try { S.post = compile(VS_SKY, FS_POST); } catch (e) { console.warn('px3d post', e); S.post = null; }
     try { S.refl = compile(VS_SKY, FS_REFL); } catch (e) { console.warn('px3d refl', e); S.refl = null; }
+    try { S.rain = compile(VS_RAIN, FS_RAIN); S.rainBuf = gl.createBuffer(); } catch (e) { console.warn('px3d rain', e); S.rain = null; }
     try { S.h25 = compile(VS_SKY, FS_HAND25); } catch (e) { console.warn('px3d hand25', e); S.h25 = null; }
     S.depthExt = gl.getExtension('WEBGL_depth_texture');
     S.quad = gl.createBuffer();
@@ -658,6 +707,7 @@ void main(){
   P3.FX0 = FX0;
   P3.postOn = () => !!(S.post && S.sc && S.sc.ok);
   P3.supported = () => init();
+  P3.rainOk = () => !!(init() && S.rain);
   P3.canvas = () => cv;
   P3.shadows = true;
 
@@ -1019,6 +1069,23 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, f.dyn.n);
     }
     unbind(L);
+    // ---------- осадки в мире: прозрачные столбы, глубину не пишут ----------
+    if (f.rain && f.rain.n && S.rain) {
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
+      L = S.rain; gl.useProgram(L.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, S.rainBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, f.rain.a instanceof Float32Array ? f.rain.a : new Float32Array(f.rain.a), gl.DYNAMIC_DRAW);
+      const RS = 8 * 4;
+      gl.enableVertexAttribArray(L.a.aP); gl.vertexAttribPointer(L.a.aP, 3, gl.FLOAT, false, RS, 0);
+      gl.enableVertexAttribArray(L.a.aU); gl.vertexAttribPointer(L.a.aU, 3, gl.FLOAT, false, RS, 12);
+      gl.enableVertexAttribArray(L.a.aK); gl.vertexAttribPointer(L.a.aK, 1, gl.FLOAT, false, RS, 24);
+      gl.enableVertexAttribArray(L.a.aA); gl.vertexAttribPointer(L.a.aA, 1, gl.FLOAT, false, RS, 28);
+      gl.uniformMatrix4fv(L.u.uVP, false, mat); gl.uniform3f(L.u.uCam, ex, ey, ez);
+      gl.uniform1f(L.u.uTime, f.time); gl.uniform1f(L.u.uKind, f.rain.kind); gl.uniform3fv(L.u.uCol, f.rain.col); gl.uniform1f(L.u.uDens, f.rain.dens); gl.uniform1f(L.u.uFlash, f.rain.flash || 0);
+      gl.drawArrays(gl.TRIANGLES, 0, f.rain.n);
+      unbind(L);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+    }
     // ---------- рука от первого лица: поверх мира — у неё своя тонкая полоска глубины ----------
     if ((f.hand && f.hand.length) || (f.handDyn && f.handDyn.n)) {
       // 2.5D: рука — в свой маленький кадр (в 3 раза крупнее пиксель), потом поверх картинки
