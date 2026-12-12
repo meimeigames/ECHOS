@@ -1442,31 +1442,27 @@
       P3.bb(dyn, r, wx, gy, wz, scale || K_ENT, skyK == null ? 1 : skyK);
     };
     const skyKAt = (x, y) => { if (!m.outdoor) return 0; const tid = m.tiles[U.clamp(y, 0, m.h - 1) * m.w + U.clamp(x, 0, m.w - 1)]; return TL[tid].indoor ? 0.3 : 1; };
-    // вещи-«не-щиты» (сундуки, кровати, костры…)
-    for (const ms of meshes) for (const ob of ms.objs) {
-      const wx = ms.cd.ox + ob.x + 0.5 - RO[0], wz = ms.cd.oz + ob.y + 0.5 - RO[1];
-      if (Math.abs(wx - cam.x) > FARSPR || Math.abs(wz - cam.z) > FARSPR) continue;
-      add(ob.k, { c: ob.c, seed: ob.seed % 3, f: ob.k === 'campfire' || ob.k === 'hearth' || ob.k === 'flame3d' ? Math.floor(now / 160 + ob.x * 3) % 4 : 0, season: season() }, wx, wz, Math.PI / 2, K_ENT, ob.sky);
-    }
-    // вещи на земле
-    for (const it of m.items) { if (!G.vis[it.y * m.w + it.x] && (m.outdoor || Math.abs(it.x - P.x) + Math.abs(it.y - P.y) > 22)) continue; add(X.itemArt(it.it), {}, gox + it.x + 0.5 - RO[0], goz + it.y + 0.5 - RO[1], Math.PI / 2, K_ENT, skyKAt(it.x, it.y)); }
     // существа
     const reveal = G.revealUntil && G.turn < G.revealUntil;
     // на улице видно всех, кто не заслонён (заслоняет сама картинка); в подземелье — только в поле зрения
     const openAir = m.outdoor && !m.dimName;
-    for (const e of m.ents) {
-      if (e.dead) continue;
+    // одно существо; ox, oy — сдвиг его земли от твоей (у соседних земель), nb — оно в соседней земле
+    const drawEnt = (e, ox, oy, nb, near) => {
+      if (e.dead) return;
       // в подземелье видно всех поблизости: заслоняют стены, а не «туман неизведанного»
-      const vis = G.vis[e.y * m.w + e.x] || (openAir && !e.hidden && !e.asleep) || (!m.outdoor && !e.hidden && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) <= 26);
-      if (!vis && !(reveal && e.kind !== 'npc')) continue;
-      const s = X.track(e.id, e.x, e.y, now);
+      const vis = nb ? openAir && !e.hidden && !e.asleep : G.vis[e.y * m.w + e.x] || (openAir && !e.hidden && !e.asleep) || (!m.outdoor && !e.hidden && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) <= 26);
+      if (!vis && !(reveal && e.kind !== 'npc' && !nb)) return;
+      const lx = ox + e.x, ly = oy + e.y;
+      if (nb && (Math.abs(gox + lx + 0.5 - RO[0] - cam.x) > FARSPR || Math.abs(goz + ly + 0.5 - RO[1] - cam.z) > FARSPR)) return;
+      // след — в клетках твоей земли: перешёл границу — идёт дальше, без скачка
+      const s = X.track(e.id, lx, ly, now);
       const [ex, ey, moving] = X.curPos(s, now);
       let hd = V3.head.get(e.id);
       const prev = V3.head.get('p' + e.id);
-      if (prev && (prev[0] !== e.x || prev[1] !== e.y)) { hd = Math.atan2(e.y - prev[1], e.x - prev[0]); V3.head.set(e.id, hd); }
-      V3.head.set('p' + e.id, [e.x, e.y]);
+      if (prev && (prev[0] !== lx || prev[1] !== ly)) { hd = Math.atan2(ly - prev[1], lx - prev[0]); V3.head.set(e.id, hd); }
+      V3.head.set('p' + e.id, [lx, ly]);
       // стоящий рядом житель смотрит на героя
-      if (hd == null || (e.hostile || e.hostileToP) && !moving || (e.kind === 'npc' && !moving && !e.asleep && Math.abs(e.x - P.x) + Math.abs(e.y - P.y) <= 3)) hd = Math.atan2(P.y - e.y, P.x - e.x);
+      if (hd == null || (e.hostile || e.hostileToP) && !moving || (e.kind === 'npc' && !moving && !e.asleep && Math.abs(lx - P.x) + Math.abs(ly - P.y) <= 3)) hd = Math.atan2(P.y - ly, P.x - lx);
       const base = X.entArt(e), ev = UI.entVar ? UI.entVar(e) : null;
       const key = ev ? base + '~' + ev : base;
       const always = X.ALWAYS.has(base) || base.startsWith('b_');
@@ -1477,12 +1473,32 @@
       let c = e.c;
       if (e.kind === 'npc' && e.hostile) c = '#e07060';
       const hit = G.hitEnt === e.id && now - (G.hitEntT || 0) < 160;
-      add(key, { c, f, moving, mode, hit, eid: e.id }, gox + ex + 0.5 - RO[0], goz + ey + 0.5 - RO[1], hd, K_ENT, skyKAt(e.x, e.y));
+      add(key, { c, f, moving, mode, hit, eid: e.id, must: near }, gox + ex + 0.5 - RO[0], goz + ey + 0.5 - RO[1], hd, K_ENT, nb ? 1 : skyKAt(e.x, e.y));
+    };
+    // соседние земли живут вместе с твоей: их люди и звери видны и ходят (js/world/seamless.js)
+    const liveNb = over && E.Seam ? E.Seam.liveNear() : [];
+    // ближние — первыми: если кадр не успевает нарисовать всех, новые картинки получают те, кто рядом
+    const ents = [];
+    const pcx = cam.x + RO[0] - gox, pcz = cam.z + RO[1] - goz;
+    for (const e of m.ents) ents.push([e, 0, 0, false, Math.abs(e.x - pcx) + Math.abs(e.y - pcz)]);
+    for (const o of liveNb) { const [ox, oy] = E.Seam.offOf(o, m); for (const e of o.ents) ents.push([e, ox, oy, true, Math.abs(ox + e.x - pcx) + Math.abs(oy + e.y - pcz)]); }
+    ents.sort((a, b) => a[4] - b[4]);
+    // кто в паре десятков шагов — рисуется всегда, даже когда кадр уже не успевает (иначе люди «появляются» не сразу)
+    let nMust = 0;
+    for (const q of ents) drawEnt(q[0], q[1], q[2], q[3], q[4] < 20 && nMust++ < 24);
+    // вещи — после существ: если кадр не успевает, новые картинки сначала у живых, а не у бочек и костров
+    // вещи-«не-щиты» (сундуки, кровати, костры…)
+    for (const ms of meshes) for (const ob of ms.objs) {
+      const wx = ms.cd.ox + ob.x + 0.5 - RO[0], wz = ms.cd.oz + ob.y + 0.5 - RO[1];
+      if (Math.abs(wx - cam.x) > FARSPR || Math.abs(wz - cam.z) > FARSPR) continue;
+      add(ob.k, { c: ob.c, seed: ob.seed % 3, f: ob.k === 'campfire' || ob.k === 'hearth' || ob.k === 'flame3d' ? Math.floor(now / 160 + ob.x * 3) % 4 : 0, season: season() }, wx, wz, Math.PI / 2, K_ENT, ob.sky);
     }
+    // вещи на земле
+    for (const it of m.items) { if (!G.vis[it.y * m.w + it.x] && (m.outdoor || Math.abs(it.x - P.x) + Math.abs(it.y - P.y) > 22)) continue; add(X.itemArt(it.it), {}, gox + it.x + 0.5 - RO[0], goz + it.y + 0.5 - RO[1], Math.PI / 2, K_ENT, skyKAt(it.x, it.y)); }
     // в соседних посёлках тоже живут: издали видно людей на площадях и улицах
     if (over) for (const ms of meshes) {
       const cd = ms.cd;
-      if (cd.m === m) continue;
+      if (cd.m === m || liveNb.some((o) => o.key === cd.key)) continue;
       for (const p of crowdOf(cd)) add(p.key, { c: p.c, f: 0 }, cd.ox + p.x + 0.5 - RO[0], cd.oz + p.y + 0.5 - RO[1], p.hd, K_ENT, 1);
     }
     // погода

@@ -333,11 +333,16 @@
   }
   // название земли, когда входишь в неё: разреженные золотые буквы и строка под ними
   let lastPlace = null, placeT = 0, placeA = '', placeB = '';
+  const shownAt = new Map();
   function drawTitle(ctx, t, v, fpx) {
     const nm = UI.placeName ? UI.placeName() : '';
     if (nm !== lastPlace) {
       const first = lastPlace === null;
       lastPlace = nm; const parts = nm.split(' · ');
+      // туда-сюда через границу название не вспыхивает каждый раз: только если давно его не видел
+      const seen = shownAt.get(nm);
+      shownAt.set(nm, v.now);
+      if (!first && seen != null && v.now - seen < 600000) return;
       placeA = parts[0]; placeB = parts.slice(1).join(' · ');
       placeT = first ? v.now - 1500 : v.now;
     }

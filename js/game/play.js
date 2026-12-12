@@ -55,9 +55,8 @@
   // ---------- карты ----------
   G.mapExplored = () => G.map.ex;
   function getDyn(key) { return G.S.maps[key]; }
-  Gm.loadMap = function (key, px, py, how) {
-    const P = G.P;
-    if (G.map) Gm.leaveMap();
+  // карта по ключу: из памяти или заново (с тем, что на ней поменяли)
+  Gm.obtainMap = function (key, shadow) {
     let m = G.cache.get(key);
     if (!m) {
       m = MG.build(key);
@@ -71,16 +70,33 @@
         if (!dyn.ex) dyn.ex = new Uint8Array(m.w * m.h);
       } else {
         dyn = { t: {}, it: m.items, ch: m.chests, f: {}, ex: new Uint8Array(m.w * m.h), v: 0, tmp: {} };
-        G.S.maps[key] = dyn;
+        // соседняя земля, которую только видно, в сохранение не пишется, пока туда не придёшь
+        if (!shadow) G.S.maps[key] = dyn;
       }
       dyn.tmp = dyn.tmp || {};
       m.dyn = dyn;
       m.ex = dyn.ex;
       G.cache.set(key, m);
-      if (G.cache.size > 10) { const first = G.cache.keys().next().value; if (first !== key) G.cache.delete(first); }
+      // лишнее из памяти — но не то, где стоишь, и не живые соседние земли (их жители ещё ходят)
+      if (G.cache.size > 24) for (const k of G.cache.keys()) { const o = G.cache.get(k); if (k !== key && o !== G.map && !(o.live && G.near && G.near.has(k))) { G.cache.delete(k); break; } }
     }
-    m.ents = [];
-    m.occ = new Map();
+    return m;
+  };
+  // сколько земля «помнит» своих жителей без тебя: соседние земли живут, пока ты рядом
+  Gm.LIVE_TTL = 240;
+  Gm.loadMap = function (key, px, py, how) {
+    const P = G.P;
+    if (G.map) Gm.leaveMap();
+    const m = Gm.obtainMap(key);
+    if (!G.S.maps[key]) G.S.maps[key] = m.dyn;
+    // земля, где жители уже есть (ты был тут только что или видел её из соседней) — те же люди и звери, без «пересоздания»
+    const keep = how !== 'start' && how !== 'load' && m.live && m.ents && G.S.time - (m.liveT || -1e9) < Gm.LIVE_TTL;
+    if (keep) {
+      m.ents = m.ents.filter((e) => !e.dead && !e.ally && e.kind !== 'ally');
+      m.occ = new Map();
+      for (const e of m.ents) m.occ.set(e.y * m.w + e.x, e);
+    } else { m.ents = []; m.occ = new Map(); }
+    m.kept = keep;
     G.map = m;
     G.vis = new Uint8Array(m.w * m.h);
     P.mapKey = key;
@@ -90,17 +106,19 @@
     injectTemps(m);
     dynamicTiles(m);
     const since = G.S.time - (m.dyn.v || -1e9);
-    Ent.populate();
-    spawnMerchants(m);
-    for (const pl of m.npcsPlaced) if (Gm.nalive(pl.id) && (!m.dimName || m.dimName === 'moon' || m.dimName === 'spirit' || m.dimName === 'sea')) { const n = Gm.npc(pl.id); if (n.special === 'forestchild' && Ent.place(pl.id, Gm.hour()) === 'gone') continue; Gm.addEnt(Ent.npc(pl.id, pl.x, pl.y)); }
-    if (m.dimName === 'spirit') spawnGhosts(m);
-    spawnLairs(m);
-    spawnMonsters(m, since);
+    if (keep) {
+      // кто стоит там, где ты появляешься, — отходит в сторону
+      const o = m.occ.get(P.y * m.w + P.x);
+      if (o) { m.occ.delete(P.y * m.w + P.x); const q = Ent.freeNear(P.x, P.y); if (q) { o.x = q.x; o.y = q.y; m.occ.set(q.y * m.w + q.x, o); } else m.ents.splice(m.ents.indexOf(o), 1); }
+      spawnLairs(m);
+    } else populateCore(m, since, true);
     // спутники
     for (const pet of P.pets) Gm.spawnAlly(pet.tpl, 999999, P.level);
     for (const a of (G.carryAllies || [])) { a.x = P.x; a.y = P.y; Gm.addEnt(a); }
     G.carryAllies = [];
     m.dyn.v = G.S.time;
+    m.live = m.kind === 'over'; m.liveT = G.S.time; m.shadow = 0;
+    m.keptIds = keep ? new Set(m.ents.map((e) => e.id)) : null;
     // учёт
     if (m.kind === 'over' && m.rid != null) {
       if (!P.known.regions[m.rid]) {
@@ -120,6 +138,24 @@
     Gm.storyHook('enter', { map: m });
     if (how !== 'start' && how !== 'load') Gm.describeArrival(m, how);
   };
+  // заселить карту G.map: поселенцы, торговцы, отмеченные жители, звери; full — ещё логова боссов и духи
+  function populateCore(m, since, full) {
+    Ent.populate();
+    spawnMerchants(m);
+    const busy = G.near ? Gm.nearNpcIds(m) : null;
+    for (const pl of m.npcsPlaced) if (Gm.nalive(pl.id) && (!busy || !busy.has(pl.id)) && (!m.dimName || m.dimName === 'moon' || m.dimName === 'spirit' || m.dimName === 'sea')) { const n = Gm.npc(pl.id); if (n.special === 'forestchild' && Ent.place(pl.id, Gm.hour()) === 'gone') continue; Gm.addEnt(Ent.npc(pl.id, pl.x, pl.y)); }
+    if (full && m.dimName === 'spirit') spawnGhosts(m);
+    if (full) spawnLairs(m);
+    spawnMonsters(m, since);
+  }
+  Gm.populateCore = populateCore;
+  // жители с именем, что уже ходят по другой живой земле (перешли границу) — второй раз их не ставить
+  Gm.nearNpcIds = function (m) {
+    const s = new Set();
+    if (G.near) for (const k of G.near) { const o = G.cache.get(k); if (o && o !== m && o.live && o.ents) for (const e of o.ents) if (e.npc != null && !e.dead) s.add(e.npc); }
+    if (G.map && G.map !== m && G.map.ents) for (const e of G.map.ents) if (e.npc != null && !e.dead) s.add(e.npc);
+    return s;
+  };
   Gm.leaveMap = function () {
     const m = G.map;
     if (!m) return;
@@ -127,7 +163,10 @@
     for (const e of m.ents) if (e.boss) { const b = G.W.bossById[e.boss]; if (b && b.sp.k === 'once') (G.S.boss[e.boss] = G.S.boss[e.boss] || {}).gone = 1; }
     // союзники идут следом
     G.carryAllies = m.ents.filter((e) => e.ally && !G.P.pets.some((p) => p.tpl === e.tpl && e.until > 1e10) && e.until > G.S.time);
+    // союзники и питомцы уходят с тобой: в оставленной земле их больше нет (она живёт дальше без тебя)
+    m.ents = m.ents.filter((e) => !e.ally && e.kind !== 'ally');
     m.dyn.v = G.S.time;
+    m.liveT = G.S.time;
   };
   Gm.describeArrival = function (m, how) {
     if (m.kind === 'over' && m.region) {
