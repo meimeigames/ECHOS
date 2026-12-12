@@ -77,9 +77,10 @@
     };
     const pd = (ev) => {
       if (UI.top() !== s || finished) return;
-      const [px, py] = cellOf(ev), t = UI.t, cx = px / t.cw, cy = py / t.ch;
-      const b = btnRects.find((q) => cx >= q.x && cx < q.x + q.w && cy >= q.y && cy < q.y + 1);
+      const [px, py] = cellOf(ev);
+      const b = btnRects.find((q) => px >= q.x && px < q.x + q.w && py >= q.y && py < q.y + q.h);
       if (b) { held[b.id] = true; ptr[ev.pointerId] = b.id; tap(b.id); return; }
+      if (s.d3) { const cell = UI.MGP3.pick(g, px, py); if (cell && GM.cellTap) { GM.cellTap(g, cell.q, cell.r, api); UI.render(); } return; }
       if (area && GM.click && px >= area.x && px < area.x + area.w && py >= area.y && py < area.y + area.h) { GM.click(g, (px - area.x) / area.w, (py - area.y) / area.h, api); UI.render(); }
     };
     const pu = (ev) => { const id = ptr[ev.pointerId]; if (id) { delete ptr[ev.pointerId]; held[id] = false; if (GM.up) GM.up(g, id, api); } };
@@ -89,6 +90,13 @@
     const s = {
       name: 'minigame', full: true, mg: o.play,
       draw(t) {
+        // объёмная сцена на весь экран — как у остальных мини-игр (UI.MG3_OFF = true — плоский вид)
+        s.d3 = !!(UI.MGP3 && UI.MGP3.has(o.play) && !UI.MG3_OFF);
+        if (s.d3) {
+          t.hot(0, 0, t.cols, t.rows, () => {});
+          t.post.push((ctx) => { try { btnRects = UI.MGP3.frame(ctx, t, o, g, st, held, GM, performance.now()) || btnRects; } catch (e) { if (window.console) console.warn('mgplay3d', e); } });
+          return;
+        }
         // на весь экран: тёмный фон, посередине — окно дела
         for (let yy = 0; yy < t.rows; yy++) t.text(0, yy, ' '.repeat(t.cols), COL.faint, COL.bg);
         const W = Math.min(t.cols - 2, 92), H = Math.min(t.rows - 1, 32);
@@ -110,7 +118,7 @@
           t.text(bx, by, ' '.repeat(bw), COL.text, on ? '#5a4c70' : '#2a2432');
           t.text(bx + pad, by, lab, on ? '#fff0c0' : COL.accent, on ? '#5a4c70' : '#2a2432');
           t.hot(bx, by, bw, 1, () => {}, b.tip ? { tip: () => [b.tip] } : undefined);
-          btnRects.push({ id: b.id, x: bx, y: by, w: bw }); bx += bw + gap;
+          btnRects.push({ id: b.id, x: bx * t.cw, y: by * t.ch, w: bw * t.cw, h: t.ch }); bx += bw + gap;
         }
         t.text(x0 + W - 17, y0 + H - 1, ' Esc — бросить ', COL.faint, COL.panel);
         const top = y0 + 1 + lines.length;
@@ -457,8 +465,9 @@
     },
     click(g, fx, fy, api) {
       const q = clamp(Math.floor((fx - 0.1) / 0.8 * g.C), 0, g.C - 1), r = clamp(Math.floor((fy - 0.08) / 0.84 * g.R), 0, g.R - 1);
-      if (g.cur.q === q && g.cur.r === r) this.hit(g, api); else { g.cur.q = q; g.cur.r = r; }
+      this.cellTap(g, q, r, api);
     },
+    cellTap(g, q, r, api) { if (g.cur.q === q && g.cur.r === r) this.hit(g, api); else { g.cur.q = q; g.cur.r = r; } },
     near(g, cc, k) { let n = 0; for (let dr = -1; dr <= 1; dr++) for (let dq = -1; dq <= 1; dq++) { if (!dq && !dr) continue; const z = g.at(cc.q + dq, cc.r + dr); if (z && !z.broken && z[k]) n++; } return n; },
     hit(g, api) {
       const cc = g.at(g.cur.q, g.cur.r);
@@ -550,8 +559,9 @@
     click(g, fx, fy, api) {
       const gy0 = 0.3, q = clamp(Math.floor((fx - 0.12) / 0.76 * g.C), 0, g.C - 1), r = Math.floor((fy - gy0) / 0.66 * g.R);
       if (r < 0 || r >= g.R) return;
-      if (g.cur.q === q && g.cur.r === r) this.dig(g, api); else { g.cur.q = q; g.cur.r = r; }
+      this.cellTap(g, q, r, api);
     },
+    cellTap(g, q, r, api) { if (g.cur.q === q && g.cur.r === r) this.dig(g, api); else { g.cur.q = q; g.cur.r = r; } },
     reveal(g, cc) { for (const [dq, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const z = g.at(cc.q + dq, cc.r + dr); if (z) { z.known = true; if (z.root) z.seen = true; } } },
     tight(g) {
       // доля корня, который ещё держит плотная земля

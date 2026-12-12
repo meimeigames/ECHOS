@@ -659,5 +659,15 @@
       t.post.push((ctx) => { try { frame(ctx, t, o, st, holding(), performance.now()); } catch (e) { c = null; if (window.console) console.warn('mg3d', e); } });
     },
     scenes: () => Object.keys(TIM).concat(Object.keys(HOLD), Object.keys(RHY), ['gem', 'runes']),
+    // набор для других сцен (промысел руками — js/ui/mgplay3d.js): та же камера, свет, тела и частицы
+    kit: {
+      begin(ctx, t, cam) { c = ctx; W = t.cols * t.cw; H = t.rows * t.ch; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; if (cam) C = camera(cam[0], cam[1], cam[2]); return { W, H }; },
+      cam(eye, tg, fk) { C = camera(eye, tg, fk); return C; },
+      end() { c = null; },
+      get c() { return c; }, get W() { return W; }, get H() { return H; }, get C() { return C; }, LIGHT,
+      P, sc, path, fillP, shadeOf, box, cyl, disc, ring3, sphere, stone, flower, line3, glowAt, glow3, flame, sprite, LIB,
+      sky, horizon, groundFill, hills, tree, tufts, stars, wallStones, vignette, burst, parts, bgCanvas, txt, rr,
+      clamp, lerp, hex, tone, rgba, rng, sub, dot, cross, norm,
+    },
   };
 })(window.EOF);
