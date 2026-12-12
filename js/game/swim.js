@@ -58,7 +58,7 @@
   // Мокрому в холод холоднее: к холоду места прибавляется до целой ступени; в прохладу (север, ночь, зима)
   // насквозь мокрого начинает знобить, даже если сухому было бы терпимо.
   const D = E.D;
-  if (D.effects && !D.effects.soaked) D.effects.soaked = { id: 'soaked', n: 'Промок[|ла]', kind: 'state', d: 'Одежда мокрая и липнет к телу. В холод мёрзнешь сильнее. Обсохнуть — у огня или под крышей.' };
+  if (D.effects && !D.effects.soaked) D.effects.soaked = { id: 'soaked', n: 'Мокрая одежда', kind: 'state', d: 'Одежда мокрая и липнет к телу. В холод мёрзнешь сильнее. Обсохнуть — у огня или под крышей.' };
   const wetCold = () => { const w = (G.P && G.P.wet) || 0; return w > 60 ? 1 : w > 25 ? 0.5 : 0; };
   const cool = () => { const m = G.map; if (!m || !m.outdoor) return false; const b = D.biomes[m.biome] || {}; if (b.hot || /desert|savanna|volcan|ash/.test(m.biome || '')) return false; return (m.region && m.region.t < 0.5) || Gm.season() === 3 || (Gm.night() && Gm.season() !== 1); };
   const cl0 = Gm.coldLevel;
