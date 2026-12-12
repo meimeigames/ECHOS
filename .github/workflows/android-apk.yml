@@ -55,7 +55,7 @@ jobs:
           for f in $A/res/drawable*/splash.png; do
             case "$f" in *port*) cp mobile/splash_port.png "$f" ;; *) cp mobile/splash_land.png "$f" ;; esac
           done
-          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.1.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.2.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
           # подпись — всегда одним ключом (mobile/debug.keystore), иначе новая версия не встанет поверх старой
           cat >> android/app/build.gradle <<'GRADLE'
@@ -85,16 +85,16 @@ jobs:
 
       - name: Name it
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk EchoesOfTheFall.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Infiniteventum.apk
           # проверка: подписано нашим ключом
           keytool -exportcert -keystore mobile/debug.keystore -storepass android -alias androiddebugkey > our.der
-          python3 -c "import sys; a=open('EchoesOfTheFall.apk','rb').read(); c=open('our.der','rb').read(); sys.exit(0 if c in a else 'APK подписан не нашим ключом')"
+          python3 -c "import sys; a=open('Infiniteventum.apk','rb').read(); c=open('our.der','rb').read(); sys.exit(0 if c in a else 'APK подписан не нашим ключом')"
 
       - name: Keep the build
         uses: actions/upload-artifact@v4
         with:
-          name: EchoesOfTheFall-Android
-          path: EchoesOfTheFall.apk
+          name: Infiniteventum-Android
+          path: Infiniteventum.apk
           if-no-files-found: error
 
       - name: Publish download
@@ -106,10 +106,10 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           git tag -f "$TAG"
           git push -f origin "refs/tags/$TAG"
-          TITLE="Echoes of the Fall для Android"
+          TITLE="Infiniteventum для Android"
           NOTES="Сборка из коммита $SHA.
 
-          - **EchoesOfTheFall.apk** — скачай на телефон и открой. Android попросит разрешить установку из этого источника (браузера или «Файлов») — разреши.
+          - **Infiniteventum.apk** — скачай на телефон и открой. Android попросит разрешить установку из этого источника (браузера или «Файлов») — разреши.
           - Игра идёт горизонтально и во весь экран: слева джойстик, правым пальцем — оглядеться, справа — удар, «E», прыжок.
           - Новая версия ставится поверх старой, сохранения остаются."
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -117,4 +117,5 @@ jobs:
           else
             gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          gh release upload "$TAG" EchoesOfTheFall.apk --clobber
+          gh release delete-asset "$TAG" EchoesOfTheFall.apk -y 2>/dev/null || true # файл под прежним именем игры
+          gh release upload "$TAG" Infiniteventum.apk --clobber

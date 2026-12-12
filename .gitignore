@@ -1,4 +1,13 @@
+# зависимости и сборки
 node_modules/
 dist/
 www/
 android/
+# системный мусор и редакторы
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+.vscode/
+.idea/

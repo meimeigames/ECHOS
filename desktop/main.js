@@ -1,7 +1,14 @@
-// Echoes of the Fall для Windows: та же игра из index.html в своём окне, без браузера и без сети.
-// Сохранения лежат в папке пользователя (%APPDATA%\Echoes of the Fall), а не рядом с .exe.
+// Infiniteventum для Windows: та же игра из index.html в своём окне, без браузера и без сети.
+// Сохранения лежат в папке пользователя (%APPDATA%\Infiniteventum), а не рядом с .exe.
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+// игра звалась «Echoes of the Fall»: у кого уже есть сохранения в старой папке — играем с ними же
+try {
+  const old = path.join(app.getPath('appData'), 'Echoes of the Fall');
+  if (fs.existsSync(old)) app.setPath('userData', old);
+} catch (e) { /* нет старой папки — новая по имени игры */ }
 
 if (!app.requestSingleInstanceLock()) app.quit(); // два окна перетирали бы одно сохранение
 
@@ -15,7 +22,7 @@ function create() {
   win = new BrowserWindow({
     width: 1400, height: 880, minWidth: 760, minHeight: 540,
     backgroundColor: '#0b0b10',
-    title: 'Echoes of the Fall',
+    title: 'Infiniteventum',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     show: false,

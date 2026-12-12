@@ -1,5 +1,5 @@
 'use strict';
-// ECHOES OF THE FALL — базовые утилиты: детерминированный RNG, шум, текст, цвета.
+// INFINITEVENTUM — базовые утилиты: детерминированный RNG, шум, текст, цвета.
 window.EOF = window.EOF || {};
 (function (E) {
   const U = E.U = {};

@@ -161,160 +161,54 @@
   }
 
   // ---------- заставка ----------
-  let tcache = null;
-  function ridge(ctx, W, H, base, amp, seed, col, step) {
-    let s = seed;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    const pts = [], n = Math.ceil(W / step) + 2;
-    // сумма октав: крупные вершины + мелкая щербатость
-    const o = [[rnd() * 9, 0.004], [rnd() * 9, 0.011], [rnd() * 9, 0.031], [rnd() * 9, 0.09]];
-    for (let i = 0; i < n; i++) {
-      const x = i * step;
-      let h = 0;
-      h += Math.sin(x * o[0][1] + o[0][0]) * 0.55 + Math.sin(x * o[1][1] + o[1][0]) * 0.28;
-      h += Math.abs(Math.sin(x * o[2][1] + o[2][0])) * 0.22 + Math.sin(x * o[3][1] + o[3][0]) * 0.05;
-      pts.push([x, base - h * amp]);
-    }
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (const p of pts) ctx.lineTo(p[0], p[1]);
-    ctx.lineTo(W, H); ctx.closePath();
-    ctx.fillStyle = col; ctx.fill();
-    return pts;
+  // где логотип и подпись (меню ставится ниже — js/ui/screens.js)
+  function titleLayout(W, H) {
+    const lw = Math.min(W * 0.8, H * 1.35, 1250), ly = Math.max(lw * 0.19, H * 0.22);
+    return { lw, ly, subY: ly + lw * 0.135 };
   }
-  function titleBg(W, H) {
-    const cv = document.createElement('canvas'); cv.width = Math.max(1, W); cv.height = Math.max(1, H);
-    const c = cv.getContext('2d');
-    const sky = c.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#04050b'); sky.addColorStop(0.35, '#0f1024'); sky.addColorStop(0.62, '#2a1a34'); sky.addColorStop(0.78, '#4a2430'); sky.addColorStop(1, '#120a10');
-    c.fillStyle = sky; c.fillRect(0, 0, W, H);
-    // звёзды
-    let sd = 99;
-    const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    for (let i = 0; i < W * H / 2200; i++) {
-      const x = rnd() * W, y = rnd() * H * 0.6, r = rnd() < 0.08 ? 1.4 : 0.7;
-      c.globalAlpha = 0.25 + rnd() * 0.6 * (1 - y / (H * 0.6)); c.fillStyle = rnd() < 0.2 ? '#ffd8b0' : '#d8e0ff';
-      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-    }
-    c.globalAlpha = 1;
-    // луна
-    const mx = W * 0.83, my = H * 0.17, mr = Math.max(14, H * 0.065);
-    const halo = c.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 6);
-    halo.addColorStop(0, 'rgba(255,220,190,0.28)'); halo.addColorStop(0.3, 'rgba(200,150,170,0.09)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = halo; c.fillRect(0, 0, W, H);
-    const mg = c.createRadialGradient(mx - mr * 0.35, my - mr * 0.35, mr * 0.1, mx, my, mr);
-    mg.addColorStop(0, '#fff6e6'); mg.addColorStop(0.7, '#e8d0b8'); mg.addColorStop(1, '#b89a8a');
-    c.fillStyle = mg; c.beginPath(); c.arc(mx, my, mr, 0, 7); c.fill();
-    c.fillStyle = 'rgba(120,90,90,0.25)';
-    for (const [dx, dy, r] of [[-0.3, 0.1, 0.22], [0.25, -0.2, 0.15], [0.1, 0.35, 0.12], [-0.05, -0.4, 0.08]]) { c.beginPath(); c.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 7); c.fill(); }
-    // горы: дальние светлее, в дымке
-    const layers = [[0.6, 0.16, 11, '#2c2340', 6], [0.68, 0.14, 23, '#211a30', 5], [0.77, 0.12, 37, '#161222', 4], [0.88, 0.1, 51, '#0b0910', 3]];
-    layers.forEach((L, k) => {
-      const pts = ridge(c, W, H, H * L[0], H * L[1], L[2], L[3], L[4]);
-      // светлый край хребта от луны
-      c.strokeStyle = 'rgba(255,200,180,' + (0.12 - k * 0.025) + ')'; c.lineWidth = 1;
-      c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke();
-      const fog = c.createLinearGradient(0, H * (L[0] - 0.05), 0, H * (L[0] + 0.12));
-      fog.addColorStop(0, 'rgba(90,60,90,0)'); fog.addColorStop(0.6, 'rgba(90,60,90,' + (0.18 - k * 0.03) + ')'); fog.addColorStop(1, 'rgba(90,60,90,0)');
-      c.fillStyle = fog; c.fillRect(0, H * (L[0] - 0.05), W, H * 0.17);
-      if (k === 2) {
-        // разрушенная башня на холме
-        const tx = W * 0.2, ty = H * 0.72, tw = H * 0.05, th = H * 0.2;
-        c.fillStyle = '#100c18';
-        c.beginPath(); c.moveTo(tx - tw, ty); c.lineTo(tx - tw * 0.8, ty - th); c.lineTo(tx - tw * 0.45, ty - th * 1.08); c.lineTo(tx - tw * 0.2, ty - th * 0.93);
-        c.lineTo(tx + tw * 0.1, ty - th * 1.0); c.lineTo(tx + tw * 0.35, ty - th * 0.82); c.lineTo(tx + tw * 0.8, ty - th * 0.86); c.lineTo(tx + tw, ty); c.closePath(); c.fill();
-        c.fillStyle = 'rgba(255,170,90,0.85)';
-        for (const [wx, wy] of [[-0.3, 0.5], [0.3, 0.35], [-0.1, 0.72]]) c.fillRect(tx + wx * tw, ty - th * wy, Math.max(2, tw * 0.14), Math.max(3, tw * 0.25));
-        const wg = c.createRadialGradient(tx, ty - th * 0.5, 0, tx, ty - th * 0.5, th * 0.6); wg.addColorStop(0, 'rgba(255,150,80,0.12)'); wg.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = wg; c.fillRect(tx - th, ty - th * 1.2, th * 2, th * 1.4);
-      }
-    });
-    // сухие деревья по краям
-    const tree = (x, y, h, a, d) => {
-      if (d <= 0 || h < 2) return;
-      const x2 = x + Math.sin(a) * h, y2 = y - Math.cos(a) * h;
-      c.lineWidth = Math.max(1, d * 1.3); c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke();
-      tree(x2, y2, h * 0.72, a - 0.45 + rnd() * 0.2, d - 1); tree(x2, y2, h * 0.68, a + 0.4 + rnd() * 0.2, d - 1);
-    };
-    c.strokeStyle = '#06040a'; c.lineCap = 'round';
-    tree(W * 0.05, H, H * 0.14, 0.12, 6); tree(W * 0.95, H, H * 0.16, -0.15, 6); tree(W * 0.87, H, H * 0.09, 0.2, 5);
-    return cv;
-  }
-  const embers = [];
+  // главное меню: абстрактный живой фон (js/ui/menubg.js), логотип с анимацией (js/ui/logo.js), строки меню
   function titlePaint(ctx, t, o) {
     const W = Math.round(t.cols * t.cw), H = Math.round(t.rows * t.ch), now = o.now, cw = t.cw, ch = t.ch;
-    if (!tcache || tcache.W !== W || tcache.H !== H) tcache = { W, H, cv: titleBg(W, H) };
-    ctx.drawImage(tcache.cv, 0, 0, W, H);
-    // плывущий туман
-    for (let i = 0; i < 6; i++) {
-      const x = ((now * (0.006 + i * 0.002) + i * 400) % (W + 600)) - 300, y = H * (0.66 + (i % 3) * 0.09);
-      const g = ctx.createRadialGradient(x, y, 0, x, y, H * 0.3);
-      g.addColorStop(0, 'rgba(120,90,120,0.10)'); g.addColorStop(1, 'rgba(120,90,120,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - H * 0.3, y - H * 0.3, H * 0.6, H * 0.6);
-    }
-    // угли поднимаются снизу
-    while (embers.length < 70) embers.push({ x: Math.random(), y: 1 + Math.random() * 0.5, v: 0.0004 + Math.random() * 0.0008, r: 0.6 + Math.random() * 1.8, p: Math.random() * 7 });
-    ctx.globalCompositeOperation = 'lighter';
-    for (const e of embers) {
-      e.y -= e.v * 16; e.x += Math.sin(now / 900 + e.p) * 0.0004;
-      if (e.y < 0.15) { e.y = 1.05; e.x = Math.random(); }
-      const a = Math.min(1, (e.y - 0.15) * 2) * (0.6 + 0.4 * Math.sin(now / 200 + e.p));
-      const x = e.x * W, y = e.y * H, rg = ctx.createRadialGradient(x, y, 0, x, y, e.r * 4);
-      rg.addColorStop(0, 'rgba(255,190,110,' + a + ')'); rg.addColorStop(0.3, 'rgba(240,110,50,' + a * 0.5 + ')'); rg.addColorStop(1, 'rgba(200,60,30,0)');
-      ctx.fillStyle = rg; ctx.fillRect(x - e.r * 4, y - e.r * 4, e.r * 8, e.r * 8);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    // заголовок
-    const fs = Math.min(W / 7.2, H * 0.15), ty = H * 0.25;
+    if (E.MenuBg) E.MenuBg.draw(ctx, W, H, now);
+    else { ctx.fillStyle = '#05050a'; ctx.fillRect(0, 0, W, H); }
+    // логотип
+    const { lw, ly, subY } = titleLayout(W, H);
+    if (E.Logo) E.Logo.draw(ctx, W / 2, ly, lw, now - (o.t0 || 0));
+    const lt = now - (o.t0 || 0), fadeIn = Math.max(0, Math.min(1, (lt - 1500) / 900));
+    // подпись
+    ctx.save(); ctx.globalAlpha = fadeIn;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '700 ' + Math.round(fs) + 'px "JetBrains Mono", monospace';
-    try { ctx.letterSpacing = Math.round(fs * 0.12) + 'px'; } catch (e) { /* старый браузер */ }
-    ctx.save(); ctx.shadowColor = 'rgba(255,150,70,0.55)'; ctx.shadowBlur = fs * 0.4;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText('ECHOES', W / 2 + 3, ty + 4);
-    ctx.restore();
-    const g = ctx.createLinearGradient(0, ty - fs / 2, 0, ty + fs / 2);
-    g.addColorStop(0, '#fff2d0'); g.addColorStop(0.45, '#f0c068'); g.addColorStop(0.55, '#b0702a'); g.addColorStop(1, '#f0b060');
-    ctx.fillStyle = g; ctx.fillText('ECHOES', W / 2, ty);
-    ctx.lineWidth = Math.max(1, fs / 40); ctx.strokeStyle = 'rgba(60,24,8,0.9)'; ctx.strokeText('ECHOES', W / 2, ty);
-    const fs2 = fs * 0.3, ty2 = ty + fs * 0.72;
-    ctx.font = '700 ' + Math.round(fs2) + 'px "JetBrains Mono", monospace';
-    try { ctx.letterSpacing = Math.round(fs2 * 0.6) + 'px'; } catch (e) { /* */ }
-    ctx.fillStyle = '#e8d0b0'; ctx.fillText('OF THE FALL', W / 2, ty2);
-    const half = ctx.measureText('OF THE FALL').width / 2 + fs2 * 0.6;
-    try { ctx.letterSpacing = '0px'; } catch (e) { /* */ }
-    const lw = half + fs * 1.6, acc = '#f0c060';
-    for (const sx of [-1, 1]) {
-      const lg = ctx.createLinearGradient(W / 2 + sx * half, 0, W / 2 + sx * lw, 0); lg.addColorStop(0, rgba(acc, 0.9)); lg.addColorStop(1, rgba(acc, 0));
-      ctx.fillStyle = lg; ctx.fillRect(Math.min(W / 2 + sx * half, W / 2 + sx * lw), ty2 - 1, lw - half, 2);
-      gem(ctx, W / 2 + sx * half, ty2, fs2 * 0.35, acc);
-    }
-    ctx.font = Math.round(ch * 0.95) + 'px "JetBrains Mono", monospace'; ctx.fillStyle = 'rgba(220,200,190,0.75)';
-    ctx.fillText(o.sub, W / 2, ty2 + fs * 0.42);
-    // плашки меню
+    ctx.font = Math.round(ch * 0.95) + 'px "JetBrains Mono", monospace'; ctx.fillStyle = 'rgba(232,222,206,0.72)';
+    ctx.fillText(o.sub, W / 2, subY);
+    // строки меню: без плашек — тонкий свет под выбранной и звёздочки по бокам
     const px = o.bx * cw, pw = o.bw * cw;
     for (const r of o.rows) {
-      const y = r.y * ch - ch * 0.35, h = ch * 1.7;
-      ctx.save(); ctx.shadowColor = r.on ? 'rgba(255,170,80,0.45)' : 'rgba(0,0,0,0.6)'; ctx.shadowBlur = r.on ? 18 : 8; ctx.shadowOffsetY = r.on ? 0 : 3;
-      rr(ctx, px, y, pw, h, h * 0.25);
-      const pg = ctx.createLinearGradient(0, y, 0, y + h);
-      if (r.on) { pg.addColorStop(0, 'rgba(120,80,40,0.92)'); pg.addColorStop(0.5, 'rgba(70,40,24,0.92)'); pg.addColorStop(1, 'rgba(40,20,14,0.92)'); }
-      else { pg.addColorStop(0, 'rgba(40,30,46,0.78)'); pg.addColorStop(1, 'rgba(14,10,18,0.82)'); }
-      ctx.fillStyle = pg; ctx.fill(); ctx.restore();
-      rr(ctx, px, y, pw, h, h * 0.25); texture(ctx, 0.35);
-      ctx.lineWidth = r.on ? 1.6 : 1; ctx.strokeStyle = r.on ? '#f0c068' : 'rgba(200,170,130,0.35)'; rr(ctx, px, y, pw, h, h * 0.25); ctx.stroke();
+      const y = r.y * ch + ch * 0.5;
       if (r.on) {
-        ctx.fillStyle = 'rgba(255,240,200,0.18)'; ctx.fillRect(px + h * 0.3, y + 2, pw - h * 0.6, 1);
-        gem(ctx, px, y + h / 2, ch * 0.42, acc); gem(ctx, px + pw, y + h / 2, ch * 0.42, acc);
+        const g = ctx.createLinearGradient(px, 0, px + pw, 0);
+        g.addColorStop(0, 'rgba(255,230,190,0)'); g.addColorStop(0.5, 'rgba(255,230,190,0.16)'); g.addColorStop(1, 'rgba(255,230,190,0)');
+        ctx.fillStyle = g; ctx.fillRect(px, y - ch * 0.85, pw, ch * 1.7);
+        const lg = ctx.createLinearGradient(px, 0, px + pw, 0);
+        lg.addColorStop(0, 'rgba(255,236,200,0)'); lg.addColorStop(0.5, 'rgba(255,236,200,0.75)'); lg.addColorStop(1, 'rgba(255,236,200,0)');
+        ctx.fillStyle = lg; ctx.fillRect(px, y + ch * 0.82, pw, 1);
+        const tw = 1 + 0.15 * Math.sin(now / 260);
+        for (const sx of [px + pw * 0.08, px + pw * 0.92]) {
+          ctx.save(); ctx.shadowColor = 'rgba(255,214,160,0.8)'; ctx.shadowBlur = ch * 0.6; ctx.fillStyle = 'rgb(255,246,230)';
+          ctx.beginPath(); const R = ch * 0.42 * tw;
+          for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rr2 = k % 2 ? R * 0.16 : R; const qx = sx + Math.sin(a) * rr2, qy = y - Math.cos(a) * rr2; if (k) ctx.lineTo(qx, qy); else ctx.moveTo(qx, qy); }
+          ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+      } else {
+        const g2 = ctx.createLinearGradient(px, 0, px + pw, 0); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(0.5, 'rgba(0,0,0,0.3)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g2; ctx.fillRect(px, y - ch * 0.7, pw, ch * 1.4);
       }
     }
-    // виньетка
-    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
   }
 
   const cache = new Map();
   E.Skin = {
     title: titlePaint,
+    titleLayout,
     // готовые подложки кэшируются: перерисовка только при смене размера, темы или заголовка
     paint(ctx, t, p, SK) {
       if (p.kind === 'bare') return;

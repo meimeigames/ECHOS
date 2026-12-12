@@ -861,18 +861,16 @@
   };
 
   // ---------- титульный экран ----------
+  // запасной вид меню (без отрисованной заставки): имя и орбита символами
   const LOGO = [
-    '███████╗ ██████╗██╗  ██╗ ██████╗ ███████╗███████╗',
-    '██╔════╝██╔════╝██║  ██║██╔═══██╗██╔════╝██╔════╝',
-    '█████╗  ██║     ███████║██║   ██║█████╗  ███████╗',
-    '██╔══╝  ██║     ██╔══██║██║   ██║██╔══╝  ╚════██║',
-    '███████╗╚██████╗██║  ██║╚██████╔╝███████╗███████║',
-    '╚══════╝ ╚═════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚══════╝',
+    "     ·  ─────────────────────────·  ✦",
+    "  I N F I N I T E V E N T U M",
+    "·─────────────────────────  ·",
   ];
   UI.titleScreen = function () {
     const flakes = [];
     const s = {
-      name: 'title', full: true, anim: true, sel: 0,
+      name: 'title', full: true, anim: true, sel: 0, t0: performance.now(),
       items() {
         const it = [];
         if (s.info === undefined) s.info = E.Save.info();
@@ -887,7 +885,7 @@
         // телефон в браузере (не в приложении) — предложить приложение для Android
         // iPhone и iPad в Safari: приложение ставится как страница на экран «Домой» — тогда во весь экран и без строки адреса
         const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        if (ios && !navigator.standalone && !(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) it.push({ t: 'Во весь экран на iPhone', f: () => { UI.popup('Во весь экран на iPhone', 'В Safari нажми «Поделиться» (квадрат со стрелкой вверх) → «На экран „Домой“» → «Добавить».\n\nНа экране «Домой» появится значок Echoes — открывай игру с него: она пойдёт во весь экран, без строки адреса. Поверни телефон горизонтально.\n\nСохранения хранятся на телефоне. Если удалить значок или данные сайта в настройках Safari, сохранения пропадут.'); return 'keep'; } });
+        if (ios && !navigator.standalone && !(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) it.push({ t: 'Во весь экран на iPhone', f: () => { UI.popup('Во весь экран на iPhone', 'В Safari нажми «Поделиться» (квадрат со стрелкой вверх) → «На экран „Домой“» → «Добавить».\n\nНа экране «Домой» появится значок Infiniteventum — открывай игру с него: она пойдёт во весь экран, без строки адреса. Поверни телефон горизонтально.\n\nСохранения хранятся на телефоне. Если удалить значок или данные сайта в настройках Safari, сохранения пропадут.'); return 'keep'; } });
         if (/Android/.test(navigator.userAgent) && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) it.push({ t: 'Скачать для Android (.apk)', f: () => { window.open(UI.APK_URL, '_blank', 'noopener'); return 'keep'; } });
         return it;
       },
@@ -906,17 +904,10 @@
         // падающий пепел
         while (flakes.length < Math.floor(t.cols * t.rows / 45)) flakes.push({ x: Math.random() * t.cols, y: Math.random() * t.rows, v: 0.02 + Math.random() * 0.05, c: Math.random() < 0.15 ? '#a05030' : '#3a3644', ch: Math.random() < 0.5 ? '·' : '.' });
         for (const f of flakes) { f.y += f.v; f.x += Math.sin((now / 1500) + f.y) * 0.02; if (f.y >= t.rows) { f.y = 0; f.x = Math.random() * t.cols; } t.put(Math.floor(f.x), Math.floor(f.y), f.ch, f.c); }
-        const lw = LOGO[0].length;
+        const lw = Math.max(...LOGO.map((l) => l.length));
         const y0 = Math.max(1, Math.floor(t.rows / 2) - 9);
-        if (t.cols >= lw + 2) {
-          const x0 = Math.floor((t.cols - lw) / 2);
-          LOGO.forEach((l, k) => { for (let i = 0; i < l.length; i++) if (l[i] !== ' ') { const c = U.mixc('#9ab8d8', '#d8a878', i / lw); t.put(x0 + i, y0 + k, l[i], l[i] === '█' ? c : U.shade(c, 0.6)); } });
-        } else {
-          const SMALL = ['█▀▀ █▀▀ █ █ █▀█ █▀▀ █▀▀', '█▀▀ █   █▀█ █ █ █▀▀ ▀▀█', '▀▀▀ ▀▀▀ ▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀'];
-          const x0 = Math.floor((t.cols - SMALL[0].length) / 2);
-          SMALL.forEach((l, k) => { for (let i = 0; i < l.length; i++) if (l[i] !== ' ') t.put(x0 + i, y0 + 2 + k, l[i], U.mixc('#9ab8d8', '#d8a878', i / l.length)); });
-        }
-        t.center(y0 + 7, 'E C H O E S   O F   T H E   F A L L', '#c8b8a8');
+        const x0 = Math.max(0, Math.floor((t.cols - lw) / 2));
+        LOGO.forEach((l, k) => { for (let i = 0; i < l.length; i++) if (l[i] !== ' ') t.put(x0 + i + (k === 1 ? 3 : 0), y0 + 2 + k, l[i], k === 1 ? U.mixc('#efe6da', '#d8c8b0', i / l.length) : '#a89c8c'); });
         t.center(y0 + 9, '«Мир, который никогда ничего не объясняет.»', COL.dim);
         const it = s.items();
         s.it = it;
@@ -928,7 +919,7 @@
           const ii = i;
           t.hot(x, y, lbl.length, 1, () => { s.sel = ii; it[ii].f(); UI.render(); });
         });
-        t.text(1, t.rows - 1, 'v1.1', COL.faint);
+        t.text(1, t.rows - 1, 'v1.2', COL.faint);
       },
       // нарисованная заставка: небо, горы, туман, угли; меню на плашках
       drawNew(t) {
@@ -936,7 +927,9 @@
         const it = s.items();
         s.it = it;
         s.sel = U.clamp(s.sel, 0, it.length - 1);
-        const my = Math.max(Math.floor(t.rows * 0.5), Math.floor(t.rows / 2) + 1);
+        let my = Math.max(Math.floor(t.rows * 0.5), Math.floor(t.rows / 2) + 1);
+        // меню — под логотипом и подписью
+        if (E.Skin.titleLayout && t.ch) { const L = E.Skin.titleLayout(t.cols * t.cw, t.rows * t.ch); my = Math.max(Math.ceil(L.subY / t.ch + 2.2), Math.min(my, t.rows - it.length * 2 - 1)); }
         const bw = Math.min(t.cols - 4, Math.max(30, ...it.map((o) => o.t.length + 8)));
         const bx = Math.floor((t.cols - bw) / 2);
         const rows = [];
@@ -948,8 +941,16 @@
           const ii = i;
           t.hot(bx, y, bw, 1, () => { s.sel = ii; it[ii].f(); UI.render(); });
         });
-        t.text(1, t.rows - 1, 'v1.1', '#6a6070');
-        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx, bw, rows, now: performance.now(), sub: '«Мир, который никогда ничего не объясняет.»' });
+        t.text(1, t.rows - 1, 'v1.2', '#6a6070');
+        // какой фон сейчас — внизу справа; нажми, чтобы сменить
+        if (E.MenuBg) {
+          const b = E.MenuBg.current() || E.MenuBg.pick();
+          const cap = '№ ' + b.id + ' · ' + b.n + '  ↻';
+          const cx = t.cols - cap.length - 1;
+          t.text(cx, t.rows - 1, cap, '#8a8090');
+          t.hot(cx, t.rows - 1, cap.length, 1, () => { E.MenuBg.next(); UI.render(); });
+        }
+        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx, bw, rows, now: performance.now(), t0: s.t0, sub: '«Мир, который никогда ничего не объясняет.»' });
       },
       key(c) {
         const n = s.it ? s.it.length : 1;
