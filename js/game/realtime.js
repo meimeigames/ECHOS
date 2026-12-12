@@ -301,6 +301,8 @@
     if (!fwd && !str) { RT.moving = false; return; }
     if (RT.jy <= 0) RT.airV = [fwd, str]; 
     if (Gm.hasFx('stun')) { RT.moving = false; return; }
+    // ешь со стола — стоишь у блюда, пока не доешь
+    if (E.Hold && E.Hold.cur && E.Hold.cur.table && !E.Hold.cur.fin) { RT.moving = false; return; }
     const len = Math.hypot(fwd, str) || 1;
     const v = RT.speed() * dt / len;
     const sy = Math.sin(V3.yaw), cy = Math.cos(V3.yaw);

@@ -1284,6 +1284,9 @@
     // разговор: камера чуть приближается к собеседнику и плавно возвращается
     { const zt = UI.top() && UI.top().name === 'dialog' ? 1 : 0; V3.zoom = (V3.zoom || 0) + (zt - (V3.zoom || 0)) * Math.min(1, dt * 5); if (Math.abs(zt - V3.zoom) < 0.002) V3.zoom = zt; }
     const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04, fov: (FX3.fov || 69) * (1 - 0.2 * (V3.zoom || 0)) * Math.PI / 180 };
+    // голова, когда ешь и пьёшь: смотрит на блюдо, кивает, запрокидывается (js/game/handheld.js)
+    const worldCtx = { gox, goz, RO, groundAt: HGT.groundAt };
+    if (E.Hold && E.Hold.camHook) { try { E.Hold.camHook(cam, worldCtx); } catch (e) { if (window.console) console.warn('camHook', e); } }
     // глаза в координатах этой карты (для выстрелов и прицела)
     V3.camPos = { x: px, y: eye.y, z: py };
     V3.third = false;
@@ -1437,14 +1440,15 @@
     const hide = inside ? [gox + inside.rect.x - RO[0] - 0.6, goz + inside.rect.y - RO[1] - 0.6, gox + inside.rect.x + inside.rect.w - RO[0] + 0.6, goz + inside.rect.y + inside.rect.h - RO[1] + 0.6] : null;
     const hideK = inside ? roofNo(gox + inside.rect.x, goz + inside.rect.y) / 2048 : -1;
     // рука от первого лица — объёмная, стоит в самом кадре (js/ui/hand_gl.js)
-    const HG = FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
+    const HG = FX3.hand !== 0 && FX3.hand !== 2 && UI.handGL ? UI.handGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y), world: worldCtx }) : null;
     UI.handGLOn = !!HG;
     // своё тело: видно, когда смотришь вниз (js/ui/body_gl.js)
     const BG = FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
       w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, near, hide, hideK,
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0, hand25: FX3.hand === 3,
-      body: BG ? BG.list : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,
+      // своё тело и то, что стоит перед тобой в мире (блюдо, пустая посуда) — с обычной глубиной
+      body: BG || (HG && HG.world && HG.world.length) ? (BG ? BG.list : []).concat(HG && HG.world ? HG.world : []) : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,
       far: over && FAR ? { h: FAR.h, off: [-RO[0], 0, -RO[1]] } : null,
       farClip: over ? 1500 : 80,
       shadow: m.outdoor && !m.dimName ? { center: [cam.x + fx * 18, V3.camY, cam.z + fz * 18], size: 46, k: inside ? 1 : 1 } : null,

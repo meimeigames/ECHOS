@@ -7,7 +7,7 @@
 //  • Кристальный фонарь: холодный голубой свет, не боится воды и ветра, но кристалл выдыхается — подпитай маной или осколком.
 (function (E) {
   const D = E.D, G = E.G, Gm = E.Gm, U = E.U, UI = E.UI, Items = E.Items;
-  const H = E.Hold = { cur: null, emitQ: [], lastFrame: 0 };
+  const H = E.Hold = { cur: null, emitQ: [], lastFrame: 0, left: [] };
   const item = (id, n, g, t, o) => { if (!D.items[id]) D.items[id] = Object.assign({ id, n, g, t, w: 1, v: 1, d: '' }, o); };
   item('crumbs', 'Хлебные крошки', 'p', 'food', { w: 0.05, v: 0, food: 4, st: 1, d: 'Всё, что осталось от хлеба, который трясли.' });
   item('lantern_crystal', 'Кристальный фонарь', 'm', 'tool', { s: 'hand', w: 1.2, v: 140, d: 'Кристалл в серебряной клетке. Холодный голубой свет — ни ветер, ни вода не страшны. Кристалл выдыхается: подпитывай маной или осколком.' });
@@ -140,6 +140,13 @@
       const len = (bx[4] - bx[1]) * 0.5, wid = (bx[3] - bx[0]) * 0.5;
       const pl = tb.plate === 'board' ? (len + 0.3).toFixed(1) + '|board|' + Math.max(0.9, wid + 0.4).toFixed(1) : (Math.max(len, wid) + 0.25).toFixed(1) + '|' + tb.plate;
       c.table = { tb, box: bx, plate: tb.plate ? { b: '$plate|' + pl } : null, ut0: { b: '$ut|' + tb.u }, ut1: { b: '$ut|' + tb.u + '|' + tb.mc + '|' + (tb.mi || '') + '|' + tb.mk, _bite: 1 } };
+      // ставится в мир: на стол или стойку впереди, а нет — на землю у ног (тогда садишься)
+      c.table.at = placeDish(Math.max(len, wid) * 0.09 + 0.05);
+      // каждый раз чуть по-разному: темп и места, откуда берёшь
+      const j = () => (Math.random() - 0.5) * 0.035;
+      c.ev = [0.3 + j(), 0.52 + j(), 0.74 + j()];
+      c.dur = Math.round(c.dur * (0.92 + Math.random() * 0.2));
+      c.table.spots = [0, 1, 2].map(() => [(Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.04]);
     }
     // все стадии собираются заранее — укус не мигает
     if (stages && UI.handGLPrep) UI.handGLPrep(c.table ? stages.concat([c.table.plate, c.table.ut0, c.table.ut1].filter(Boolean)) : stages);
@@ -152,6 +159,8 @@
     if (!c || c.fin) return;
     c.fin = true;
     if (H.cur === c) H.cur = null;
+    // пустая посуда остаётся там, где ела (уходит из мира, только когда ушёл далеко)
+    if (c.table && c.table.at) { H.left.push({ at: c.table.at, dish: c.stages[3], plate: c.table.plate, box: c.table.box, bowl: c.table.tb.bowl }); if (H.left.length > 4) H.left.shift(); }
     try { c.done(); } catch (e) { console.error(e); }
     UI.render && UI.render();
   };
@@ -184,7 +193,7 @@
         bob = ph > 0.3 && ph < 0.82 ? Math.abs(Math.sin((ph - 0.3) / 0.17 * Math.PI)) : 0;
       }
       if (c.drink && ph > 0.4 && ph < 0.75 && Math.random() < 0.08) H.emitQ.push({ k: 'drop', n: 1 });
-      return { it: c.spr, e, bob, tilt, drink: c.drink, ph };
+      return (c._last = { it: c.spr, e, bob, tilt, drink: c.drink, ph });
     }
     // действия: стадия растёт в самый момент укуса/глотка
     let st = 0, pulse = 0, pi = -1;
@@ -224,15 +233,16 @@
     // горячее парит, пока в руке
     if (c.rec.steam && ph < r1 && Math.random() < 0.22) H.emitQ.push({ k: 'steam', n: 1 });
     c.spr = c.stages[Math.min(3, st)];
-    return { it: c.spr, e, bob, tilt, drink: c.drink, ph, jx, jy, jz, roll };
+    return (c._last = { it: c.spr, e, bob, tilt, drink: c.drink, ph, jx, jy, jz, roll });
   };
   // кадр «со стола»: где блюдо (dishE — выдвинуто), где рука с прибором (ud — сдвиг, uw — кисть), что на приборе
   const sm = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
   const KF = {
     // [dx, dy, dz, кисть, поворот]: над блюдом, в блюде, у рта
-    hover: [-0.07, -0.035, -0.06, 0.55, 0.1],
-    dip: [-0.1, 0.045, 0.0, 1.02, 0.18],
-    mouth: [-0.29, -0.04, 0.17, -0.05, -0.28],
+    // шестое — насколько рука тянется за блюдом, где бы оно ни стояло (0 — у рта, по взгляду)
+    hover: [-0.07, -0.035, -0.06, 0.55, 0.1, 0.7],
+    dip: [-0.1, 0.045, 0.0, 1.02, 0.18, 1],
+    mouth: [-0.29, -0.05, 0.2, -0.05, -0.28, 0],
   };
   H.TKF = KF;
   const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -242,8 +252,9 @@
     const dishE = sm(ph / 0.14) * sm((1 - ph) / 0.1);
     let kf = null, morsel = false, chew = 0;
     const c0 = ev[0] - TDIP * TCYC, cN = ev[ev.length - 1] + (1 - TDIP) * TCYC;
-    if (ph < c0) kf = mix([0, 0, 0, 0, 0], KF.hover, sm((ph - 0.06) / (c0 - 0.06)));
-    else if (ph >= cN) kf = mix(KF.hover, [0, 0, 0, 0, 0], sm((ph - cN) / 0.1));
+    let spot = null;
+    if (ph < c0) kf = mix([0, 0, 0, 0, 0, 0], KF.hover, sm((ph - 0.06) / (c0 - 0.06)));
+    else if (ph >= cN) kf = mix(KF.hover, [0, 0, 0, 0, 0, 0], sm((ph - cN) / 0.1));
     else {
       // какой заход: тот, чьё «зачерпнуть» ближе всего впереди или только что прошло
       let i = 0;
@@ -253,11 +264,71 @@
       else if (u < TMOUTH) kf = mix(KF.dip, KF.mouth, sm((u - TDIP) / (TMOUTH - TDIP)));
       else { kf = mix(KF.mouth, KF.hover, sm((u - TMOUTH) / (1 - TMOUTH))); chew = Math.sin((u - TMOUTH) / (1 - TMOUTH) * Math.PI); }
       morsel = u >= TDIP && u < TMOUTH + 0.06;
+      // у рта — наклон головы к прибору
+      T.lean = u >= TDIP ? Math.sin(Math.min(1, (u - TDIP) / (TMOUTH - TDIP + 0.1)) * Math.PI) : 0;
+      spot = T.spots && T.spots[i];
     }
+    T.bob = chew; T.k = dishE;
     if (c.rec.steam && Math.random() < 0.18 * dishE) H.emitQ.push({ k: 'steam', n: 1, at: 'dish' });
     c.spr = c.stages[Math.min(3, st)];
-    return { it: c.spr, table: true, dish: c.spr, plate: T.plate, box: T.box, bowl: T.tb.bowl, ut: morsel ? T.ut1 : T.ut0, dishE, ud: kf.slice(0, 3), uw: kf[3], ur: kf[4], bob: chew * 0.5, e: 1, ph };
+    return { it: c.spr, table: true, dish: c.spr, plate: T.plate, box: T.box, bowl: T.tb.bowl, ut: morsel ? T.ut1 : T.ut0, dishE, ud: kf.slice(0, 3), uw: kf[3], ur: kf[4], fw: kf[5], spot, at: T.at, wp: T.wp, bob: chew * 0.5, e: 1, ph };
   }
+  // ---------- блюдо в мире ----------
+  // поверхности, на которые ставят еду: высота столешницы над землёй (как в моделях js/ui/view3d_furn.js)
+  const TOPS = { TABLE: 0.46, ALCHTABLE: 0.46, COUNTER: 0.56, WORKBENCH: 0.5, BARREL: 0.56 };
+  let TOPID = null;
+  function placeDish(rad) {
+    const P = G.P, m = G.map, V3 = UI.V3, T = E.T, RT = E.RT;
+    if (!P || !m || !V3 || !T) return null;
+    if (!TOPID) { TOPID = new Map(); for (const k in TOPS) if (T[k] != null) TOPID.set(T[k], TOPS[k]); }
+    const px = P.posX != null && Math.floor(P.posX) === P.x ? P.posX : P.x + 0.5, py = P.posY != null && Math.floor(P.posY) === P.y ? P.posY : P.y + 0.5;
+    const yaw = V3.yaw || 0, fx = Math.sin(yaw), fy = -Math.cos(yaw);
+    const tileAt = (x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h ? -1 : m.tiles[y * m.w + x]);
+    const blocked = (x, y) => (RT && RT.blocked ? RT.blocked(x, y) : false);
+    const tx0 = Math.floor(px), ty0 = Math.floor(py);
+    // вперёд по взгляду: первая столешница — туда; стена раньше — ставим на землю перед ней
+    for (let t = 0.2; t <= 1.05; t += 0.05) {
+      const x = px + fx * t, y = py + fy * t, tx = Math.floor(x), ty = Math.floor(y);
+      if (tx === tx0 && ty === ty0) continue;
+      const top = TOPID.get(tileAt(tx, ty));
+      if (top != null) {
+        // чуть внутрь от края, но не дальше середины
+        const d = Math.min(t + 0.16, t + 0.5);
+        return { map: m.key, x: px + fx * d, y: py + fy * d, top, yaw, sit: 0 };
+      }
+      if (blocked(tx, ty)) { const d = Math.max(0.2, Math.min(0.34, t - rad - 0.04)); return { map: m.key, x: px + fx * d, y: py + fy * d, top: 0, yaw, sit: 1 }; }
+    }
+    return { map: m.key, x: px + fx * 0.34, y: py + fy * 0.34, top: 0, yaw, sit: 1 };
+  }
+  const lerpA = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+  // голова (из js/ui/view3d.js, до руки): смотреть на блюдо, присесть к земле, кивнуть к ложке, жевать, запрокинуть кружку
+  // ctx: { gox, goz, RO, groundAt }
+  H.camHook = function (cam, ctx) {
+    const c = H.cur, now = performance.now();
+    // где стоит блюдо этого кадра (в координатах кадра)
+    const wpOf = (at) => { const gx = ctx.gox + at.x, gz = ctx.goz + at.y; return [gx - ctx.RO[0], ctx.groundAt(gx, gz) + at.top, gz - ctx.RO[1]]; };
+    for (const l of H.left) l.wp = l.at.map === (G.map && G.map.key) ? wpOf(l.at) : null;
+    if (H.left.length) H.left = H.left.filter((l) => l.wp && Math.hypot(l.wp[0] - cam.x, l.wp[2] - cam.z) < 10);
+    if (!c || c.fin) return;
+    const ph = U.clamp((now - c.t0) / c.dur, 0, 1);
+    if (c.table && c.table.at && c.table.at.map === (G.map && G.map.key)) {
+      const T = c.table, wp = T.wp = wpOf(T.at);
+      const k = sm(ph / 0.13) * sm((1 - ph) / 0.12);
+      // сесть к блюду на земле
+      cam.y -= 0.42 * T.at.sit * k;
+      const dx = wp[0] - cam.x, dy = wp[1] - cam.y, dz = wp[2] - cam.z, hd = Math.hypot(dx, dz);
+      const tp = Math.atan2(dy, hd) + 0.3, ty = Math.atan2(dx, -dz);
+      cam.yaw = lerpA(cam.yaw, ty, k * 0.85);
+      cam.pitch = cam.pitch + (tp - cam.pitch) * k - 0.06 * (T.lean || 0) * k;
+      cam.y += -0.008 * (T.bob || 0);
+      return;
+    }
+    // с руки: кивнуть к куску, жевать; пить — запрокинуть голову
+    const f = c._last;
+    if (!f) return;
+    if (c.drink) cam.pitch += 0.28 * (f.tilt || 0);
+    else { cam.pitch -= 0.05 * (f.e || 0) - 0.03 * (f.jz ? f.jz / 0.045 : 0); cam.y -= 0.006 * (f.bob || 0); }
+  };
   const use0 = Gm.use;
   Gm.use = function (it) {
     if (it && isLamp(it)) { lampMenu(it); return; }

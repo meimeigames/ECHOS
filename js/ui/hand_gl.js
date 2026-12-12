@@ -500,7 +500,7 @@
     aim: { def: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: -0.6 }, hand: { fa: [0.34, -0.4, 0.85], up: [-0.9, 0.25, -0.4], roll: 0.5 } },
     // посуду и склянки держат прямо — не расплескать
     // еда со стола: где блюдо в виде, размер, наклон подноса к глазу
-    table: { pos: [-0.01, -0.15, -0.37], s: 0.072, tilt: 0.62, tiltBowl: 0.5, yaw: 0.12 },
+    table: { pos: [-0.01, -0.15, -0.37], s: 0.072, ws: 0.095, tilt: 0.62, tiltBowl: 0.5, yaw: 0.12 },
     upright: new Set(['mug', 'potion', 'horn', 'lantern', 'candle', 'drink', 'bowl']), up: { fa: [0.55, -0.5, 0.65], up: [-0.3, 0.9, -0.3], roll: 0 },
   };
   const SLASH = new Set(['sword', 'longsword', 'knife', 'dagger', 'axe', 'waraxe', 'hammer', 'mace', 'club', 'flail', 'pick', 'shovel', 'sickle', 'scythe']);
@@ -864,33 +864,75 @@
     const torch = !offIt && P.light > 0 ? { b: 'torch' } : null;
     const twoH = E.Gm.twoHanded && E.Gm.twoHanded(P.eq.hand);
     const offShow = offIt || torch || (swO >= 0 && swO < 1 && !twoH);
+    // блюдо и посуда в мире: стоят на столе или земле, рисуются с обычной глубиной (js/ui/view3d.js — проход тела)
+    const world = [];
+    const cR = Math.cos(H.WR), sR = Math.sin(H.WR), MWR = [cR, 0, sR, 0, 1, 0, -sR, 0, cR];
+    const PLATE_BOT = { board: 0.12, clay: 0.08, fine: 0.08, tin: 0.08 };
+    // A — из своих осей вещи в оси «x вправо, y вверх, z к глазу»; anchor — какая точка вещи встанет в p
+    const putW = (out, h, A, anchor, p, yaw0, k) => {
+      const Rh = [Math.cos(yaw0), 0, Math.sin(yaw0)], Fh = [Math.sin(yaw0), 0, -Math.cos(yaw0)];
+      const sA = mmul(A, MWR).map((x) => x * k), o = new Float32Array(9);
+      for (let c = 0; c < 3; c++) { const ax = sA[c], ay = sA[3 + c], az = sA[6 + c]; o[c * 3] = Rh[0] * ax - Fh[0] * az; o[c * 3 + 1] = ay; o[c * 3 + 2] = Rh[2] * ax - Fh[2] * az; }
+      const q = mvec(A, anchor).map((x) => x * k);
+      const qw = [Rh[0] * q[0] - Fh[0] * q[2], q[1], Rh[2] * q[0] - Fh[2] * q[2]];
+      out.push({ h, rot: o, off: [p[0] - qw[0], p[1] - qw[1], p[2] - qw[2]] });
+    };
+    const FLAT = left ? [0, -1, 0, 0, 0, 1, -1, 0, 0] : [0, 1, 0, 0, 0, 1, 1, 0, 0], I3A = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    // поставить блюдо (миска — сама; плоское — на тарелку или доску) с нижней точкой в p
+    const dishAt = (out, d, p, yaw0, k) => {
+      const dm = d.dm, pm = d.plate ? itemMesh('food', d.plate, P) : null, bx = d.box;
+      const cx = (bx[0] + bx[3]) / 2, cyB = (bx[1] + bx[4]) / 2;
+      if (d.bowl) { if (dm && dm.item) putW(out, dm.item, I3A, [cx, bx[1] + 0.16, (bx[2] + bx[5]) / 2], p, yaw0, k); return; }
+      const kind = d.plate ? (d.plate.b.split('|')[2] || 'clay') : 'clay', pb = PLATE_BOT[kind] || 0.08;
+      if (pm && pm.item) putW(out, pm.item, I3A, [0, -pb, 0], p, yaw0, k);
+      if (dm && dm.item) putW(out, dm.item, FLAT, [cx, cyB, bx[2] + 0.18], [p[0], p[1] + (0.12 + pb) * k, p[2]], yaw0, k);
+    };
+    const WK = HOLD.table.ws * scK;
+    // пустая посуда, где ела
+    for (const l of (E.Hold && E.Hold.left) || []) if (l.wp) dishAt(world, { dm: itemMesh(H.weaponKind(l.dish), l.dish, P), plate: l.plate, box: l.box, bowl: l.bowl }, l.wp, l.at.yaw, WK);
+    const viewOf = (p) => { const d = [p[0] - cam.x, p[1] - cam.y, p[2] - cam.z]; return [d[0] * R[0] + d[1] * R[1] + d[2] * R[2], d[0] * U[0] + d[1] * U[1] + d[2] * U[2], -(d[0] * F[0] + d[1] * F[1] + d[2] * F[2])]; };
+    const fin = (extra) => {
+      if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0 }));
+      return { list, world, dyn: dyn.length ? { a: new Float32Array(dyn), n: dyn.length / 15 } : null, skyOff: 1 - clamp(v.skyK == null ? 1 : v.skyK, 0, 1) };
+    };
     if (CP && CP.table) {
-      // со стола: блюдо внизу кадра, в основной руке — прибор, вторая рука и оружие убраны
+      // со стола: блюдо перед тобой, в основной руке — прибор, вторая рука и оружие убраны
       const T = HOLD.table, kd = T.s * scK;
       const dk = H.weaponKind(CP.dish);
       let dm = itemMesh(dk, CP.dish, P);
       if (dm) shown.dish = { im: dm, it: CP.dish }; else if (shown.dish && shown.dish.it && shown.dish.it._eat === CP.dish._eat) dm = shown.dish.im;
-      const pm = CP.plate ? itemMesh('food', CP.plate, P) : null;
-      const bx = CP.box, cx = (bx[0] + bx[3]) / 2, cyB = (bx[1] + bx[4]) / 2;
-      // поднос — наклонён к глазу, чтобы было видно, что на нём; въезжает снизу
-      const tilt = rotAxis([1, 0, 0], CP.bowl ? T.tiltBowl : T.tilt), yawR = rotAxis([0, 1, 0], T.yaw);
-      const base0 = mmul(tilt, yawR);
-      const pos = [T.pos[0] + base.d[0] * 0.5, T.pos[1] + base.d[1] * 0.5 - (1 - CP.dishE) * 0.3, T.pos[2]];
-      // сетка вещи собрана повёрнутой на WR вокруг Y (клинок плашмя к глазу) — здесь поворот снимаем
-      const cR = Math.cos(H.WR), sR = Math.sin(H.WR), MWR = [cR, 0, sR, 0, 1, 0, -sR, 0, cR];
-      const place = (h, A, anchor) => { const q = mvec(A, anchor).map((x) => x * kd), sA = mmul(A, MWR).map((x) => x * kd); list.push({ h, rot: rotW(sA, false), off: toW([pos[0] - q[0], pos[1] - q[1], pos[2] - q[2]]) }); };
-      if (CP.bowl) { if (dm && dm.item) place(dm.item, base0, [cx, bx[1] + 0.12, (bx[2] + bx[5]) / 2]); }
-      else {
-        if (pm && pm.item) place(pm.item, base0, [0, 0.12, 0]);
-        // плоское лёжа поперёк: свой +Z — вверх, свой +Y (откуда едят) — вправо, к руке с прибором
-        const flat = mmul(base0, left ? [0, -1, 0, 0, 0, 1, -1, 0, 0] : [0, 1, 0, 0, 0, 1, 1, 0, 0]);
-        if (dm && dm.item) place(dm.item, flat, [cx, cyB, bx[2] + 0.05]);
+      let tgt = null;
+      if (CP.wp && CP.at) {
+        // в мире: вторая рука опускает блюдо снизу кадра на стол или землю
+        const k0 = clamp(CP.ph / 0.13, 0, 1), e0 = k0 * k0 * (3 - 2 * k0);
+        const from = toW([-0.16, -0.42, -0.3]);
+        const p = [from[0] + (CP.wp[0] - from[0]) * e0, from[1] + (CP.wp[1] - from[1]) * e0 + Math.sin(e0 * Math.PI) * 0.05, from[2] + (CP.wp[2] - from[2]) * e0];
+        dishAt(world, { dm, plate: CP.plate, box: CP.box, bowl: CP.bowl }, p, CP.at.yaw, WK);
+        UI.handGLAnchors.push({ w: [p[0], p[1] + 0.05, p[2]], it: CP.dish, cp: false, dish: true });
+        // куда тянуться прибором: верх блюда, каждый раз чуть в другое место
+        const sp = CP.spot || [0, 0], Rh = [Math.cos(CP.at.yaw), 0, Math.sin(CP.at.yaw)], Fh = [Math.sin(CP.at.yaw), 0, -Math.cos(CP.at.yaw)];
+        const top = [p[0] + Rh[0] * sp[0] - Fh[0] * sp[1], p[1] + (CP.bowl ? 0.05 : 0.04), p[2] + Rh[2] * sp[0] - Fh[2] * sp[1]];
+        tgt = viewOf(top);
+      } else {
+        // мира нет (проверки без карты) — поднос у груди, наклонён к глазу
+        const pm = CP.plate ? itemMesh('food', CP.plate, P) : null;
+        const bx = CP.box, cx = (bx[0] + bx[3]) / 2, cyB = (bx[1] + bx[4]) / 2;
+        const tilt = rotAxis([1, 0, 0], CP.bowl ? T.tiltBowl : T.tilt), yawR = rotAxis([0, 1, 0], T.yaw);
+        const base0 = mmul(tilt, yawR);
+        const pos = [T.pos[0] + base.d[0] * 0.5, T.pos[1] + base.d[1] * 0.5 - (1 - CP.dishE) * 0.3, T.pos[2]];
+        const place = (h, A, anchor) => { const q = mvec(A, anchor).map((x) => x * kd), sA = mmul(A, MWR).map((x) => x * kd); list.push({ h, rot: rotW(sA, false), off: toW([pos[0] - q[0], pos[1] - q[1], pos[2] - q[2]]) }); };
+        if (CP.bowl) { if (dm && dm.item) place(dm.item, base0, [cx, bx[1] + 0.12, (bx[2] + bx[5]) / 2]); }
+        else {
+          if (pm && pm.item) place(pm.item, base0, [0, 0.12, 0]);
+          if (dm && dm.item) place(dm.item, mmul(base0, FLAT), [cx, cyB, bx[2] + 0.05]);
+        }
+        UI.handGLAnchors.push({ w: toW([pos[0], pos[1] + 0.03, pos[2]]), it: CP.dish, cp: false, dish: true });
       }
-      UI.handGLAnchors.push({ w: toW([pos[0], pos[1] + 0.03, pos[2]]), it: CP.dish, cp: false, dish: true });
-      one(CP.ut, -1, left, Object.assign({}, base, { pos: HOLD.heldPos, d: [base.d[0] + CP.ud[0], base.d[1] + CP.ud[1] + CP.bob * 0.01, base.d[2] + CP.ud[2]], wrist: CP.uw, roll: (base.roll || 0) + CP.ur, cp: true }));
-      if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0 }));
+      // рука с прибором: позы рассчитаны для блюда в T.pos — блюдо в другом месте, значит и рука туда (fw — насколько)
+      const fw = tgt ? CP.fw || 0 : 0, dl = tgt ? [(tgt[0] - T.pos[0]) * (left ? -1 : 1), tgt[1] - T.pos[1], tgt[2] - T.pos[2]] : [0, 0, 0];
+      one(CP.ut, -1, left, Object.assign({}, base, { pos: HOLD.heldPos, d: [base.d[0] + CP.ud[0] + dl[0] * fw, base.d[1] + CP.ud[1] + dl[1] * fw + CP.bob * 0.01, base.d[2] + CP.ud[2] + dl[2] * fw], wrist: CP.uw, roll: (base.roll || 0) + CP.ur, cp: true }));
       UI.handGlow = null;
-      return { list, dyn: dyn.length ? { a: new Float32Array(dyn), n: dyn.length / 15 } : null, skyOff: 1 - clamp(v.skyK == null ? 1 : v.skyK, 0, 1) };
+      return fin();
     }
     if (CP) {
       const e = CP.e;
@@ -901,7 +943,7 @@
     // свет на руке: под крышей и в подземелье неба нет
     if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0, off: Array.from(m.off).map((v) => +v.toFixed(3)), r0: Array.from(m.rot).slice(0, 3).map((v) => +v.toFixed(4)) }));
     UI.handGlow = glow;
-    return { list, dyn: dyn.length ? { a: new Float32Array(dyn), n: dyn.length / 15 } : null, skyOff: 1 - clamp(v.skyK == null ? 1 : v.skyK, 0, 1) };
+    return { list, world, dyn: dyn.length ? { a: new Float32Array(dyn), n: dyn.length / 15 } : null, skyOff: 1 - clamp(v.skyK == null ? 1 : v.skyK, 0, 1) };
   };
   // для проверок: сколько треугольников у руки и вещи
   UI.handGLStats = () => { const o = {}; for (const [k, v] of cache) o[k] = Math.round(v.tris || 0) + ' tri, ' + v.ms + ' ms'; return o; };
